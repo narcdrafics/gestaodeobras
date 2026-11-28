@@ -52,6 +52,7 @@ build/
 .cwp/
 .antigravity/
 .gemini/
+.agents/
 
 # Dados locais / exports (nunca versionar nem publicar)
 /users.json
