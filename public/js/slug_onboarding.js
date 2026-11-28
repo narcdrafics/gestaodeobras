@@ -55,7 +55,7 @@
     el.innerHTML = `
       <div class="so-card">
         <h2 id="so-title">Escolha o endereço da sua empresa</h2>
-        <p class="so-sub">Esse será o link de acesso da sua equipe. Você pode mudar depois no painel.</p>
+        <p class="so-sub">Esse será o link de acesso da sua equipe. No teste grátis de 30 dias você pode mudar o endereço; para mantê-lo depois, assine o plano Pro.</p>
         <div class="so-field">
           <label for="so-nome">Nome da empresa</label>
           <input id="so-nome" type="text" maxlength="80" autocomplete="organization">

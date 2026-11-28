@@ -186,6 +186,28 @@
     return { slug: v.slug, nomeEmpresa: built.nomeEmpresa };
   }
 
+  // Aviso exibido na tela de login: o endereço próprio é prévia do teste grátis.
+  const SLUG_TRIAL_NOTICE = 'Endereço personalizado liberado durante os 30 dias de teste grátis. Para continuar usando um endereço próprio depois do teste, assine o plano Pro.';
+
+  function installLoginSlugNotice() {
+    if (typeof document === 'undefined') return;
+    const subtitle = document.getElementById('form-subtitle');
+    if (!subtitle || document.getElementById('login-slug-notice')) return;
+    const notice = document.createElement('p');
+    notice.id = 'login-slug-notice';
+    notice.textContent = SLUG_TRIAL_NOTICE;
+    notice.style.cssText = 'margin:10px 0 0;font-size:12px;line-height:1.5;color:#f59e0b;';
+    subtitle.parentNode.insertBefore(notice, subtitle.nextSibling);
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', installLoginSlugNotice);
+    } else {
+      installLoginSlugNotice();
+    }
+  }
+
   const api = {
     BASE_DOMAIN, MIN_LEN, MAX_LEN, NAME_MAX_LEN, RESERVED,
     normalizeSlug, validateSlug, cleanCompanyName, suggestSlug,

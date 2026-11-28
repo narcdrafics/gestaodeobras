@@ -100,11 +100,26 @@ function planoNecessario(nome) {
   return feature ? NIVEL_NOME[feature.nivel] : null;
 }
 
+/**
+ * No teste grátis o slug personalizado é uma prévia de 30 dias: vale enquanto o
+ * trial estiver vigente. Sem contexto (catálogo de planos) a prévia é exibida.
+ */
+function slugTrialVigente(contexto, agora) {
+  if (!contexto) return true;
+  const expiracao = Number(contexto.trialExpiracao);
+  return !(expiracao > 0 && agora >= expiracao);
+}
+
 /** true quando o plano tem acesso à feature. */
 function hasFeature(nome, plano, contexto) {
   const feature = FEATURES[nome];
   if (!feature) return false;
   if (contexto && contexto.billingState === 'bloqueado') return false;
+  const agora = contexto && Number(contexto.agora) > 0 ? Number(contexto.agora) : Date.now();
+  if (nome === 'subdominio' && normalizarPlano(plano) === 'free_trial' &&
+      ((contexto && contexto.billingState === 'somente_leitura') || !slugTrialVigente(contexto, agora))) {
+    return false;
+  }
   return nivelDoPlano(plano) >= feature.nivel;
 }
 

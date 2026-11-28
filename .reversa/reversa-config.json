@@ -4,6 +4,10 @@
   "allowedPaths": [
     "public/index.html",
     "public/legal.html",
-    "tests/**"
+    "tests/**",
+    "public/js/",
+    "functions/",
+    "database.rules.json",
+    "public/pages/admin.html"
   ]
 }

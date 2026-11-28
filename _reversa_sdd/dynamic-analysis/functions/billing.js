@@ -14,6 +14,8 @@
  *                 billingState, que precisa ser legível para exibir a tela de bloqueio.
  */
 
+const { hasFeature } = require('./plan_features');
+
 const MS_DIA = 24 * 60 * 60 * 1000;
 const TRIAL_READONLY_DAYS = 7;  // Dias de somente leitura após o trial
 const PAID_GRACE_DAYS = 5;      // Carência padrão pós-vencimento do plano pago
@@ -147,6 +149,7 @@ async function atualizarBillingStatesJob(db, agora = Date.now()) {
   const tenants = snap.val() || {};
   const updates = {};
   let alterados = 0;
+  let revertidos = 0;
   const total = Object.keys(tenants).length;
 
   for (const [tid, tData] of Object.entries(tenants)) {
@@ -164,14 +167,44 @@ async function atualizarBillingStatesJob(db, agora = Date.now()) {
 
       console.log(`[BillingJob] Tenant ${tid} transição: ${estadoAtual} -> ${calculo.billingState} (${calculo.motivo})`);
     }
+
+    // Slug personalizado é prévia do Pro durante os 30 dias de teste. Sem upgrade,
+    // o job devolve o endereço ao tenantId e recria a chave pública original.
+    const planoAtual = tData.plano || 'free_trial';
+    const slugAtual = String(tData.subdominioSlug || (tData.config && tData.config.slug) || '');
+    if (planoAtual === 'free_trial' && slugAtual && slugAtual !== tid &&
+        !hasFeature('subdominio', planoAtual, { ...tData, agora })) {
+      const pubAtual = (await db.ref(`tenants_public/${slugAtual}`).once('value')).val() || {};
+      const pubBase = (await db.ref(`tenants_public/${tid}`).once('value')).val() || {};
+      const pertenceAoTenant = pubAtual.tenantId
+        ? pubAtual.tenantId === tid
+        : pubAtual.slug === slugAtual;
+      const destinoLivre = !pubBase.tenantId || pubBase.tenantId === tid;
+
+      updates[`tenants/${tid}/subdominioSlug`] = tid;
+      updates[`tenants/${tid}/config/slug`] = tid;
+      if (pertenceAoTenant) updates[`tenants_public/${slugAtual}`] = null;
+      if (destinoLivre) {
+        updates[`tenants_public/${tid}`] = {
+          slug: tid,
+          tenantId: tid,
+          nomeEmpresa: pubAtual.nomeEmpresa || pubBase.nomeEmpresa || tData.nomeEmpresa || 'Obra Real',
+          esquemaCores: pubAtual.esquemaCores || pubBase.esquemaCores || 'emerald',
+          logoUrl: pubAtual.logoUrl || pubBase.logoUrl || ''
+        };
+      }
+      revertidos++;
+
+      console.log(`[BillingJob] Tenant ${tid} slug personalizado "${slugAtual}" revertido para "${tid}".`);
+    }
   }
 
   if (Object.keys(updates).length > 0) {
     await db.ref().update(updates);
   }
 
-  console.log(`[BillingJob] Concluído: ${alterados}/${total} tenants atualizados.`);
-  return { total, alterados, updates };
+  console.log(`[BillingJob] Concluído: ${alterados}/${total} estados, ${revertidos} slugs revertidos.`);
+  return { total, alterados, updates, slugsRevertidos: revertidos };
 }
 
 module.exports = {

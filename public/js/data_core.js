@@ -172,7 +172,7 @@ function renderBillingEnforcement(data) {
       const descEl = document.getElementById('blocked-desc');
       if (data.plano === 'free_trial') {
         if (titleEl) titleEl.textContent = 'Período de Testes Encerrado';
-        if (descEl) descEl.textContent = 'Seus 30 dias de teste grátis e a tolerância de leitura terminaram. Todos os seus dados continuam salvos com segurança. Escolha um plano abaixo para reativar seu acesso:';
+        if (descEl) descEl.textContent = 'Seus 30 dias de teste grátis e a tolerância de leitura terminaram. Todos os seus dados continuam salvos com segurança. Seu endereço personalizado voltou ao original; assine o Pro para voltar a usá-lo. Escolha um plano abaixo para reativar seu acesso:';
       } else {
         if (titleEl) titleEl.textContent = 'Assinatura Suspensa';
         if (descEl) descEl.textContent = 'Sua assinatura expirou. Todos os seus dados, fotos e medições continuam preservados no servidor. Escolha um plano abaixo para liberar o sistema na hora:';
@@ -193,7 +193,7 @@ function renderBillingEnforcement(data) {
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="material-symbols-outlined md-20" style="color:#d97706;">visibility</span>
             <div>
-              <b>Modo Somente Leitura:</b> Seu plano expirou. Seus dados estão salvos, mas edições e novos lançamentos estão bloqueados no servidor.
+              <b>Modo Somente Leitura:</b> Seu plano expirou. Seus dados estão salvos, mas edições e novos lançamentos estão bloqueados no servidor. Seu endereço personalizado voltou ao original; assine o Pro para mantê-lo.
             </div>
           </div>
           <button class="btn btn-primary btn-sm" onclick="showPage('admin')" style="white-space:nowrap; margin-left:auto;">
@@ -253,7 +253,8 @@ window.currentPlan = currentPlan;
 window.hasFeature = function hasFeature(nome) {
   if (!window.OBRA_FEATURES) return false;
   return window.OBRA_FEATURES.hasFeature(nome, currentPlan(), {
-    billingState: window.__billingState
+    billingState: window.__billingState,
+    trialExpiracao: DB && DB.trialExpiracao
   });
 };
 window.featureInfo = function featureInfo(nome) {
@@ -1214,6 +1215,25 @@ function renderBillingSection() {
   // O cartão permanece visível para todos: applyFeatureGates() desenha o cadeado
   // e o modal de upgrade quando o plano não tem a feature.
   if (el('billing-subdomain')) el('billing-subdomain').style.display = 'block';
+
+  // Aviso de que o slug próprio é prévia do teste grátis e exige Pro para continuar.
+  const avisoSlug = el('slug-trial-notice');
+  if (avisoSlug) {
+    const slugOriginal = DB.tenantId || DB.slug || _currentTenantId || '';
+    let texto = '';
+    if (isFree) {
+      const diasRestantes = Number(DB.trialExpiracao)
+        ? Math.max(0, Math.ceil((Number(DB.trialExpiracao) - Date.now()) / 86400000))
+        : 30;
+      texto = slugSubdom && slugSubdom !== slugOriginal
+        ? `Endereço personalizado em teste: volta para ${slugOriginal}.obrareal.com ao fim do teste grátis (${diasRestantes} dias). Assine o Pro para mantê-lo.`
+        : 'Durante os 30 dias de teste grátis você pode escolher um endereço personalizado. Para mantê-lo depois, assine o plano Pro.';
+    } else if (isStart) {
+      texto = 'Endereço personalizado disponível apenas a partir do plano Pro.';
+    }
+    avisoSlug.textContent = texto;
+    avisoSlug.style.display = texto ? 'block' : 'none';
+  }
 
   // Preenche subdomínio com o valor atual (para Pro+ é editável)
   if (el('master-subdomain-url')) {

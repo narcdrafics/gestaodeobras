@@ -551,9 +551,33 @@ function renderTrialBanner(daysLeft) {
   `;
 }
 
+// Aviso de que o slug personalizado é uma prévia do teste grátis (30 dias).
+function renderSlugTrialBanner(data) {
+  const id = 'slug-trial-banner';
+  let banner = document.getElementById(id);
+  const slug = String(data.subdominioSlug || (data.config && data.config.slug) || '');
+  const tenantId = String(data.tenantId || data.slug || '');
+  const personalizado = data.plano === 'free_trial' && slug && slug !== tenantId;
+
+  if (!personalizado) {
+    if (banner) banner.remove();
+    return;
+  }
+
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = id;
+    banner.style.cssText = 'padding:12px 20px;background:rgba(245,158,11,.14);border-bottom:1px solid #f59e0b;color:#fcd34d;font-size:13px;text-align:center;';
+    document.body.prepend(banner);
+  }
+  banner.textContent = '⏳ Seu endereço personalizado é válido durante os 30 dias de teste grátis. Para continuar usando-o depois, assine o plano Pro.';
+}
+
 // Escuta atualizações do Firebase para gerenciar o banner de Trial e Atualizar a UI Autonamente
 window.addEventListener('firebaseSync', e => {
   const data = e.detail;
+
+  renderSlugTrialBanner(data);
 
   // 1. Atualiza Banner de Trial
   if (data.plano === 'free_trial' && data.daysLeftTrial !== undefined && data.daysLeftTrial <= 14 && data.daysLeftTrial > 0) {
