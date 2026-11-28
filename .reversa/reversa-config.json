@@ -1,5 +1,8 @@
 {
   "version": 1,
-  "allowLegacyEdits": false,
-  "allowedPaths": []
+  "allowLegacyEdits": true,
+  "allowedPaths": [
+    "public/index.html",
+    "public/legal.html"
+  ]
 }
