@@ -3,6 +3,7 @@
   "allowLegacyEdits": true,
   "allowedPaths": [
     "public/index.html",
-    "public/legal.html"
+    "public/legal.html",
+    "tests/**"
   ]
 }
