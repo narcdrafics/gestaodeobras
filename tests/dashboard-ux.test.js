@@ -1,0 +1,153 @@
+// Redesign do Dashboard com os dados reais do app. O HTML do UX Pilot é usado
+// apenas como referência de layout: nenhum número, foto ou evento mockado.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+if (typeof window === 'undefined') {
+  globalThis.window = globalThis;
+}
+
+import '../public/js/utils.module.js?dashboard-ux';
+
+const root = process.cwd();
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+const html = read('public/pages/dashboard.html');
+const css = read('public/css/app.css');
+const appSrc = read('public/js/app_core.js');
+const HOJE = '2026-11-12';
+
+function baseDB() {
+  return {
+    config: { nomeEmpresa: 'Obra Real' },
+    obras: [
+      { cod: 'OB1', nome: 'Obra Real Beta', status: 'Em andamento', orc: 4000, mestre: 'Carlos' }
+    ],
+    trabalhadores: [{ cod: 'w1', nome: 'Ana', diaria: 100 }],
+    presenca: [
+      { data: HOJE, obra: 'OB1', trab: 'w1', presenca: 'Presente', hnorm: 8, hextra: 0 }
+    ],
+    financeiro: [
+      { data: HOJE, obra: 'OB1', desc: 'Cimento real', real: 1000, prev: 1000 }
+    ],
+    medicao: [
+      { semana: HOJE, obra: 'OB1', etapa: 'Alvenaria', vtotal: 500, photos: ['data:image/png;base64,MEDICAO'] }
+    ],
+    tarefas: [
+      {
+        obra: 'OB1', desc: 'Concretar laje', prazo: HOJE, status: 'A fazer', resp: 'João',
+        photos: ['data:image/png;base64,TAREFA']
+      }
+    ],
+    compras: [{ obra: 'OB1', mat: 'Areia média', status: 'Aguardando' }],
+    estoque: [
+      { cod: 'ES1', mat: 'Cimento CP-II', unid: 'sc', obra: 'OB1', entrada: 5, saida: 0, min: 20 }
+    ]
+  };
+}
+
+beforeEach(() => { globalThis.DB = baseDB(); });
+afterEach(() => vi.useRealTimers());
+
+function render(role = 'admin') {
+  const start = appSrc.indexOf('window.renderDashboard = window.renderDashboard || function () {');
+  const end = appSrc.indexOf('window.renderObras = window.renderObras || function () { };');
+  sessionStorage.setItem('gestaoUser', JSON.stringify({ role }));
+  document.body.innerHTML = html;
+  window.statusBadge = (s) => `<span class="badge">${s}</span>`;
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(`${HOJE}T15:00:00Z`));
+  delete window.renderDashboard;
+  new Function(appSrc.slice(start, end))();
+  window.renderDashboard();
+}
+
+describe('dashboard — shell do UX Pilot com escopo próprio', () => {
+  it('usa a classe escopada, sem Tailwind CDN nem <style> embutido', () => {
+    expect(html).toContain('class="ux-light-page dashboard-page"');
+    expect(html).not.toContain('cdn.tailwindcss.com');
+    expect(html).not.toContain('<style');
+    expect(css).toContain('.dashboard-page {');
+    expect(css).toContain('.db-grid-charts {');
+    expect(css).toContain('.db-evidence-grid {');
+  });
+
+  it('mantém todos os IDs contratuais e os handlers existentes', () => {
+    for (const trecho of [
+      'id="dash-updated"', 'id="dash-actions"', 'id="kpi-grid"', 'id="alerts-grid"',
+      'id="dash-tarefas-grid"', 'id="dash-show-done"', 'id="dash-done-count"',
+      'id="dash-obras-tbody"', 'id="import-file"', 'onchange="importarBackup(event)"',
+      'onclick="exportarBackup()"', 'onclick="verTarefasDashboard()"',
+      'onchange="renderDashboard()"', 'class="dash-more"'
+    ]) {
+      expect(html, trecho).toContain(trecho);
+    }
+    expect(html.split('data-feature="exportacao"')).toHaveLength(2);
+  });
+
+  it('não traz dados fictícios do export para o app', () => {
+    for (const trecho of [
+      'Ricardo Almeida', 'Construtora Horizonte', 'Plotly', 'gen_',
+      '214 fotos', 'Vista Serra', 'R$ 4,82M'
+    ]) {
+      expect(html, trecho).not.toContain(trecho);
+    }
+  });
+});
+
+describe('dashboard — renderização com dados reais', () => {
+  it('alimenta subtitle, gráficos e tabela a partir do DB', () => {
+    render();
+    expect(document.getElementById('dash-subtitle').textContent)
+      .toContain('1 obra(s) ativa(s)');
+    expect(document.querySelectorAll('#kpi-grid .kpi-card')).toHaveLength(6);
+
+    const budget = document.getElementById('chart-budget').textContent;
+    expect(budget).toContain('Obra Real Beta');
+    expect(budget).toContain('1.600,00'); // 1000 financeiro + 500 medição + 100 diária
+
+    const row = document.querySelector('#dash-obras-tbody tr');
+    expect(row).not.toBeNull();
+    expect(row.querySelector('[data-label="Obra"]').textContent).toContain('Obra Real Beta');
+    expect(row.querySelector('[data-label="% Custo"]').textContent).toContain('%');
+  });
+
+  it('mostra custos por categoria calculados pelo relatório da obra', () => {
+    render();
+    const costs = document.getElementById('chart-costs');
+    expect(costs.textContent).toContain('R$');
+    expect(costs.querySelectorAll('.db-cost-row').length).toBeGreaterThan(0);
+  });
+
+  it('exibe fotos anexadas em tarefas/medições, nunca imagens do mock', () => {
+    render();
+    const fotos = [...document.querySelectorAll('#db-evidence-grid img')];
+    expect(fotos).toHaveLength(2);
+    for (const img of fotos) {
+      expect(img.dataset.photo).toMatch(/^data:image\//);
+      expect(img.getAttribute('onclick')).toBe('openLightbox(this.dataset.photo)');
+    }
+    expect(document.getElementById('evidence-summary').textContent).toContain('Obra Real Beta');
+  });
+
+  it('mostra eventos e alertas de estoque do banco da sessão', () => {
+    render();
+    const feed = document.getElementById('db-activity-feed').textContent;
+    expect(feed).toContain('Concretar laje');
+    expect(feed).toContain('Areia média');
+
+    const estoque = document.getElementById('db-stock-alerts').textContent;
+    expect(estoque).toContain('Cimento CP-II');
+    expect(estoque).toContain('CRÍTICO');
+  });
+
+  it('respeita a segregação de perfil nos blocos novos', () => {
+    render('encarregado');
+    expect(document.getElementById('chart-budget').textContent)
+      .toContain('Indicadores financeiros não disponíveis');
+    expect(document.getElementById('db-activity-feed').textContent)
+      .not.toContain('Areia média');
+    expect(document.getElementById('db-stock-alerts').textContent)
+      .toContain('Cimento CP-II');
+  });
+});

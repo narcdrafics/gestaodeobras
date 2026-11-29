@@ -1,62 +1,61 @@
-<div class="page-header">
-  <div class="page-title">Medição <small>Produção física do canteiro e controle financeiro na mesma tabela</small></div>
-  <div class="page-actions">
-    <button class="btn btn-primary" onclick="openModal('modal-medicao')">+ Nova Medição</button>
-  </div>
-</div>
+<div class="ux-light-page medicao-page">
+  <section class="ux-heading">
+    <div>
+      <div class="ux-breadcrumb">Produção <span>›</span> <b>Medições</b></div>
+      <h1>Medições</h1>
+      <p>Produção física do canteiro e controle financeiro na mesma tabela.</p>
+    </div>
+    <div class="ux-heading-actions">
+      <button type="button" class="ux-btn ux-btn-primary" onclick="openModal('modal-medicao')">
+        <span class="material-symbols-outlined">add</span> Nova Medição
+      </button>
+    </div>
+  </section>
 
-<div class="med-filters">
-  <div class="med-filter-grid">
-    <div class="form-group">
-      <label class="form-label">Obra *</label>
-      <select class="form-control" id="med-filter-obra" onchange="renderMedicao()"></select>
+  <section class="ux-card">
+    <div class="ux-card-head">
+      <div>
+        <h2>Filtros da medição</h2>
+        <p>Selecione a obra para carregar os serviços e o histórico.</p>
+      </div>
     </div>
-    <div class="form-group">
-      <label class="form-label">Etapa</label>
-      <select class="form-control" id="med-filter-etapa" onchange="renderMedicao()"></select>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Aprovação</label>
-      <select class="form-control" id="med-filter-aprovacao" onchange="renderMedicao()">
-        <option value="">Todas</option>
+    <div class="ux-tools" style="padding:16px 18px;">
+      <select class="ux-select" id="med-filter-obra" onchange="renderMedicao()" aria-label="Filtrar por obra"></select>
+      <select class="ux-select" id="med-filter-etapa" onchange="renderMedicao()" aria-label="Filtrar por etapa"></select>
+      <select class="ux-select" id="med-filter-aprovacao" onchange="renderMedicao()" aria-label="Filtrar por aprovação">
+        <option value="">Todas as aprovações</option>
         <option value="Pendente">Pendente</option>
         <option value="Aprovada">Aprovada</option>
         <option value="Rejeitada">Rejeitada</option>
       </select>
+      <input type="date" class="form-control" id="med-filter-ini" onchange="renderMedicao()" aria-label="Data inicial">
+      <input type="date" class="form-control" id="med-filter-fim" onchange="renderMedicao()" aria-label="Data final">
     </div>
-    <div class="form-group">
-      <label class="form-label">De</label>
-      <input type="date" class="form-control" id="med-filter-ini" onchange="renderMedicao()">
-    </div>
-    <div class="form-group">
-      <label class="form-label">Até</label>
-      <input type="date" class="form-control" id="med-filter-fim" onchange="renderMedicao()">
-    </div>
-  </div>
-</div>
+  </section>
 
-<div class="med-kpis" id="med-kpis"></div>
+  <div class="ux-kpis" id="med-kpis"></div>
 
-<div class="card med-panel">
-  <div class="med-panel-head">
-    <div>
-      <h3 id="med-titulo">Avanço por serviço</h3>
-      <p class="med-muted" id="med-descricao">A mesma tabela, duas visões. Aprovação é física; pagamento é financeiro.</p>
-    </div>
-    <div class="med-panel-tools">
-      <span class="med-count" id="med-count"></span>
-      <div class="view-toggle" id="med-view-toggle">
-        <button type="button" class="view-btn active" data-med-view="canteiro" onclick="setMedicaoView('canteiro')">Canteiro</button>
-        <button type="button" class="view-btn" data-med-view="financeiro" onclick="setMedicaoView('financeiro')">Financeiro</button>
+  <section class="ux-card med-panel">
+    <div class="ux-card-head">
+      <div>
+        <h3 id="med-titulo">Avanço por serviço</h3>
+        <p id="med-descricao">A mesma tabela, duas visões. Aprovação é física; pagamento é financeiro.</p>
+      </div>
+      <div class="ux-card-tools">
+        <span class="ux-count" id="med-count"></span>
+        <div class="ux-view-toggle" id="med-view-toggle">
+          <button type="button" class="ux-view-btn view-btn active" data-med-view="canteiro" onclick="setMedicaoView('canteiro')">Canteiro</button>
+          <button type="button" class="ux-view-btn view-btn" data-med-view="financeiro" onclick="setMedicaoView('financeiro')">Financeiro</button>
+        </div>
       </div>
     </div>
-  </div>
-  <div class="table-responsive">
-    <table>
-      <thead id="med-head"></thead>
-      <tbody id="med-tbody"></tbody>
-    </table>
-  </div>
-</div>
+    <div class="table-responsive">
+      <table>
+        <thead id="med-head"></thead>
+        <tbody id="med-tbody"></tbody>
+      </table>
+    </div>
+  </section>
 
-<div class="card med-history" id="med-historico" style="display:none"></div>
+  <section class="ux-card med-history" id="med-historico" style="display:none"></section>
+</div>

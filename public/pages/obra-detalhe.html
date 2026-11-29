@@ -1,0 +1,37 @@
+<div class="ux-light-page obra-detalhe-page">
+  <nav class="od-breadcrumb" aria-label="Navegação de obras">
+    <button type="button" onclick="showPage('obras')">Obras</button>
+    <span class="material-symbols-outlined">chevron_right</span>
+    <b id="od-crumb">Obra</b>
+  </nav>
+
+  <section id="od-cover" class="od-cover"></section>
+
+  <nav id="od-tabs" class="od-tabs" aria-label="Seções da obra">
+    <button type="button" class="od-tab is-active" data-odtab="visao-geral" onclick="setObraDetalheTab(this.dataset.odtab)">Visão geral</button>
+    <button type="button" class="od-tab" data-odtab="etapas" onclick="setObraDetalheTab(this.dataset.odtab)">Cronograma</button>
+    <button type="button" class="od-tab" data-odtab="tarefas" onclick="setObraDetalheTab(this.dataset.odtab)">Tarefas</button>
+    <button type="button" class="od-tab" data-odtab="equipe" onclick="setObraDetalheTab(this.dataset.odtab)">Equipe</button>
+    <button type="button" class="od-tab" data-odtab="estoque" onclick="setObraDetalheTab(this.dataset.odtab)">Estoque</button>
+    <button type="button" class="od-tab" data-odtab="medicoes" onclick="setObraDetalheTab(this.dataset.odtab)">Medições</button>
+    <button type="button" class="od-tab" data-odtab="orcamento" onclick="setObraDetalheTab(this.dataset.odtab)">Orçamento</button>
+    <button type="button" class="od-tab" data-odtab="evidencias" onclick="setObraDetalheTab(this.dataset.odtab)">Evidências</button>
+  </nav>
+
+  <div class="od-grid-2">
+    <section id="od-etapas" class="od-card"></section>
+    <section id="od-equipe" class="od-card"></section>
+  </div>
+
+  <section id="od-kpis" class="od-kpis"></section>
+  <section id="od-tarefas" class="od-card"></section>
+
+  <div class="od-grid-2">
+    <section id="od-orcamento" class="od-card"></section>
+    <section id="od-medicoes" class="od-card"></section>
+  </div>
+
+  <section id="od-estoque" class="od-card"></section>
+  <section id="od-evidencias" class="od-card"></section>
+  <section id="od-diario" class="od-card"></section>
+</div>

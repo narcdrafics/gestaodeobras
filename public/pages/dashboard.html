@@ -1,44 +1,152 @@
-<div class="page-header" style="flex-wrap: wrap; gap: 12px;">
-  <div class="page-title">Dashboard Executivo <small>Visão geral em tempo real</small></div>
-  <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-    <div id="dash-updated" style="font-size:12px;color:var(--text3); margin-right: 8px;"></div>
-    <div id="dash-actions" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
-    <details class="dash-more">
-      <summary class="btn btn-secondary btn-sm">⋯ Mais</summary>
-      <div class="dash-more-menu">
-        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('import-file').click()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">download</span> Importar</button>
-        <button class="btn btn-secondary btn-sm" data-feature="exportacao" onclick="exportarBackup()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">save</span> Exportar Banco</button>
+<div class="ux-light-page dashboard-page">
+  <section id="page-heading" class="ux-heading db-heading">
+    <div class="db-heading-copy">
+      <p class="ux-breadcrumb">Visão geral <span>/</span> <b>Dashboard</b></p>
+      <h1>Dashboard Executivo</h1>
+      <p id="dash-subtitle">Visão geral em tempo real</p>
+    </div>
+    <div class="ux-heading-actions db-heading-actions">
+      <span id="dash-updated" class="db-updated"></span>
+      <div id="dash-actions" class="db-actions"></div>
+      <details class="dash-more">
+        <summary class="ux-btn ux-btn-ghost"><span class="material-symbols-outlined">more_horiz</span> Mais</summary>
+        <div class="dash-more-menu">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('import-file').click()"><span class="material-symbols-outlined md-16">download</span> Importar</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-feature="exportacao" onclick="exportarBackup()"><span class="material-symbols-outlined md-16">save</span> Exportar Banco</button>
+        </div>
+        <input type="file" id="import-file" style="display:none" accept=".json" onchange="importarBackup(event)">
+      </details>
+    </div>
+  </section>
+
+  <section id="kpis" class="db-section">
+    <div id="kpi-grid" class="kpi-grid db-kpis"></div>
+  </section>
+
+  <section id="alerts" class="db-section db-alerts-card">
+    <div class="db-card-head">
+      <div>
+        <h2>Alertas do dia</h2>
+        <p>Pendências priorizadas do banco de dados da obra</p>
       </div>
-      <input type="file" id="import-file" style="display:none" accept=".json" onchange="importarBackup(event)">
-    </details>
-  </div>
-</div>
-<div class="kpi-grid" id="kpi-grid"></div>
-<div class="section-title"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">warning</span> Alertas do Dia</div>
-<div class="alerts-grid" id="alerts-grid"></div>
-<div class="section-title" style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-  <span><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">task</span> Tarefas Atrasadas / Para Hoje</span>
-  <button class="btn btn-secondary btn-sm" onclick="verTarefasDashboard()" title="Abrir todas as tarefas pendentes">Ver todas as tarefas</button>
-</div>
-<div id="dash-tarefas-grid" class="dash-tarefas-grid"></div>
-<div class="section-title" style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-  <span><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">bar_chart</span> Resumo por Obra</span>
-  <label style="font-size:12px; font-weight:400; color:var(--text3); cursor:pointer;">
-    <input type="checkbox" id="dash-show-done" onchange="renderDashboard()"> Mostrar concluídas <span id="dash-done-count"></span>
-  </label>
-</div>
-<div class="table-wrap">
-  <table>
-    <thead><tr>
-      <th>Obra</th><th>Status</th><th>Mestre</th>
-      <th title="Orçamento previsto da obra">Orç. Prev.</th>
-      <th title="Dias de trabalho pagos de segunda-feira até hoje">Diárias (Sem.)</th>
-      <th title="Mão de obra + empreitadas + lançamentos financeiros, de segunda-feira até hoje">Custo Sem.</th>
-      <th title="Mão de obra + empreitadas + lançamentos financeiros, do dia 1 até hoje">Custo Mês</th>
-      <th title="Soma de todos os custos da obra desde o início: mão de obra + empreitadas + lançamentos financeiros">Total Real.</th>
-      <th title="Total real dividido pelo orçamento previsto">% Custo</th>
-      <th>Tarefas</th>
-    </tr></thead>
-    <tbody id="dash-obras-tbody"></tbody>
-  </table>
+      <span class="db-card-icon db-card-icon-alert"><span class="material-symbols-outlined">warning</span></span>
+    </div>
+    <div id="alerts-grid" class="alerts-grid db-alerts"></div>
+  </section>
+
+  <section id="charts" class="db-grid db-grid-charts">
+    <div id="chart-budget-card" class="db-card db-chart-card db-chart-wide">
+      <div class="db-card-head">
+        <div>
+          <h2>Orçamento previsto × realizado</h2>
+          <p>Todas as obras em andamento · valores reais do banco</p>
+        </div>
+        <div class="db-legend">
+          <span><i class="db-legend-prev"></i> Previsto</span>
+          <span><i class="db-legend-real"></i> Realizado</span>
+        </div>
+      </div>
+      <div id="chart-budget" class="db-chart"></div>
+    </div>
+    <div id="chart-costs-card" class="db-card db-chart-card">
+      <div class="db-card-head">
+        <div>
+          <h2>Custos por categoria</h2>
+          <p>Acumulado até hoje · origem: financeiro, presença e medições</p>
+        </div>
+      </div>
+      <div id="chart-costs" class="db-chart db-chart-costs"></div>
+    </div>
+  </section>
+
+  <section id="works-tasks" class="db-grid db-grid-works">
+    <div id="works-table-card" class="db-card db-table-card">
+      <div class="db-card-head">
+        <div>
+          <h2>Obras em andamento</h2>
+          <p>Progresso físico e financeiro</p>
+        </div>
+        <div class="db-card-tools">
+          <label class="db-check">
+            <input type="checkbox" id="dash-show-done" onchange="renderDashboard()"> Mostrar concluídas <span id="dash-done-count"></span>
+          </label>
+          <button type="button" class="db-link" onclick="showPage('obras')">Ver todas <span class="material-symbols-outlined">arrow_forward</span></button>
+        </div>
+      </div>
+      <div class="table-wrap db-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Obra</th>
+              <th>Status</th>
+              <th>Mestre</th>
+              <th title="Orçamento previsto da obra">Orç. Prev.</th>
+              <th title="Dias de trabalho pagos de segunda-feira até hoje">Diárias (Sem.)</th>
+              <th title="Mão de obra + empreitadas + lançamentos financeiros, de segunda-feira até hoje">Custo Sem.</th>
+              <th title="Mão de obra + empreitadas + lançamentos financeiros, do dia 1 até hoje">Custo Mês</th>
+              <th title="Soma de todos os custos da obra desde o início">Total Real.</th>
+              <th title="Total real dividido pelo orçamento previsto">% Custo</th>
+              <th>Tarefas</th>
+            </tr>
+          </thead>
+          <tbody id="dash-obras-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tasks-card" class="db-card db-tasks-card">
+      <div class="db-card-head">
+        <div>
+          <h2>Tarefas atrasadas / para hoje</h2>
+          <p>Ações rápidas sem sair do dashboard</p>
+        </div>
+        <button type="button" class="db-link" onclick="verTarefasDashboard()">Ver todas <span class="material-symbols-outlined">arrow_forward</span></button>
+      </div>
+      <div id="dash-tarefas-grid" class="dash-tarefas-grid db-tasks"></div>
+    </div>
+  </section>
+
+  <section id="bottom-row" class="db-grid db-grid-bottom">
+    <div id="evidence-card" class="db-card db-evidence-card">
+      <div class="db-card-head">
+        <div>
+          <h2>Evidências fotográficas</h2>
+          <p>Últimos registros anexados em tarefas e medições</p>
+        </div>
+        <button type="button" class="db-link" onclick="showPage('fotos')">Galeria <span class="material-symbols-outlined">arrow_forward</span></button>
+      </div>
+      <div id="db-evidence-grid" class="db-evidence-grid"></div>
+      <div id="evidence-summary" class="db-evidence-summary"></div>
+    </div>
+
+    <div class="db-stack">
+      <div id="whatsapp-feed" class="db-card db-feed-card">
+        <div class="db-card-head">
+          <div>
+            <h2>Atividade do dia</h2>
+            <p>Eventos reais registrados no banco</p>
+          </div>
+          <span class="db-live"><span class="db-live-dot"></span> Em tempo real</span>
+        </div>
+        <ul id="db-activity-feed" class="db-feed-list"></ul>
+      </div>
+
+      <div id="stock-alerts" class="db-card db-stock-card">
+        <div class="db-card-head">
+          <div>
+            <h2>Estoque crítico</h2>
+            <p>Itens abaixo do mínimo cadastrado</p>
+          </div>
+          <span class="db-card-icon db-card-icon-alert"><span class="material-symbols-outlined">report_problem</span></span>
+        </div>
+        <div id="db-stock-alerts" class="db-stock-list"></div>
+        <button type="button" class="db-block-btn" onclick="showPage('estoque')"><span class="material-symbols-outlined">inventory_2</span> Abrir estoque</button>
+      </div>
+    </div>
+  </section>
+
+  <footer id="footer" class="db-footer">
+    <span>© Obra Real · Gestão profissional de obras</span>
+    <span>Dados lidos diretamente do banco da sessão</span>
+  </footer>
 </div>

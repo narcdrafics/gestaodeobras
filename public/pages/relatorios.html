@@ -1,86 +1,89 @@
-<div class="page-header">
-  <div class="page-title">Relatórios e Vistoria <small>Consolidação de dados para auditoria</small></div>
-</div>
-
-<div id="rel-filters" class="rel-filters">
-  <div class="form-group rel-obra-field">
-    <label class="form-label">Obra para auditoria</label>
-    <select class="form-control" id="rel-obra" onchange="checkRelObra()"></select>
-    <small id="rel-obra-info" class="rel-hint"></small>
-  </div>
-  <div class="form-group">
-    <label class="form-label">Período — de</label>
-    <input type="date" class="form-control" id="rel-data-ini">
-  </div>
-  <div class="form-group">
-    <label class="form-label">Período — até</label>
-    <input type="date" class="form-control" id="rel-data-fim">
-  </div>
-  <div class="form-group">
-    <label class="form-label">Responsável</label>
-    <input class="form-control" id="rel-responsavel" placeholder="Nome de quem acompanhou">
-  </div>
-  <div class="form-group">
-    <label class="form-label">Nº do relatório</label>
-    <input class="form-control" id="rel-numero" placeholder="Gerado automaticamente">
-  </div>
-  <div class="rel-filter-action">
-    <button class="btn btn-primary" onclick="generateAuditReport()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">search</span> Gerar Relatório de Vistoria</button>
-  </div>
-</div>
-
-<div id="rel-sections-panel" class="rel-sections-panel" style="margin: 16px 0; padding: 16px 18px; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;">
-  <div style="font-weight: 600; font-size: 13px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-    <span style="display:inline-flex; align-items:center; gap:6px;">
-      <span class="material-symbols-outlined md-18" style="color: var(--accent)">checklist</span>
-      <b>O que incluir na impressão / relatório</b> (selecione as seções desejadas)
-    </span>
-    <div style="display:flex; gap:8px;">
-      <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllRelSections(true)" style="font-size:11px; padding:3px 8px;">Marcar todas</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllRelSections(false)" style="font-size:11px; padding:3px 8px;">Desmarcar todas</button>
+<div class="ux-light-page relatorio-page">
+  <section class="ux-heading rel-heading">
+    <div class="rel-heading-copy">
+      <p class="ux-breadcrumb">Obra <span>/</span> <b>Relatórios e Vistoria</b></p>
+      <h1>Relatórios e Vistoria</h1>
+      <p>Consolidação de dados reais da obra para auditoria e acompanhamento técnico.</p>
     </div>
-  </div>
+  </section>
 
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 18px; font-size: 13px;">
-    <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
-      <input type="checkbox" id="rel-sec-resumo" checked> Resumo financeiro e avanço
-    </label>
-    <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
-      <input type="checkbox" id="rel-sec-categorias" checked> Custos por categoria
-    </label>
-    <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
-      <input type="checkbox" id="rel-sec-medicoes" checked> Medições por etapa
-    </label>
-    <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
-      <input type="checkbox" id="rel-sec-equipe" checked> Equipe no período
-    </label>
-    <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
-      <input type="checkbox" id="rel-sec-pendencias" checked> Pendências da obra
-    </label>
-    <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
-      <input type="checkbox" id="rel-sec-extrato" checked> Extrato conciliado
-    </label>
-    <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: var(--accent);">
-      <input type="checkbox" id="rel-sec-fotos-tarefas" checked> Fotos das tarefas executadas
-    </label>
-  </div>
+  <section id="rel-filters" class="rel-filters">
+    <div class="form-group rel-obra-field">
+      <label class="form-label">Obra para auditoria</label>
+      <select class="form-control" id="rel-obra" onchange="checkRelObra()"></select>
+      <small id="rel-obra-info" class="rel-hint"></small>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Período — de</label>
+      <input type="date" class="form-control" id="rel-data-ini">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Período — até</label>
+      <input type="date" class="form-control" id="rel-data-fim">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Responsável</label>
+      <input class="form-control" id="rel-responsavel" placeholder="Nome de quem acompanhou">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nº do relatório</label>
+      <input class="form-control" id="rel-numero" placeholder="Gerado automaticamente">
+    </div>
+    <div class="rel-filter-action">
+      <button type="button" class="btn btn-primary" onclick="generateAuditReport()">
+        <span class="material-symbols-outlined md-16">search</span> Gerar Relatório de Vistoria
+      </button>
+    </div>
+  </section>
 
-  <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: 12px; align-items: center;">
-    <span style="color: var(--text3); font-weight: 500;">Filtro de Tarefas no Relatório:</span>
-    <select id="rel-tarefas-status" class="form-control" style="width: auto; height: 32px; font-size: 12px; padding: 2px 8px;">
-      <option value="concluidas" selected>Apenas Tarefas Executadas (Concluídas)</option>
-      <option value="todas">Todas as Tarefas do Período</option>
-    </select>
-    <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text2);">
-      <input type="checkbox" id="rel-tarefas-com-fotos-only"> Apenas tarefas com fotos / evidências
-    </label>
-  </div>
-</div>
+  <section id="rel-sections-panel" class="rel-sections-panel">
+    <div class="rel-sections-head">
+      <div class="rel-sections-title">
+        <span class="material-symbols-outlined md-18">checklist</span>
+        <div>
+          <b>O que incluir na impressão / relatório</b>
+          <small>Selecione as seções desejadas.</small>
+        </div>
+      </div>
+      <div class="rel-sections-actions">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllRelSections(true)">Marcar todas</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllRelSections(false)">Desmarcar todas</button>
+      </div>
+    </div>
 
-<div id="rel-preview-area" style="margin-top: 24px;">
-  <div class="ui-empty-state">
-    <div class="ui-empty-icon"><span class="material-symbols-outlined" style="font-size:34px;">folder_open</span></div>
-    <div class="ui-empty-title">Pronto para Auditar</div>
-    <div class="ui-empty-text">Selecione uma obra e um período para compilar custos, medições, equipe e pendências em um relatório conciliado.</div>
-  </div>
+    <div class="rel-section-grid">
+      <label class="rel-check"><input type="checkbox" id="rel-sec-resumo" checked> Resumo financeiro e avanço</label>
+      <label class="rel-check"><input type="checkbox" id="rel-sec-categorias" checked> Custos por categoria</label>
+      <label class="rel-check"><input type="checkbox" id="rel-sec-medicoes" checked> Medições por etapa</label>
+      <label class="rel-check"><input type="checkbox" id="rel-sec-equipe" checked> Equipe no período</label>
+      <label class="rel-check"><input type="checkbox" id="rel-sec-pendencias" checked> Pendências da obra</label>
+      <label class="rel-check"><input type="checkbox" id="rel-sec-extrato" checked> Extrato conciliado</label>
+      <label class="rel-check is-accent"><input type="checkbox" id="rel-sec-fotos-tarefas" checked> Fotos das tarefas executadas</label>
+    </div>
+
+    <div class="rel-task-filter">
+      <span class="rel-task-filter-label">Filtro de Tarefas no Relatório:</span>
+      <select id="rel-tarefas-status" class="form-control" aria-label="Filtro de tarefas no relatório">
+        <option value="concluidas" selected>Apenas Tarefas Executadas (Concluídas)</option>
+        <option value="todas">Todas as Tarefas do Período</option>
+      </select>
+      <label class="rel-check"><input type="checkbox" id="rel-tarefas-com-fotos-only"> Apenas tarefas com fotos / evidências</label>
+    </div>
+  </section>
+
+  <section class="ux-card rel-preview-card">
+    <div class="ux-card-head">
+      <div>
+        <h2>Prévia do relatório</h2>
+        <p>Os dados são compilados do banco no momento da geração.</p>
+      </div>
+    </div>
+    <div id="rel-preview-area" class="rel-preview-area">
+      <div class="ui-empty-state">
+        <div class="ui-empty-icon"><span class="material-symbols-outlined" style="font-size:34px;">folder_open</span></div>
+        <div class="ui-empty-title">Pronto para Auditar</div>
+        <div class="ui-empty-text">Selecione uma obra e um período para compilar custos, medições, equipe e pendências em um relatório conciliado.</div>
+      </div>
+    </div>
+  </section>
 </div>

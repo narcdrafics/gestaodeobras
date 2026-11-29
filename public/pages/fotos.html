@@ -1,24 +1,32 @@
-<div class="page-header">
-  <div class="page-title">Relatório Fotográfico <small>Evidências de Obra</small></div>
-</div>
-
-<div class="table-wrap" style="padding: 20px;">
-  <div class="table-toolbar" style="border-bottom: none; padding: 0 0 20px 0; flex-wrap: wrap; gap: 12px;">
-    <h3>Galeria de Fotos e Evidências</h3>
-    <div class="toolbar-right" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-      <select class="form-control" style="width:190px" id="fotos-obra-filter" onchange="renderFotos()">
-        <option value="">Todas as obras</option>
-      </select>
-      <select class="form-control" style="width:160px" id="fotos-origem-filter" onchange="renderFotos()">
-        <option value="">Todas origens</option>
-        <option value="Tarefa">Tarefas</option>
-        <option value="Medição">Medições</option>
-      </select>
-      <button class="btn btn-secondary" onclick="renderFotos()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">sync</span> Atualizar</button>
+<div class="ux-light-page fotos-page">
+  <section class="ux-heading ft-heading">
+    <div class="ft-heading-copy">
+      <p class="ux-breadcrumb">Obra <span>/</span> <b>Relatório Fotográfico</b></p>
+      <h1>Relatório Fotográfico</h1>
+      <p>Evidências reais de tarefas e medições, consolidadas do banco da obra.</p>
     </div>
-  </div>
+  </section>
 
-  <div id="fotos-grid" class="photo-gallery-grid">
-    <!-- Fotos renderizadas aqui -->
-  </div>
+  <section class="ux-card ft-card">
+    <div class="ux-card-head">
+      <div>
+        <h2>Galeria de Fotos e Evidências</h2>
+        <p>Filtre por obra e origem para revisar o registro fotográfico.</p>
+      </div>
+      <div class="ux-card-tools ft-tools">
+        <select class="form-control" id="fotos-obra-filter" onchange="renderFotos()" aria-label="Filtrar por obra">
+          <option value="">Todas as obras</option>
+        </select>
+        <select class="form-control" id="fotos-origem-filter" onchange="renderFotos()" aria-label="Filtrar por origem">
+          <option value="">Todas origens</option>
+          <option value="Tarefa">Tarefas</option>
+          <option value="Medição">Medições</option>
+        </select>
+        <button type="button" class="btn btn-secondary" onclick="renderFotos()">
+          <span class="material-symbols-outlined md-16">sync</span> Atualizar
+        </button>
+      </div>
+    </div>
+    <div id="fotos-grid" class="photo-gallery-grid ft-grid"></div>
+  </section>
 </div>

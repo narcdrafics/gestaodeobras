@@ -1,19 +1,67 @@
-<div class="page-header">
-  <div class="page-title">Estoque <small>Saldo por Obra — Entradas e Saídas</small></div>
-  <div style="display:flex;gap:8px">
-    <button class="btn btn-secondary" style="border-color:var(--green);color:var(--green);font-weight:600" onclick="abrirModalEntrada()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">inventory_2</span> Nova Entrada</button>
-    <button class="btn btn-primary" onclick="openModal('modal-estoque')">+ Novo Item</button>
-  </div>
-</div>
-<div class="table-wrap">
-  <div class="table-toolbar">
-    <h3>Controle de Estoque</h3>
-    <div class="toolbar-right">
-      <input class="search-input" placeholder="Buscar..." oninput="filterTable('est-tbody', this.value, [0,1])">
+<div class="estoque-page">
+  <!-- Heading estilo UX Pilot -->
+  <section class="est-heading">
+    <div>
+      <div class="est-breadcrumb">Suprimentos <span>›</span> <b>Estoque</b></div>
+      <h1>Estoque</h1>
+      <p>Saldos por almoxarifado, alertas de estoque mínimo e reposição em tempo real.</p>
     </div>
-  </div>
-  <table>
-    <thead><tr><th>Cód.</th><th>Material</th><th>Unid.</th><th>Obra</th><th>Estq. Mín.</th><th>Qtd. Entrada</th><th>Qtd. Saída</th><th>Saldo</th><th>Custo Unit.</th><th>Valor Total</th><th>Status</th><th>Ações</th></tr></thead>
-    <tbody id="est-tbody"></tbody>
-  </table>
+    <div class="est-heading-actions">
+      <button type="button" class="est-btn est-btn-ghost" onclick="abrirModalEntrada()">
+        <span class="material-symbols-outlined">inventory_2</span> Nova Entrada
+      </button>
+      <button type="button" class="est-btn est-btn-dark" onclick="if(typeof abrirModalMovimentacao==='function'){abrirModalMovimentacao()}else{openModal('modal-movest')}">
+        <span class="material-symbols-outlined">swap_horiz</span> Movimentação
+      </button>
+      <button type="button" class="est-btn est-btn-primary" onclick="openModal('modal-estoque')">
+        <span class="material-symbols-outlined">add</span> Novo Material
+      </button>
+    </div>
+  </section>
+
+  <!-- KPIs de Estoque -->
+  <section class="est-summary" id="est-summary"></section>
+
+  <!-- Barra de Filtros e Busca -->
+  <section class="est-filters">
+    <div class="est-tabs">
+      <button type="button" class="est-tab is-active" id="est-tab-todos" onclick="setEstoqueFiltroStatus('')">Todos os Materiais</button>
+      <button type="button" class="est-tab" id="est-tab-alerta" onclick="setEstoqueFiltroStatus('alerta')">Abaixo do Mínimo</button>
+      <button type="button" class="est-tab" id="est-tab-zerado" onclick="setEstoqueFiltroStatus('zerado')">Zerados</button>
+    </div>
+    <div class="est-tools">
+      <input type="text" class="est-input" id="est-filtro-busca" placeholder="Buscar por código ou material..." oninput="filtrarTabelaEstoque()" aria-label="Buscar materiais">
+      <select class="est-select" id="est-filtro-obra" onchange="filtrarTabelaEstoque()" aria-label="Filtrar por obra">
+        <option value="">Todas as Obras</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Tabela de Materiais -->
+  <section class="est-table-card">
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <h3>Materiais em Estoque</h3>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Cód.</th>
+            <th>Material</th>
+            <th>Unid.</th>
+            <th>Obra</th>
+            <th>Estq. Mín.</th>
+            <th>Qtd. Entrada</th>
+            <th>Qtd. Saída</th>
+            <th>Saldo</th>
+            <th>Custo Unit.</th>
+            <th>Valor Total</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="est-tbody"></tbody>
+      </table>
+    </div>
+  </section>
 </div>

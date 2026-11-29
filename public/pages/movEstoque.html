@@ -1,19 +1,41 @@
-<div class="page-header">
-  <div class="page-title">Mov. Estoque <small>Registros de movimentação</small></div>
-  <div style="display:flex;gap:8px">
-    <button class="btn btn-secondary" style="border-color:var(--accent);color:var(--accent);font-weight:600" onclick="abrirModalMovimentacao()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">swap_horiz</span> Nova Mov. (Canteiro)</button>
-    <button class="btn btn-primary" onclick="openModal('modal-movest')">+ Nova Mov. (Clássico)</button>
-  </div>
-</div>
-<div class="table-wrap">
-  <div class="table-toolbar">
-    <h3>Movimentação de Estoque</h3>
-    <div class="toolbar-right">
-      <input class="search-input" placeholder="Buscar..." oninput="filterTable('movest-tbody', this.value, [1,2,3])">
+<div class="ux-light-page movestoque-page">
+  <section class="ux-heading mv-heading">
+    <div class="mv-heading-copy">
+      <p class="ux-breadcrumb">Suprimentos <span>/</span> <b>Mov. Estoque</b></p>
+      <h1>Movimentações de Estoque</h1>
+      <p>Entradas, saídas e retornos registrados no canteiro e no almoxarifado.</p>
     </div>
-  </div>
-  <table>
-    <thead><tr><th>Data</th><th>Cód. Mat.</th><th>Material</th><th>Obra</th><th>Tipo</th><th>Qtd.</th><th>Frente</th><th>Retirado por</th><th>Autorizado por</th><th>NF/Pedido</th><th>Val. Unit.</th><th>Val. Total</th><th>Obs.</th><th>Ações</th></tr></thead>
-    <tbody id="movest-tbody"></tbody>
-  </table>
+    <div class="ux-heading-actions">
+      <button type="button" class="ux-btn ux-btn-ghost" onclick="abrirModalMovimentacao()">
+        <span class="material-symbols-outlined">swap_horiz</span> Nova Mov. (Canteiro)
+      </button>
+      <button type="button" class="ux-btn ux-btn-primary" onclick="openModal('modal-movest')">
+        <span class="material-symbols-outlined">add</span> Nova Mov. (Clássico)
+      </button>
+    </div>
+  </section>
+
+  <section class="ux-card mv-card">
+    <div class="ux-card-head">
+      <div>
+        <h2>Movimentação de Estoque</h2>
+        <p>Histórico de movimentações com materiais, obras e responsáveis.</p>
+      </div>
+      <div class="ux-card-tools">
+        <input class="search-input" placeholder="Buscar material, obra ou NF..." oninput="filterTable('movest-tbody', this.value, [1,2,3])" aria-label="Buscar movimentações">
+      </div>
+    </div>
+    <div class="table-wrap mv-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th><th>Cód. Mat.</th><th>Material</th><th>Obra</th><th>Tipo</th><th>Qtd.</th>
+            <th>Frente</th><th>Retirado por</th><th>Autorizado por</th><th>NF/Pedido</th>
+            <th>Val. Unit.</th><th>Val. Total</th><th>Obs.</th><th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="movest-tbody"></tbody>
+      </table>
+    </div>
+  </section>
 </div>

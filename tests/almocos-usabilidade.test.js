@@ -11,6 +11,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const appSrc = read('public/js/app_core.js');
 const pagina = read('public/pages/almocos.html');
 const presenca = read('public/pages/presenca.html');
+const css = read('public/css/app.css');
 
 function elem(opcoes = {}) {
   return {
@@ -103,10 +104,12 @@ describe('almocos — contrato da página', () => {
     for (const id of ['almocos-resumo', 'almocos-empreiteiro', 'almocos-pgto-pendentes']) {
       expect(pagina).toContain(`id="${id}"`);
     }
-    expect(pagina).toContain('.almoco-board');
-    expect(pagina).toContain('position: sticky');
-    expect(pagina).toContain('@media (max-width: 767px)');
-    expect(pagina).toContain('@media (max-width: 480px)');
+    expect(pagina).toContain('class="ux-light-page almocos-page"');
+    expect(pagina).not.toContain('<style');
+    expect(css).toContain('.almocos-page .almoco-board');
+    expect(css).toContain('position: sticky');
+    expect(css).toContain('@media (max-width: 767px)');
+    expect(css).toContain('@media (max-width: 480px)');
   });
 });
 

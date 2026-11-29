@@ -1,16 +1,31 @@
-<div class="page-header">
-  <div class="page-title">Compras <small>Solicitação <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin:0 1px;">chevron_right</span> Aprovação <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin:0 1px;">chevron_right</span> Pedido <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin:0 1px;">chevron_right</span> Recebimento</small></div>
-  <button class="btn btn-primary" onclick="openModal('modal-compra')">+ Nova Compra</button>
-</div>
-<div class="table-wrap">
-  <div class="table-toolbar">
-    <h3>Controle de Compras</h3>
-    <div class="toolbar-right">
-      <input class="search-input" placeholder="Buscar..." oninput="filterTable('compras-tbody', this.value, [1,2,3])">
+<div class="ux-light-page compras-page">
+  <section class="ux-heading">
+    <div>
+      <div class="ux-breadcrumb">Suprimentos <span>›</span> <b>Compras</b></div>
+      <h1>Compras</h1>
+      <p>Solicitação <span>›</span> Aprovação <span>›</span> Pedido <span>›</span> Recebimento</p>
     </div>
+    <div class="ux-heading-actions">
+      <button type="button" class="ux-btn ux-btn-primary" onclick="openModal('modal-compra')">
+        <span class="material-symbols-outlined">add</span> Nova Compra
+      </button>
+    </div>
+  </section>
+
+  <div class="ux-note">
+    Acompanhe cada pedido da solicitação no canteiro até o recebimento. Use a busca para localizar por número, obra ou material.
   </div>
-  <table>
-    <thead><tr id="compras-head"><th>Nº Ped.</th><th>Data Solic.</th><th>Obra</th><th>Material/Serviço</th><th>Qtd.</th><th>Unid.</th><th>Status</th><th>Fornecedor</th><th>Vl. Total</th><th>Prazo Entrega</th><th>Recebido?</th><th>Ações</th></tr></thead>
-    <tbody id="compras-tbody"></tbody>
-  </table>
+
+  <div class="table-wrap">
+    <div class="table-toolbar">
+      <h3>Controle de Compras</h3>
+      <div class="toolbar-right">
+        <input class="search-input" placeholder="Buscar pedido, obra ou material..." oninput="filterTable('compras-tbody', this.value, [1,2,3])" aria-label="Buscar compras">
+      </div>
+    </div>
+    <table>
+      <thead><tr id="compras-head"><th>Nº Ped.</th><th>Data Solic.</th><th>Obra</th><th>Material/Serviço</th><th>Qtd.</th><th>Unid.</th><th>Status</th><th>Fornecedor</th><th>Vl. Total</th><th>Prazo Entrega</th><th>Recebido?</th><th>Ações</th></tr></thead>
+      <tbody id="compras-tbody"></tbody>
+    </table>
+  </div>
 </div>

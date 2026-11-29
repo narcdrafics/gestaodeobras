@@ -1,686 +1,650 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="scroll-smooth">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ObraReal — Controle total do seu canteiro de obras</title>
-<meta name="description" content="Equipe, materiais, tarefas, custos e fotos da sua obra em um só lugar. Teste o ObraReal grátis por 30 dias, sem cartão de crédito.">
-<meta name="theme-color" content="#0D0D0D">
-<meta name="robots" content="index,follow">
-<link rel="canonical" href="https://obrareal.com/">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://obrareal.com/">
-<meta property="og:title" content="ObraReal — Controle total do seu canteiro de obras">
-<meta property="og:description" content="Equipe, materiais, tarefas, custos e fotos da sua obra em um só lugar. 30 dias grátis, sem cartão.">
-<meta property="og:image" content="https://obrareal.com/img/dashboard-mockup.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=JetBrains+Mono:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
-<style>
-.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;direction:ltr;-webkit-font-feature-settings:'liga';-webkit-font-smoothing:antialiased;vertical-align:middle;user-select:none;font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;font-size:20px}
-.material-symbols-outlined.md-16{font-size:16px;width:16px;height:16px}.material-symbols-outlined.md-18{font-size:18px;width:18px;height:18px}.material-symbols-outlined.md-20{font-size:20px;width:20px;height:20px}.material-symbols-outlined.md-24{font-size:24px;width:24px;height:24px}
-*{margin:0;padding:0;box-sizing:border-box}
-:root{
-  --bg:#0D0D0D;
-  --bg2:#111111;
-  --bg3:#161616;
-  --card:#141414;
-  --card2:#1A1A1A;
-  --border:#222222;
-  --border2:#2A2A2A;
-  --text:#FFFFFF;
-  --text2:#E5E5E5;
-  --muted:#6B6B6B;
-  --muted2:#444444;
-  --accent:#FF6B35;
-  --accent2:#E55A25;
-  --gold:#F5A623;
-  --blue:#4A9EFF;
-  --red:#FF4D4D;
-  --amber:#FFB347;
-  --nav-h:60px;
-  --pad:clamp(20px,5vw,72px);
-}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
-body{background:var(--bg);color:var(--text2);font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
-a{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
-section[id],div[id]{scroll-margin-top:calc(var(--nav-h) + 16px)}
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Obra Real — Gestão profissional de obras</title>
+  <meta name="description" content="Equipe, materiais, tarefas, custos e fotos da sua obra em um só lugar. Teste o Obra Real grátis por 30 dias, sem cartão de crédito.">
+  <meta name="theme-color" content="#0E1014">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://obrareal.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://obrareal.com/">
+  <meta property="og:title" content="Obra Real — Gestão profissional de obras">
+  <meta property="og:description" content="Equipe, materiais, tarefas, custos e fotos da sua obra em um só lugar. 30 dias grátis, sem cartão.">
 
-.skip{position:absolute;left:-9999px;top:8px;z-index:200;background:var(--accent);color:#fff;padding:8px 14px;border-radius:6px;font-size:14px;text-decoration:none}
-.skip:focus{left:var(--pad)}
+  <!-- Font Awesome -->
+  <script>
+    window.FontAwesomeConfig = { autoReplaceSvg: 'nest' };
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-/* NAV */
-nav{position:fixed;top:0;left:0;right:0;z-index:100;height:var(--nav-h);padding:0 var(--pad);display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--border);background:rgba(13,13,13,0.86);backdrop-filter:blur(16px);transition:background .25s,border-color .25s,box-shadow .25s}
-nav.scrolled{background:rgba(13,13,13,0.97);border-color:var(--border2);box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.logo{font-family:'DM Serif Display',serif;font-size:20px;color:var(--text);text-decoration:none;letter-spacing:-0.5px;display:flex;align-items:center;flex-shrink:0}
-.logo span{color:var(--accent)}
-.nav-links{display:flex;align-items:center;gap:28px}
-.nav-links a{color:var(--muted);text-decoration:none;font-size:14px;transition:color .2s}
-.nav-links a:hover{color:var(--text)}
-.nav-cta{background:var(--accent);color:#fff;padding:8px 20px;border-radius:6px;font-size:14px;font-weight:500;text-decoration:none;transition:background .2s}
-.nav-cta:hover{background:var(--accent2);color:#fff}
-.nav-toggle{display:none;width:40px;height:40px;padding:0;border:1px solid var(--border2);background:var(--bg2);border-radius:9px;cursor:pointer;align-items:center;justify-content:center;flex-direction:column;gap:4px;flex-shrink:0}
-.nav-toggle span{display:block;width:16px;height:1.5px;background:var(--text2);border-radius:2px;transition:transform .2s,opacity .2s}
-nav.open .nav-toggle span:nth-child(1){transform:translateY(5.5px) rotate(45deg)}
-nav.open .nav-toggle span:nth-child(2){opacity:0}
-nav.open .nav-toggle span:nth-child(3){transform:translateY(-5.5px) rotate(-45deg)}
+  <!-- Fonts Google -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
 
-/* HERO */
-.hero{min-height:100vh;min-height:100svh;display:flex;align-items:center;padding:calc(var(--nav-h) + clamp(32px,6vh,56px)) var(--pad) clamp(40px,7vh,64px);position:relative;overflow:hidden}
-.hero-grid{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:56px 56px;opacity:.35}
-.hero-glow{position:absolute;top:-160px;left:-80px;width:640px;height:640px;background:radial-gradient(circle,rgba(255,107,53,.07) 0%,transparent 68%);pointer-events:none}
-.hero-glow2{position:absolute;bottom:-200px;right:-100px;width:500px;height:500px;background:radial-gradient(circle,rgba(245,166,35,.04) 0%,transparent 70%);pointer-events:none}
-.hero-inner{position:relative;width:100%;max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:clamp(28px,5vw,64px);align-items:center}
-.hero-content{max-width:640px}
-.badge{display:inline-flex;align-items:center;gap:8px;background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.22);color:var(--accent);padding:6px 14px;border-radius:100px;font-size:13px;margin-bottom:clamp(18px,3vh,28px)}
-.badge-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
-h1{font-family:'DM Serif Display',serif;font-size:clamp(44px,6.4vw,82px);line-height:1.02;letter-spacing:-3px;color:var(--text);font-weight:400;margin-bottom:20px}
-h1 em{font-style:italic;color:var(--accent)}
-.hero-sub{font-size:clamp(17px,1.4vw,19px);color:var(--muted);max-width:480px;margin-bottom:32px;font-weight:300;line-height:1.6}
-.hero-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.btn-primary{background:var(--accent);color:#fff;padding:14px 28px;border-radius:8px;font-size:15px;font-weight:500;text-decoration:none;transition:background .2s;white-space:nowrap}
-.btn-primary:hover{background:var(--accent2)}
-.btn-ghost{color:var(--muted);font-size:14px;text-decoration:none;display:flex;align-items:center;gap:6px;transition:color .2s}
-.btn-ghost:hover{color:var(--text)}
-.hero-note{margin-top:14px;font-size:13px;color:var(--muted2)}
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Manrope', 'sans-serif']
+          },
+          colors: {
+            graphite: {
+              950: '#0E1014',
+              900: '#14171C',
+              800: '#1D2128',
+              700: '#2A2F38',
+              600: '#3A404B'
+            },
+            safety: {
+              50: '#FFF3EB',
+              100: '#FFE2CF',
+              400: '#FF8A47',
+              500: '#F26B1D',
+              600: '#D9560C'
+            },
+            paper: '#F6F5F2'
+          }
+        }
+      }
+    };
+  </script>
 
-/* HERO PREVIEW */
-.hero-visual{position:relative;justify-self:end;width:100%;max-width:372px}
-.hero-visual::before{content:'';position:absolute;inset:-28px -18px;background:radial-gradient(circle at 60% 40%,rgba(255,107,53,.10),transparent 70%);pointer-events:none}
-.hcard{position:relative;background:linear-gradient(180deg,#151515,#101010);border:1px solid var(--border2);border-radius:16px;padding:20px;box-shadow:0 28px 70px rgba(0,0,0,.55)}
-.hcard-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
-.hcard-label{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:4px}
-.hcard-title{font-size:14px;font-weight:500;color:var(--text)}
-.hcard-status{font-size:10px;color:var(--accent);background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.22);padding:3px 9px;border-radius:100px;white-space:nowrap}
-.hp-row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:8px}
-.hp-row b{color:var(--text);font-weight:500}
-.hp-bar{height:6px;border-radius:100px;background:#1E1E1E;overflow:hidden}
-.hp-fill{height:100%;width:62%;border-radius:100px;background:linear-gradient(90deg,var(--accent),var(--gold))}
-.hcard-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;padding:14px 0;border-top:1px solid #1E1E1E;border-bottom:1px solid #1E1E1E}
-.hs-label{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:3px}
-.hs-value{font-size:15px;font-weight:500;color:var(--text)}
-.hs-value.acc{color:var(--accent)}
-.hcard-list{display:flex;flex-direction:column;gap:8px}
-.hcard-item{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#C8C8C8}
-.hcard-item span:last-child{font-size:11px;font-weight:500}
-.hcard-foot{display:flex;align-items:center;gap:7px;margin-top:16px;font-size:10px;color:var(--muted2);letter-spacing:.3px}
-.dot-live{width:6px;height:6px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px rgba(74,158,255,.12)}
-
-/* MODULES */
-.modules{display:flex;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
-.mod{flex:1;padding:18px clamp(14px,2.2vw,26px);border-right:1px solid var(--border);display:flex;flex-direction:column;gap:5px;transition:background .2s;min-width:0}
-.mod:last-child{border-right:none}
-.mod:hover{background:var(--bg3)}
-.mod-icon{font-size:18px;line-height:1.2}
-.mod-name{font-size:13px;font-weight:500;color:var(--text)}
-.mod-desc{font-size:12px;color:var(--muted);line-height:1.4}
-
-/* FEATURES */
-.features{padding:clamp(56px,7vw,88px) var(--pad)}
-.eyebrow{font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:3px;margin-bottom:12px}
-.sec-title{font-family:'DM Serif Display',serif;font-size:clamp(32px,4vw,46px);letter-spacing:-1.5px;font-weight:400;line-height:1.08;margin-bottom:clamp(36px,5vw,56px);max-width:540px;color:var(--text)}
-
-.feat{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border-radius:14px;overflow:hidden;margin-bottom:14px}
-.feat.rev{direction:rtl}
-.feat.rev>*{direction:ltr}
-.feat-text{padding:clamp(28px,4vw,44px) clamp(24px,3.6vw,40px);display:flex;flex-direction:column;justify-content:center;background:var(--card)}
-.feat-num{font-family:'DM Serif Display',serif;font-style:italic;font-size:12px;color:var(--muted);margin-bottom:14px}
-.feat-title{font-family:'DM Serif Display',serif;font-size:clamp(22px,2.1vw,27px);letter-spacing:-.5px;font-weight:400;margin-bottom:12px;line-height:1.22;color:var(--text)}
-.feat-desc{font-size:15px;color:var(--muted);line-height:1.7;font-weight:300;margin-bottom:22px}
-.tags{display:flex;flex-wrap:wrap;gap:8px}
-.tag{font-size:12px;padding:4px 12px;border-radius:100px;border:1px solid var(--border2);color:var(--muted)}
-.tag.lit{border-color:rgba(255,107,53,.3);color:var(--accent);background:rgba(255,107,53,.06)}
-.feat-visual{background:var(--bg2);display:flex;align-items:center;justify-content:center;padding:32px;min-height:320px}
-
-/* MOCK CARDS */
-.mc{background:#111111;border:1px solid #222;border-radius:12px;padding:20px;width:296px;box-shadow:0 24px 48px rgba(0,0,0,.5)}
-.mc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #1E1E1E}
-.mc-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
-.mc-sub{font-size:11px;color:#333;background:#161616;padding:3px 8px;border-radius:4px}
-.r{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #171717}
-.r:last-of-type{border-bottom:none}
-.rn{font-size:13px;color:#C8C8C8}
-.rb{font-size:10px;padding:2px 8px;border-radius:3px;font-weight:500}
-.ok{background:rgba(74,158,255,.1);color:#4A9EFF}
-.off{background:rgba(255,77,77,.1);color:#FF4D4D}
-.half{background:rgba(255,179,71,.1);color:#FFB347}
-.mc-foot{margin-top:14px;padding-top:14px;border-top:1px solid #1E1E1E;display:flex;justify-content:space-between;align-items:baseline}
-.mc-fl{font-size:11px;color:var(--muted)}
-.mc-fv{font-family:'DM Serif Display',serif;font-size:26px;color:var(--text)}
-.mc-fa{color:var(--accent)}
-
-.kb{display:flex;flex-direction:column;gap:8px}
-.kc{background:#161616;border-radius:8px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
-.kd{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:3px}
-.da{background:var(--accent)}.db{background:var(--blue)}.dc{background:var(--amber)}.dd{background:var(--red)}
-.kt{font-size:12px;color:#C0C0C0;margin-bottom:3px}
-.km{font-size:11px;color:#383838}
-.kp{height:3px;background:#1E1E1E;border-radius:2px;margin-top:8px;overflow:hidden}
-.kpb{height:100%;border-radius:2px}
-
-.fr{padding:9px 0;border-bottom:1px solid #171717;display:flex;justify-content:space-between;align-items:center}
-.fl{font-size:12px;color:var(--muted)}
-.fv{font-size:13px;font-weight:500}
-.fv-blue{color:var(--blue)}.fv-acc{color:var(--accent)}.fv-red{color:var(--red)}.fv-m{color:var(--muted)}
-.donut-wrap{display:flex;align-items:center;gap:16px;margin-top:14px;padding-top:14px;border-top:1px solid #1E1E1E}
-.donut{width:48px;height:48px;border-radius:50%;background:conic-gradient(var(--accent) 0% 64%,var(--blue) 64% 82%,var(--amber) 82% 100%);flex-shrink:0}
-.dl{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;margin-bottom:3px}
-.dl::before{content:'';width:8px;height:8px;border-radius:2px;flex-shrink:0}
-.dl1::before{background:var(--accent)}.dl2::before{background:var(--blue)}.dl3::before{background:var(--amber)}
-
-.sr{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #171717}
-.sn{font-size:12px;color:#C0C0C0;flex:1}
-.sbw{width:76px;height:4px;background:#1E1E1E;border-radius:2px;overflow:hidden}
-.sb{height:100%;border-radius:2px}
-.sq{font-size:11px;color:var(--muted);min-width:38px;text-align:right}
-
-.pg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pt{background:#161616;border-radius:6px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;font-size:10px;color:#383838;border:1px solid #1E1E1E}
-.pt span{font-size:18px}
-
-/* PLANOS E PREÇOS */
-.pricing{padding:clamp(56px,7vw,88px) var(--pad);border-top:1px solid var(--border)}
-.pricing-head{text-align:center;max-width:620px;margin:0 auto clamp(32px,4vw,48px)}
-.pricing-head .sec-title{margin:0 auto 12px}
-.pricing-sub{color:var(--muted);font-size:15px;font-weight:300}
-.plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:1100px;margin:0 auto;align-items:stretch}
-.plan{background:var(--card);border:1px solid var(--border2);border-radius:14px;padding:30px 24px 24px;display:flex;flex-direction:column;gap:16px;position:relative}
-.plan.destaque{border-color:rgba(255,107,53,.55);background:linear-gradient(180deg,rgba(255,107,53,.07),var(--card) 45%);box-shadow:0 20px 60px rgba(0,0,0,.35)}
-.plan-tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:4px 12px;border-radius:100px;white-space:nowrap}
-.plan-name{font-family:'DM Serif Display',serif;font-size:25px;color:var(--text);font-weight:400;line-height:1.1}
-.plan-desc{font-size:13px;color:var(--muted);line-height:1.55;min-height:42px;font-weight:300}
-.plan-price{display:flex;align-items:baseline;gap:5px;padding-bottom:4px;border-bottom:1px solid var(--border)}
-.plan-price b{font-family:'DM Serif Display',serif;font-size:38px;color:var(--text);font-weight:400;letter-spacing:-1.5px}
-.plan-price span{font-size:13px;color:var(--muted)}
-.plan-list{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--text2);flex:1}
-.plan-list li{display:flex;gap:8px;align-items:flex-start;line-height:1.45}
-.plan-list li .material-symbols-outlined{color:var(--accent);font-size:16px;flex-shrink:0}
-.plan-cta{display:block;text-align:center;padding:12px 16px;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none;border:1px solid var(--border2);color:var(--text);background:var(--bg3);cursor:pointer;transition:background .2s,transform .2s;font-family:inherit}
-.plan-cta:hover{background:var(--border);transform:translateY(-1px)}
-.plan-cta.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.plan-cta.primary:hover{background:var(--accent2)}
-.pricing-note{text-align:center;margin-top:28px;display:flex;flex-direction:column;align-items:center;gap:14px}
-.pricing-note p{color:var(--muted2);font-size:12px}
-
-/* FAQ */
-.faq{padding:0 var(--pad) clamp(56px,7vw,88px)}
-.faq-grid{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
-.faq-item{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden}
-.faq-item summary{padding:16px 18px;cursor:pointer;font-size:15px;color:var(--text);font-weight:500;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
-.faq-item summary::-webkit-details-marker{display:none}
-.faq-item summary::after{content:'add';font-family:'Material Symbols Outlined';color:var(--accent);font-size:18px}
-.faq-item[open] summary::after{content:'remove'}
-.faq-item p{padding:0 18px 18px;color:var(--muted);font-size:14px;line-height:1.7;font-weight:300}
-.faq-item p a{color:var(--accent)}
-
-/* DEPOIMENTOS */
-.proof{padding:clamp(56px,7vw,88px) var(--pad);border-top:1px solid var(--border)}
-.proof-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border-radius:14px;overflow:hidden;margin-top:clamp(28px,4vw,40px)}
-.proof-card{background:var(--card);padding:28px 26px}
-.proof-q{font-family:'DM Serif Display',serif;font-style:italic;font-size:17px;color:var(--text2);line-height:1.6;font-weight:400;margin-bottom:20px}
-.proof-name{font-size:13px;color:var(--text2);font-weight:500}
-.proof-role{font-size:12px;color:var(--muted);margin-top:2px}
-
-/* CTA FINAL */
-.cta-final{margin:0 var(--pad) clamp(48px,6vw,72px);background:#111111;border:1px solid rgba(255,107,53,.15);border-radius:18px;padding:clamp(36px,5vw,56px);display:flex;align-items:center;justify-content:space-between;gap:32px;flex-wrap:wrap;position:relative;overflow:hidden}
-.cta-final::before{content:'';position:absolute;top:-100px;right:-60px;width:400px;height:400px;background:radial-gradient(circle,rgba(255,107,53,.07) 0%,transparent 70%);pointer-events:none}
-.cta-h{font-family:'DM Serif Display',serif;font-size:clamp(28px,3.4vw,44px);letter-spacing:-1.5px;font-weight:400;margin-bottom:10px;line-height:1.1;color:var(--text)}
-.cta-p{color:var(--muted);font-size:16px;font-weight:300}
-.cta-acts{display:flex;gap:12px;flex-wrap:wrap;align-items:center;flex-shrink:0;position:relative}
-
-/* FOOTER */
-footer{padding:clamp(28px,4vw,40px) var(--pad);border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px}
-.f-logo{font-family:'DM Serif Display',serif;font-size:18px;color:var(--muted)}
-.f-logo span{color:var(--accent)}
-.f-links{display:flex;gap:24px;flex-wrap:wrap}
-.f-links a{font-size:13px;color:var(--muted);text-decoration:none}
-.f-links a:hover{color:var(--text)}
-.f-copy{font-size:12px;color:var(--muted2)}
-
-/* RESPONSIVE */
-@media(max-width:960px){
-  .hero{min-height:0;padding-top:calc(var(--nav-h) + 40px);padding-bottom:48px}
-  .hero-inner{grid-template-columns:1fr}
-  .hero-content{max-width:none}
-  .hero-visual{display:none}
-  .modules{overflow-x:auto;scrollbar-width:none}
-  .modules::-webkit-scrollbar{display:none}
-  .mod{flex:0 0 auto;min-width:200px}
-  .feat{grid-template-columns:1fr}
-  .feat.rev{direction:ltr}
-  .feat-text{padding:32px 24px}
-  .feat-visual{min-height:0;padding:28px 20px}
-  .mc{width:100%!important;max-width:340px}
-  .proof-grid{grid-template-columns:1fr}
-  .proof-card{padding:24px 22px}
-  .plan-grid{grid-template-columns:1fr;max-width:460px}
-  .plan-desc{min-height:0}
-  .cta-final{gap:24px}
-  footer{flex-direction:column;align-items:flex-start;gap:16px}
-}
-
-@media(max-width:860px){
-  body.menu-open{overflow:hidden}
-  .nav-toggle{display:flex}
-  .nav-links{position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;padding:12px var(--pad) 18px;background:rgba(13,13,13,.985);backdrop-filter:blur(20px);border-bottom:1px solid var(--border2);box-shadow:0 24px 48px rgba(0,0,0,.5);opacity:0;visibility:hidden;transform:translateY(-10px);transition:opacity .22s,transform .22s,visibility .22s}
-  nav.open .nav-links{opacity:1;visibility:visible;transform:none}
-  .nav-links a{padding:12px 2px;font-size:15px;border-bottom:1px solid rgba(255,255,255,.05)}
-  .nav-links a.nav-cta{margin-top:10px;text-align:center;padding:12px 18px;border-bottom:0}
-}
-
-@media(max-width:520px){
-  h1{letter-spacing:-2px}
-  .hero-actions{align-items:flex-start;flex-direction:column;gap:12px}
-  .btn-primary{width:100%;text-align:center;justify-content:center}
-  .cta-acts{width:100%}
-  .cta-acts .btn-primary{width:100%;text-align:center}
-}
-
-@media(prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-}
-</style>
+  <style>
+    .material-symbols-outlined {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 20px;
+    }
+    .material-symbols-outlined.md-16 { font-size: 16px; width: 16px; height: 16px; }
+    .material-symbols-outlined.md-18 { font-size: 18px; width: 18px; height: 18px; }
+    .material-symbols-outlined.md-20 { font-size: 20px; width: 20px; height: 20px; }
+    .material-symbols-outlined.md-24 { font-size: 24px; width: 24px; height: 24px; }
+    summary::-webkit-details-marker { display: none; }
+    details > summary { list-style: none; }
+    details[open] summary svg.chevron-icon { transform: rotate(180deg); }
+  </style>
 </head>
-<body>
+<body class="bg-paper font-sans text-graphite-900 antialiased selection:bg-safety-500 selection:text-white">
 
-<a class="skip" href="#features">Ir para o conteúdo</a>
-
-<nav id="top">
-  <a href="#top" class="logo">Obra<span>Real</span></a>
-  <div class="nav-links" id="nav-menu">
-    <a href="#modulos">Módulos</a>
-    <a href="#features">Recursos</a>
-    <a href="#precos">Planos e preços</a>
-    <a href="#depoimentos">Depoimentos</a>
-    <a href="login.html">Entrar</a>
-    <a href="login.html#signup" class="nav-cta">Testar grátis</a>
-  </div>
-  <button class="nav-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-menu">
-    <span></span><span></span><span></span>
-  </button>
-</nav>
-
-<main>
-<!-- HERO -->
-<section class="hero">
-  <div class="hero-grid"></div>
-  <div class="hero-glow"></div>
-  <div class="hero-glow2"></div>
-  <div class="hero-inner">
-    <div class="hero-content">
-      <div class="badge"><span class="badge-dot"></span>30 dias grátis · sem cartão de crédito</div>
-      <h1>Controle total<br>do seu<br><em>canteiro.</em></h1>
-      <p class="hero-sub">Equipe, materiais, tarefas, custos e fotos — tudo no celular, em tempo real.</p>
-      <div class="hero-actions">
-        <a href="login.html#signup" class="btn-primary">Testar grátis por 30 dias <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></a>
-        <a href="#features" class="btn-ghost">Ver como funciona <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">south</span></a>
-      </div>
-      <p class="hero-note">Sem cartão. Sem contrato. Cancela quando quiser.</p>
+<!-- Header Nav -->
+<header id="header" class="sticky top-0 z-40 bg-graphite-900/95 backdrop-blur border-b border-white/5 transition-all duration-200">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <a href="#" class="flex items-center gap-2.5 group">
+      <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-white transition-transform group-hover:scale-105"><i class="fa-solid fa-helmet-safety"></i></span>
+      <span class="font-display font-extrabold text-white text-xl tracking-tight">Obra Real</span>
+    </a>
+    <nav class="hidden md:flex items-center gap-8 text-sm text-slate-300 font-medium">
+      <a href="#features" class="hover:text-white transition-colors">Funcionalidades</a>
+      <a href="#whatsapp" class="hover:text-white transition-colors">WhatsApp</a>
+      <a href="#precos" class="hover:text-white transition-colors">Planos</a>
+      <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
+      <a href="#depoimentos" class="hover:text-white transition-colors">Depoimentos</a>
+    </nav>
+    <div class="flex items-center gap-3">
+      <a href="login.html" class="hidden sm:inline-flex h-10 px-4 items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors">Entrar</a>
+      <a href="login.html#signup" class="h-10 px-4 inline-flex items-center rounded-lg bg-safety-500 hover:bg-safety-600 text-white text-sm font-semibold shadow-md shadow-safety-500/20 transition-all">Testar grátis</a>
     </div>
-    <div class="hero-visual" aria-hidden="true">
-      <div class="hcard">
-        <div class="hcard-head">
-          <div>
-            <div class="hcard-label">Resumo da obra</div>
-            <div class="hcard-title">Chalés Timbuba</div>
+  </div>
+</header>
+
+<!-- Hero Section -->
+<section id="hero" class="relative bg-graphite-900 text-white overflow-hidden">
+  <div class="absolute inset-0 opacity-[0.07] bg-[linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] bg-[size:48px_48px]"></div>
+  <div class="absolute -top-40 -right-40 w-[560px] h-[560px] rounded-full bg-safety-500/20 blur-3xl pointer-events-none"></div>
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-28 grid lg:grid-cols-2 gap-14 items-center">
+    <div id="hero-copy">
+      <span class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-300">
+        <span class="w-1.5 h-1.5 rounded-full bg-safety-500 animate-pulse"></span>Novo: automação de canteiro via WhatsApp Business
+      </span>
+      <h1 class="font-display text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.08] mt-6">
+        Sua obra sob controle, <span class="text-safety-500">do canteiro ao financeiro.</span>
+      </h1>
+      <p class="mt-6 text-lg text-slate-400 max-w-xl leading-relaxed">
+        Obras, equipes, estoque, compras, medições e orçamento em um só lugar. Sua equipe registra tudo pelo celular ou WhatsApp — você acompanha em tempo real.
+      </p>
+      <div class="mt-8 flex flex-col sm:flex-row gap-3">
+        <a href="login.html#signup" class="h-12 px-6 inline-flex items-center justify-center gap-2 rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/30 transition-all">
+          Testar grátis por 30 dias <i class="fa-solid fa-arrow-right text-sm"></i>
+        </a>
+        <a href="#precos" class="h-12 px-6 inline-flex items-center justify-center rounded-lg border border-white/15 hover:bg-white/5 font-semibold transition-colors">
+          Ver planos e preços
+        </a>
+      </div>
+      <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-400 font-medium">
+        <li><i class="fa-solid fa-check text-safety-500 mr-1.5"></i>30 dias grátis</li>
+        <li><i class="fa-solid fa-check text-safety-500 mr-1.5"></i>Sem cartão de crédito</li>
+        <li><i class="fa-solid fa-check text-safety-500 mr-1.5"></i>Pronto em 5 minutos</li>
+      </ul>
+    </div>
+
+    <!-- Product Preview Visual -->
+    <div id="hero-preview" class="relative">
+      <div class="rounded-2xl bg-white text-graphite-900 shadow-2xl shadow-black/50 p-6 ring-1 ring-white/10">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2 text-xs">
+            <span class="w-6 h-6 rounded-md bg-graphite-900 text-white text-[10px] font-bold flex items-center justify-center">OR</span>
+            <span class="font-semibold text-slate-800">suaempresa.obrareal.com</span>
           </div>
-          <span class="hcard-status">Em andamento</span>
+          <div class="flex gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
+          </div>
         </div>
-        <div class="hp-row"><span>Andamento físico</span><b>62%</b></div>
-        <div class="hp-bar"><div class="hp-fill"></div></div>
-        <div class="hcard-stats">
-          <div><div class="hs-label">Orçamento</div><div class="hs-value">R$ 485.000</div></div>
-          <div><div class="hs-label">Executado</div><div class="hs-value acc">R$ 312.400</div></div>
+        <div class="mt-4 grid grid-cols-3 gap-3">
+          <div class="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Obras ativas</p>
+            <p class="font-display text-2xl font-extrabold text-graphite-900 mt-1">8</p>
+          </div>
+          <div class="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Presença</p>
+            <p class="font-display text-2xl font-extrabold text-emerald-600 mt-1">91%</p>
+          </div>
+          <div class="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Executado</p>
+            <p class="font-display text-2xl font-extrabold text-safety-500 mt-1">63%</p>
+          </div>
         </div>
-        <div class="hcard-list">
-          <div class="hcard-item"><span>Presença hoje</span><span style="color:var(--blue)">87%</span></div>
-          <div class="hcard-item"><span>Tarefas em atraso</span><span style="color:var(--amber)">2</span></div>
-          <div class="hcard-item"><span>Estoque crítico</span><span style="color:var(--red)">1 item</span></div>
+        <div class="mt-4 rounded-lg border border-slate-100 p-4 bg-white">
+          <p class="text-xs font-bold text-slate-800 mb-3">Avanço físico por obra</p>
+          <div class="space-y-3 text-xs">
+            <div>
+              <div class="flex justify-between font-medium text-slate-700"><span>Residencial Vista Serra</span><span class="font-bold text-graphite-900">72%</span></div>
+              <div class="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-safety-500 w-[72%]"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between font-medium text-slate-700"><span>Galpão Logístico Contagem</span><span class="font-bold text-graphite-900">54%</span></div>
+              <div class="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-safety-500 w-[54%]"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between font-medium text-slate-700"><span>Clínica Santa Luzia</span><span class="font-bold text-graphite-900">88%</span></div>
+              <div class="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-emerald-600 w-[88%]"></div></div>
+            </div>
+          </div>
         </div>
-        <div class="hcard-foot"><span class="dot-live"></span>Atualizado agora · 07/05/2026</div>
+        <div class="mt-4 flex items-end gap-2 h-16 pt-2 border-t border-slate-100">
+          <div class="flex-1 rounded-t bg-slate-200 h-[55%]"></div><div class="flex-1 rounded-t bg-safety-500 h-[50%]"></div>
+          <div class="flex-1 rounded-t bg-slate-200 h-[65%]"></div><div class="flex-1 rounded-t bg-safety-500 h-[70%]"></div>
+          <div class="flex-1 rounded-t bg-slate-200 h-[75%]"></div><div class="flex-1 rounded-t bg-safety-500 h-[72%]"></div>
+          <div class="flex-1 rounded-t bg-slate-200 h-[85%]"></div><div class="flex-1 rounded-t bg-safety-500 h-[90%]"></div>
+          <div class="flex-1 rounded-t bg-slate-200 h-[95%]"></div><div class="flex-1 rounded-t bg-safety-500 h-[82%]"></div>
+        </div>
       </div>
-    </div>
-  </div>
-</section>
 
-<!-- MÓDULOS -->
-<div class="modules" id="modulos">
-  <div class="mod"><div class="mod-icon"><span class="material-symbols-outlined" style="font-size:18px;">engineering</span></div><div class="mod-name">Presença e Ponto</div><div class="mod-desc">Folha diária com diárias automáticas</div></div>
-  <div class="mod"><div class="mod-icon"><span class="material-symbols-outlined" style="font-size:18px;">check_circle</span></div><div class="mod-name">Tarefas e Etapas</div><div class="mod-desc">Kanban do andamento físico</div></div>
-  <div class="mod"><div class="mod-icon"><span class="material-symbols-outlined" style="font-size:18px;">payments</span></div><div class="mod-name">Financeiro</div><div class="mod-desc">Previsto vs. realizado em tempo real</div></div>
-  <div class="mod"><div class="mod-icon"><span class="material-symbols-outlined" style="font-size:18px;">inventory_2</span></div><div class="mod-name">Estoque</div><div class="mod-desc">Entradas, saídas e alertas de ruptura</div></div>
-  <div class="mod"><div class="mod-icon"><span class="material-symbols-outlined" style="font-size:18px;">photo_camera</span></div><div class="mod-name">Diário de Obra</div><div class="mod-desc">Linha do tempo visual com fotos</div></div>
-</div>
-
-<!-- FEATURES -->
-<section class="features" id="features">
-  <div class="eyebrow">Recursos</div>
-  <div class="sec-title">Cada detalhe da obra no lugar certo.</div>
-
-  <!-- 01 -->
-  <div class="feat">
-    <div class="feat-text">
-      <span class="feat-num">01 — Presença e Ponto</span>
-      <h2 class="feat-title">Feche a semana em 5 minutos, sem contar na mão</h2>
-      <p class="feat-desc">Registro diário de presença, faltas e horas extras. O sistema calcula automaticamente o valor de cada diária e gera o histórico de pagamento por funcionário.</p>
-      <div class="tags">
-        <span class="tag lit">Cálculo automático</span>
-        <span class="tag lit">Histórico por funcionário</span>
-        <span class="tag">Vales integrados</span>
-        <span class="tag">Exporta relatório</span>
-      </div>
-    </div>
-    <div class="feat-visual">
-      <div class="mc">
-        <div class="mc-head"><span class="mc-label">Presença hoje</span><span class="mc-sub">07/05/2026</span></div>
-        <div class="r"><span class="rn">João Silva</span><span class="rb ok">Presente</span></div>
-        <div class="r"><span class="rn">Pedro Costa</span><span class="rb ok">Presente</span></div>
-        <div class="r"><span class="rn">Carlos Lima</span><span class="rb off">Falta</span></div>
-        <div class="r"><span class="rn">Marcos Souza</span><span class="rb ok">Presente</span></div>
-        <div class="r"><span class="rn">Ana Ferreira</span><span class="rb half">½ dia</span></div>
-        <div class="mc-foot">
-          <div><div class="mc-fl">Diárias a pagar</div><div class="mc-fv">R$ 1.820</div></div>
-          <div style="text-align:right"><div class="mc-fl">Presença</div><div class="mc-fv"><span class="mc-fa">87%</span></div></div>
+      <!-- Floating Pill & Evidence -->
+      <div id="hero-floating" class="relative -mt-4 px-3 hidden sm:flex items-end gap-4">
+        <div id="hero-whatsapp" class="flex-1 rounded-xl bg-white text-graphite-900 shadow-xl shadow-black/30 p-4 border border-slate-100">
+          <div class="flex items-center gap-2 text-xs font-semibold"><i class="fa-brands fa-whatsapp text-emerald-500 text-base"></i>Bot Obra Real <span class="ml-auto text-[10px] text-slate-400 font-normal">agora</span></div>
+          <div class="mt-2 rounded-lg rounded-tl-none bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs text-slate-800">&quot;Presença Vista Serra: 22 operários, 18 almoços&quot;</div>
+          <div class="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium"><i class="fa-solid fa-circle-check"></i>Registrado em Presença e Almoços</div>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 02 -->
-  <div class="feat rev">
-    <div class="feat-text">
-      <span class="feat-num">02 — Tarefas e Etapas</span>
-      <h2 class="feat-title">Saiba o que está andando e o que travou a entrega</h2>
-      <p class="feat-desc">Kanban visual por etapa de obra. Cada tarefa tem responsável, prazo e status — veja em segundos o que está atrasado, sem precisar ligar pro encarregado.</p>
-      <div class="tags">
-        <span class="tag lit">Classificação por etapa</span>
-        <span class="tag lit">Alertas de atraso</span>
-        <span class="tag">Atribuição por funcionário</span>
-        <span class="tag">Via WhatsApp</span>
-      </div>
-    </div>
-    <div class="feat-visual">
-      <div class="mc" style="width:308px">
-        <div class="mc-head"><span class="mc-label">Tarefas em andamento</span><span class="mc-sub">8 abertas</span></div>
-        <div class="kb">
-          <div class="kc"><div class="kd da"></div><div style="flex:1"><div class="kt">Hidrossanitário externo — casas 6,7,8,9</div><div class="km">Encanador · vence 10/05</div><div class="kp"><div class="kpb" style="width:45%;background:var(--accent)"></div></div></div></div>
-          <div class="kc"><div class="kd db"></div><div style="flex:1"><div class="kt">Reboco casa 16</div><div class="km">Pedreiro · concluído <span class="material-symbols-outlined md-16" style="vertical-align:middle;">check</span></div><div class="kp"><div class="kpb" style="width:100%;background:var(--blue)"></div></div></div></div>
-          <div class="kc"><div class="kd dc"></div><div style="flex:1"><div class="kt">Contrapiso área de lazer</div><div class="km">Pedreiro · iniciado</div><div class="kp"><div class="kpb" style="width:20%;background:var(--amber)"></div></div></div></div>
-          <div class="kc"><div class="kd dd"></div><div style="flex:1"><div class="kt">Alvenaria interna — casa 8</div><div class="km" style="color:var(--red)"><span class="material-symbols-outlined md-16" style="vertical-align:middle;">warning</span> Atrasado 2 dias</div><div class="kp"><div class="kpb" style="width:60%;background:var(--red)"></div></div></div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 03 -->
-  <div class="feat">
-    <div class="feat-text">
-      <span class="feat-num">03 — Financeiro e Caixa</span>
-      <h2 class="feat-title">Veja quando o orçamento começa a sangrar</h2>
-      <p class="feat-desc">Previsto vs. realizado em tempo real. Lançamentos de caixa, vales e pagamentos integrados ao orçamento da obra. Descubra o desvio antes que vire um problema.</p>
-      <div class="tags">
-        <span class="tag lit">Previsto vs. realizado</span>
-        <span class="tag lit">DRE integrado</span>
-        <span class="tag">Vales e adiantamentos</span>
-        <span class="tag">Relatório por obra</span>
-      </div>
-    </div>
-    <div class="feat-visual">
-      <div class="mc">
-        <div class="mc-head"><span class="mc-label">Caixa da obra</span><span class="mc-sub">Maio 2026</span></div>
-        <div class="fr"><span class="fl">Orçamento total</span><span class="fv fv-blue">R$ 485.000</span></div>
-        <div class="fr"><span class="fl">Executado até hoje</span><span class="fv fv-acc">R$ 312.400</span></div>
-        <div class="fr"><span class="fl">Desvio do mês</span><span class="fv fv-red">+R$ 8.200 <span class="material-symbols-outlined md-16" style="vertical-align:middle;">warning</span></span></div>
-        <div class="fr"><span class="fl">Vales pagos hoje</span><span class="fv fv-m">R$ 1.450</span></div>
-        <div class="donut-wrap">
-          <div class="donut"></div>
-          <div><div class="dl dl1">Mão de obra 64%</div><div class="dl dl2">Material 18%</div><div class="dl dl3">Equipamentos 18%</div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 04 -->
-  <div class="feat rev">
-    <div class="feat-text">
-      <span class="feat-num">04 — Estoque de Materiais</span>
-      <h2 class="feat-title">Saiba onde o material está indo antes de sumir</h2>
-      <p class="feat-desc">Controle de entradas e saídas por obra. Alerta automático quando o estoque cai abaixo do mínimo. Nunca mais obra parada por falta de cimento ou areia.</p>
-      <div class="tags">
-        <span class="tag lit">Alertas de ruptura</span>
-        <span class="tag lit">Entradas e saídas</span>
-        <span class="tag">Por obra</span>
-        <span class="tag">Histórico de movimentação</span>
-      </div>
-    </div>
-    <div class="feat-visual">
-      <div class="mc" style="width:288px">
-        <div class="mc-head"><span class="mc-label">Estoque atual</span><span class="mc-sub">Chalés Timbuba</span></div>
-        <div class="sr"><span class="sn">Cimento CP-II</span><div class="sbw"><div class="sb" style="width:72%;background:var(--blue)"></div></div><span class="sq" style="color:var(--blue)">72 sc</span></div>
-        <div class="sr"><span class="sn">Areia lavada</span><div class="sbw"><div class="sb" style="width:55%;background:var(--accent)"></div></div><span class="sq" style="color:var(--accent)">5,5 m³</span></div>
-        <div class="sr"><span class="sn">Tijolo 8 furos</span><div class="sbw"><div class="sb" style="width:18%;background:var(--red)"></div></div><span class="sq" style="color:var(--red)">900 un</span></div>
-        <div class="sr"><span class="sn">Brita 1</span><div class="sbw"><div class="sb" style="width:40%;background:var(--amber)"></div></div><span class="sq" style="color:var(--amber)">2,1 m³</span></div>
-        <div class="sr"><span class="sn">Aço CA-50 10mm</span><div class="sbw"><div class="sb" style="width:82%;background:var(--gold)"></div></div><span class="sq" style="color:var(--gold)">38 br</span></div>
-        <div style="margin-top:12px;font-size:11px;color:var(--red);padding:8px 10px;background:rgba(255,77,77,.07);border-radius:6px"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:2px;">warning</span> Tijolo abaixo do mínimo — solicitar reposição</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 05 -->
-  <div class="feat">
-    <div class="feat-text">
-      <span class="feat-num">05 — Diário de Obra</span>
-      <h2 class="feat-title">Preste contas antes mesmo do cliente perguntar</h2>
-      <p class="feat-desc">Linha do tempo visual com fotos, registros diários e relatórios de campo. Tudo na nuvem, acessível para o cliente em tempo real. Fim das cobranças por WhatsApp.</p>
-      <div class="tags">
-        <span class="tag lit">Fotos por data e etapa</span>
-        <span class="tag lit">Linha do tempo</span>
-        <span class="tag">Relatório de campo</span>
-        <span class="tag">Compartilhamento com cliente</span>
-      </div>
-    </div>
-    <div class="feat-visual">
-      <div class="mc" style="width:288px">
-        <div class="mc-head"><span class="mc-label">Diário · 07/05/2026</span><span class="mc-sub">14 fotos</span></div>
-        <div class="pg" style="margin-bottom:12px">
-          <div class="pt"><span><span class="material-symbols-outlined md-16" style="vertical-align:middle;">construction</span></span><span>Alvenaria</span></div>
-          <div class="pt"><span><span class="material-symbols-outlined md-16" style="vertical-align:middle;">water_drop</span></span><span>Hidráulica</span></div>
-          <div class="pt"><span><span class="material-symbols-outlined md-16" style="vertical-align:middle;">terrain</span></span><span>Contrapiso</span></div>
-          <div class="pt"><span><span class="material-symbols-outlined md-16" style="vertical-align:middle;">window</span></span><span>Esquadrias</span></div>
-        </div>
-        <div style="padding:10px 12px;background:#161616;border-radius:6px">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Nota do encarregado</div>
-          <div style="font-size:12px;color:#B0B0B0;line-height:1.5">"Reboco da casa 16 finalizado. Chuva interrompeu hidráulica às 15h. Retoma amanhã."</div>
-        </div>
-        <div class="mc-foot" style="margin-top:12px">
-          <span style="font-size:11px;color:var(--muted)">Atividades registradas</span>
-          <span style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--accent)">10</span>
+        <div id="hero-evidence" class="hidden md:block shrink-0 w-44 rounded-xl bg-white shadow-xl shadow-black/30 p-2 rotate-2 border border-slate-100">
+          <img src="https://storage.googleapis.com/uxpilot-auth.appspot.com/gen_5a925c6735_fef8361a1e5500f5.png" alt="Evidência de concretagem" class="w-full aspect-[4/3] object-cover rounded-lg">
+          <p class="text-[11px] font-semibold text-graphite-900 mt-1.5 px-1">Concretagem laje 4º pav.</p>
+          <p class="text-[10px] text-slate-500 px-1 pb-1">Evidência datada · 07:42</p>
         </div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- DEPOIMENTOS -->
-<section class="proof" id="depoimentos">
-  <div class="eyebrow">Depoimentos</div>
-  <div class="sec-title">Quem já saiu do caderno.</div>
-  <div class="proof-grid">
-    <div class="proof-card">
-      <p class="proof-q">"Antes eu perdia horas fechando a folha de pagamento. Hoje faço em 5 minutos pelo celular, ainda no canteiro."</p>
-      <div class="proof-name">Ricardo Almeida</div>
-      <div class="proof-role">Empreiteiro · São Luís, MA</div>
+<!-- Features Grid -->
+<section id="features" class="py-20 lg:py-28">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-2xl">
+      <p class="text-sm font-bold text-safety-500 uppercase tracking-wider">Recursos</p>
+      <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight mt-3">
+        Tudo o que a construtora precisa, sem planilhas espalhadas.
+      </h2>
+      <p class="mt-4 text-slate-600 text-lg leading-relaxed">
+        Do planejamento à medição final, cada módulo conversa com o outro — e com a sua equipe no canteiro de obras.
+      </p>
     </div>
-    <div class="proof-card">
-      <p class="proof-q">"O controle de estoque me salvou de obra parada. O sistema avisou que o cimento estava acabando antes de eu perceber."</p>
-      <div class="proof-name">Fernanda Matos</div>
-      <div class="proof-role">Engenheira civil · Fortaleza, CE</div>
+
+    <div class="mt-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Obras & Cronograma -->
+      <div id="feat-obras" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-8 shadow-sm flex flex-col justify-between">
+        <div>
+          <span class="w-11 h-11 rounded-xl bg-graphite-900 text-white flex items-center justify-center text-lg"><i class="fa-solid fa-building"></i></span>
+          <h3 class="font-display text-xl font-bold mt-5">Obras e cronograma</h3>
+          <p class="mt-2 text-slate-600 leading-relaxed">Avanço físico e financeiro de cada obra, tarefas diárias e um cronograma que mostra atrasos antes que virem prejuízo.</p>
+        </div>
+        <div class="mt-6 space-y-2.5 pt-4 border-t border-slate-100">
+          <div class="flex items-center gap-3 text-xs"><span class="w-28 truncate text-slate-500 font-medium">Vista Serra</span><div class="flex-1 h-5 rounded bg-safety-50 relative overflow-hidden"><div class="absolute inset-y-0 left-0 w-[72%] rounded bg-graphite-900"></div></div><span class="font-bold text-slate-700">72%</span></div>
+          <div class="flex items-center gap-3 text-xs"><span class="w-28 truncate text-slate-500 font-medium">Galpão Contagem</span><div class="flex-1 h-5 rounded bg-safety-50 relative overflow-hidden"><div class="absolute inset-y-0 left-0 w-[54%] rounded bg-graphite-900"></div></div><span class="font-bold text-slate-700">54%</span></div>
+          <div class="flex items-center gap-3 text-xs"><span class="w-28 truncate text-slate-500 font-medium">Escola Municipal</span><div class="flex-1 h-5 rounded bg-safety-50 relative overflow-hidden"><div class="absolute inset-y-0 left-0 w-[31%] rounded bg-red-500"></div></div><span class="font-bold text-red-600">31%</span></div>
+        </div>
+      </div>
+
+      <!-- Medições -->
+      <div id="feat-medicoes" class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-ruler-combined"></i></span>
+        <h3 class="font-display text-lg font-bold mt-5">Medições e Boletins</h3>
+        <p class="mt-2 text-sm text-slate-600 leading-relaxed">Boletins de empreiteiros com fluxo de aprovação, retenções financeiras e curva S previsto × medido.</p>
+      </div>
+
+      <!-- Estoque -->
+      <div id="feat-estoque" class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-boxes-stacked"></i></span>
+        <h3 class="font-display text-lg font-bold mt-5">Estoque de Materiais</h3>
+        <p class="mt-2 text-sm text-slate-600 leading-relaxed">Saldo por almoxarifado, alerta de estoque mínimo e prevenção de paralisação no canteiro.</p>
+      </div>
+
+      <!-- Presença e Almoços -->
+      <div id="feat-presenca" class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-user-check"></i></span>
+        <h3 class="font-display text-lg font-bold mt-5">Presença e Ponto</h3>
+        <p class="mt-2 text-sm text-slate-600 leading-relaxed">Chamada diária por obra, cálculo de diárias, vales e controle de refeições dos trabalhadores sem papel.</p>
+      </div>
+
+      <!-- Compras e Orçamento -->
+      <div id="feat-compras" class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-calculator"></i></span>
+        <h3 class="font-display text-lg font-bold mt-5">Compras e Orçamento</h3>
+        <p class="mt-2 text-sm text-slate-600 leading-relaxed">Pedidos, cotações, previsto × realizado e controle de caixa em tempo real por categoria.</p>
+      </div>
+
+      <!-- Evidências e Fotos -->
+      <div id="feat-evidencias" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-8 shadow-sm grid sm:grid-cols-2 gap-6 items-center">
+        <div>
+          <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-camera"></i></span>
+          <h3 class="font-display text-lg font-bold mt-5">Evidências e Diário de Obra</h3>
+          <p class="mt-2 text-sm text-slate-600 leading-relaxed">Fotos datadas com marca d&apos;água, organizadas por tarefa e obra, prontas para o cliente e auditoria.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <img src="https://storage.googleapis.com/uxpilot-auth.appspot.com/gen_d940b28d90_dffe9887b5c09567.png" alt="Entrega de aço na obra" class="aspect-square object-cover rounded-xl border border-slate-100 shadow-sm">
+          <img src="https://storage.googleapis.com/uxpilot-auth.appspot.com/gen_d163ecea12_8fcb4c193159afe4.png" alt="Acabamento da obra" class="aspect-square object-cover rounded-xl border border-slate-100 shadow-sm">
+        </div>
+      </div>
     </div>
-    <div class="proof-card">
-      <p class="proof-q">"Meu cliente parou de me ligar para saber o andamento. Agora ele vê as fotos e o progresso direto pela plataforma."</p>
-      <div class="proof-name">Jorge Tavares</div>
-      <div class="proof-role">Construtor · Teresina, PI</div>
+
+    <!-- WhatsApp Highlight Section -->
+    <div id="whatsapp" class="mt-4 rounded-2xl bg-graphite-900 text-white p-8 lg:p-12 grid lg:grid-cols-2 gap-10 items-center overflow-hidden relative shadow-xl">
+      <div class="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
+      <div class="relative">
+        <span class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400"><i class="fa-brands fa-whatsapp text-lg"></i>Automação WhatsApp Business</span>
+        <h3 class="font-display text-3xl font-extrabold tracking-tight mt-4 leading-tight">O canteiro atualiza o sistema por mensagem.</h3>
+        <p class="mt-4 text-slate-400 leading-relaxed">Mestres e encarregados enviam presença, pedidos de material e fotos pelo WhatsApp. O bot entende, valida e registra no módulo certo.</p>
+        <ul class="mt-6 space-y-3 text-sm text-slate-300">
+          <li class="flex gap-3"><i class="fa-solid fa-shield-halved text-safety-500 mt-0.5"></i>Somente remetentes autorizados pela sua empresa</li>
+          <li class="flex gap-3"><i class="fa-solid fa-signature text-safety-500 mt-0.5"></i>Webhook com validação de assinatura e deduplicação</li>
+          <li class="flex gap-3"><i class="fa-solid fa-bolt text-safety-500 mt-0.5"></i>Dados sincronizados no painel em segundos</li>
+        </ul>
+      </div>
+      <div class="relative rounded-2xl bg-[#0B141A] p-5 space-y-3 text-sm max-w-md lg:ml-auto w-full shadow-2xl border border-white/5">
+        <div class="flex items-center gap-3 pb-3 border-b border-white/10">
+          <span class="w-9 h-9 rounded-full bg-safety-500 flex items-center justify-center text-white"><i class="fa-solid fa-helmet-safety text-sm"></i></span>
+          <div><p class="font-semibold text-sm text-white">Obra Real</p><p class="text-[11px] text-emerald-400 font-medium">online</p></div>
+        </div>
+        <div class="ml-auto max-w-[85%] rounded-lg rounded-tr-none bg-[#005C4B] px-3 py-2 text-white">
+          Preciso de 40 sacos de cimento na Escola Municipal
+          <p class="text-[10px] text-white/50 text-right mt-1">08:14</p>
+        </div>
+        <div class="max-w-[90%] rounded-lg rounded-tl-none bg-[#202C33] px-3 py-2 text-slate-200 border border-white/5">
+          ✅ Pedido de compra <b>#PC-0231</b> criado: 40 sc Cimento CP-II · Escola Municipal. Aguardando aprovação.
+          <p class="text-[10px] text-white/50 text-right mt-1">08:14</p>
+        </div>
+        <div class="ml-auto max-w-[85%] rounded-lg rounded-tr-none bg-[#005C4B] px-3 py-2 text-white">
+          <i class="fa-solid fa-image mr-1.5 opacity-70"></i>6 fotos · alvenaria bloco B
+          <p class="text-[10px] text-white/50 text-right mt-1">08:21</p>
+        </div>
+        <div class="max-w-[90%] rounded-lg rounded-tl-none bg-[#202C33] px-3 py-2 text-slate-200 border border-white/5">
+          📸 6 evidências salvas em <b>Escola Municipal</b>.
+          <p class="text-[10px] text-white/50 text-right mt-1">08:21</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tenant and Security Features -->
+    <div id="tenant-feature" class="mt-4 grid md:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 shadow-sm">
+        <i class="fa-solid fa-globe text-safety-500 text-xl mt-0.5"></i>
+        <div>
+          <p class="font-bold text-graphite-900">Endereço próprio</p>
+          <p class="text-sm text-slate-600 mt-1">Sua empresa em <b>suaempresa.obrareal.com</b> com subdomínio próprio.</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 shadow-sm">
+        <i class="fa-solid fa-user-lock text-safety-500 text-xl mt-0.5"></i>
+        <div>
+          <p class="font-bold text-graphite-900">Perfis e permissões</p>
+          <p class="text-sm text-slate-600 mt-1">Perfis de usuário: Engenheiro, encarregado, compras e financeiro.</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 shadow-sm">
+        <i class="fa-solid fa-lock text-safety-500 text-xl mt-0.5"></i>
+        <div>
+          <p class="font-bold text-graphite-900">Dados isolados (LGPD)</p>
+          <p class="text-sm text-slate-600 mt-1">Cada empresa com dados segregados, seguros e criptografados.</p>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- PLANOS E PREÇOS -->
-<section class="pricing" id="precos">
-  <div class="pricing-head">
-    <div class="eyebrow">Planos e preços</div>
-    <h2 class="sec-title">Escolha o ritmo da sua obra.</h2>
-    <p class="pricing-sub">Todos os planos incluem 30 dias grátis, sem cartão de crédito. Cancele quando quiser.</p>
+<!-- Depoimentos -->
+<section id="depoimentos" class="py-16 bg-white border-t border-slate-200">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center max-w-2xl mx-auto">
+      <p class="text-sm font-bold text-safety-500 uppercase tracking-wider">Depoimentos</p>
+      <h2 class="font-display text-3xl font-extrabold tracking-tight mt-2">Quem já saiu do caderno e das planilhas.</h2>
+    </div>
+    <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="bg-paper rounded-2xl border border-slate-200/80 p-7 flex flex-col justify-between">
+        <p class="text-slate-700 text-sm italic leading-relaxed">&quot;Antes eu perdia horas fechando a folha de pagamento. Hoje faço em 5 minutos pelo celular, ainda no canteiro.&quot;</p>
+        <div class="mt-6 pt-4 border-t border-slate-200">
+          <div class="font-bold text-sm text-graphite-900">Ricardo Almeida</div>
+          <div class="text-xs text-slate-500">Empreiteiro · São Luís, MA</div>
+        </div>
+      </div>
+      <div class="bg-paper rounded-2xl border border-slate-200/80 p-7 flex flex-col justify-between">
+        <p class="text-slate-700 text-sm italic leading-relaxed">&quot;O controle de estoque me salvou de obra parada. O sistema avisou que o cimento estava acabando antes de faltar.&quot;</p>
+        <div class="mt-6 pt-4 border-t border-slate-200">
+          <div class="font-bold text-sm text-graphite-900">Fernanda Matos</div>
+          <div class="text-xs text-slate-500">Engenheira civil · Fortaleza, CE</div>
+        </div>
+      </div>
+      <div class="bg-paper rounded-2xl border border-slate-200/80 p-7 flex flex-col justify-between">
+        <p class="text-slate-700 text-sm italic leading-relaxed">&quot;Meu cliente parou de me ligar para saber o andamento. Agora ele vê as fotos datadas e o progresso direto pelo link.&quot;</p>
+        <div class="mt-6 pt-4 border-t border-slate-200">
+          <div class="font-bold text-sm text-graphite-900">Jorge Tavares</div>
+          <div class="text-xs text-slate-500">Construtor · Teresina, PI</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Planos e Preços -->
+<section id="precos" class="py-20 lg:py-28 bg-white border-y border-slate-200 scroll-mt-16">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center max-w-2xl mx-auto">
+      <p class="text-sm font-bold text-safety-500 uppercase tracking-wider">Planos e preços</p>
+      <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight mt-3">
+        Escolha o ritmo da sua obra.
+      </h2>
+      <p class="mt-4 text-slate-600 text-lg">
+        Todos os planos incluem 30 dias grátis, sem cartão de crédito. Cancele quando quiser.
+      </p>
+    </div>
+
+    <div class="mt-14 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+      <!-- Start -->
+      <article id="plan-start" class="rounded-2xl border border-slate-200 bg-white p-8 flex flex-col shadow-sm">
+        <h3 class="font-display text-2xl font-bold text-graphite-900">Start</h3>
+        <p class="text-sm text-slate-500 mt-1">Para começar a organizar com controle total.</p>
+        <div class="mt-6 flex items-baseline gap-1">
+          <span class="font-display text-4xl font-extrabold text-graphite-900">R$ 69,90</span>
+          <span class="text-slate-500 font-medium text-sm">/mês</span>
+        </div>
+        <p class="text-sm text-slate-500 mt-1 font-medium">Até <b class="text-graphite-900">2 obras</b> e 2 usuários</p>
+        <ul class="mt-8 space-y-3 text-sm flex-1 text-slate-700">
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Até 2 obras ativas e 2 usuários</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Presença, tarefas e estoque</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Controle por empreiteiro e subetapa</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Perfis de usuário</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Diário de obra com fotos e suporte via WhatsApp</li>
+        </ul>
+        <button type="button" onclick="startKiwifyCheckout('start')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg border-2 border-graphite-900 text-graphite-900 font-semibold hover:bg-graphite-900 hover:text-white transition-all">
+          Assinar Start
+        </button>
+      </article>
+
+      <!-- Pro -->
+      <article id="plan-pro" class="relative rounded-2xl bg-graphite-900 text-white p-8 flex flex-col shadow-2xl shadow-graphite-900/30 md:-my-4 border border-graphite-700">
+        <span class="absolute -top-3 left-8 text-xs font-bold uppercase tracking-wide bg-safety-500 text-white rounded-full px-3 py-1 shadow-sm">
+          Mais escolhido
+        </span>
+        <h3 class="font-display text-2xl font-bold text-white">Pro</h3>
+        <p class="text-sm text-slate-400 mt-1">Para quem tem várias obras rodando ao mesmo tempo.</p>
+        <div class="mt-6 flex items-baseline gap-1">
+          <span class="font-display text-4xl font-extrabold text-white">R$ 105,90</span>
+          <span class="text-slate-400 font-medium text-sm">/mês</span>
+        </div>
+        <p class="text-sm text-slate-400 mt-1 font-medium">Até <b class="text-white">5 obras</b> e 5 usuários</p>
+        <ul class="mt-8 space-y-3 text-sm flex-1 text-slate-200">
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Até 5 obras ativas e 5 usuários</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Todos os recursos do Start</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Relatório com a marca da sua empresa</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Exportação de relatórios e imagens</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Relatório diário no WhatsApp e subdomínio próprio</li>
+        </ul>
+        <button type="button" onclick="startKiwifyCheckout('pro')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/30 transition-all">
+          Assinar Pro
+        </button>
+      </article>
+
+      <!-- Ilimitado -->
+      <article id="plan-ilimitado" class="rounded-2xl border border-slate-200 bg-white p-8 flex flex-col shadow-sm">
+        <h3 class="font-display text-2xl font-bold text-graphite-900">Ilimitado</h3>
+        <p class="text-sm text-slate-500 mt-1">Para construtoras que precisam de escala total.</p>
+        <div class="mt-6 flex items-baseline gap-1">
+          <span class="font-display text-4xl font-extrabold text-graphite-900">R$ 299,00</span>
+          <span class="text-slate-500 font-medium text-sm">/mês</span>
+        </div>
+        <p class="text-sm text-slate-500 mt-1 font-medium"><b class="text-graphite-900">Obras e usuários ilimitados</b></p>
+        <ul class="mt-8 space-y-3 text-sm flex-1 text-slate-700">
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Obras e usuários ilimitados</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Todos os recursos do Pro</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>PIX e folha de pagamento</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Fechamento de folha direto pelo sistema</li>
+          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Prioridade no suporte</li>
+        </ul>
+        <button type="button" onclick="startKiwifyCheckout('ilimitado')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg border-2 border-graphite-900 text-graphite-900 font-semibold hover:bg-graphite-900 hover:text-white transition-all">
+          Assinar Ilimitado
+        </button>
+      </article>
+    </div>
+
+    <!-- Trial CTA banner inside Pricing -->
+    <div class="mt-12 text-center">
+      <a href="login.html#signup" class="inline-flex items-center gap-2 h-12 px-8 rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/20 transition-all">
+        Testar grátis por 30 dias <i class="fa-solid fa-arrow-right text-sm"></i>
+      </a>
+      <p class="mt-3 text-sm text-slate-500"><i class="fa-solid fa-lock mr-1.5"></i>Sem cartão · Sem contrato de fidelidade · Seus dados permanecem seus</p>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ Section -->
+<section id="faq" class="py-20 lg:py-28 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-16">
+  <div class="text-center mb-12">
+    <p class="text-sm font-bold text-safety-500 uppercase tracking-wider">Perguntas frequentes</p>
+    <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight mt-2">Antes de começar.</h2>
   </div>
 
-  <div class="plan-grid">
-    <article class="plan">
-      <h3 class="plan-name">Start</h3>
-      <p class="plan-desc">Para começar a organizar a primeira obra com controle total.</p>
-      <div class="plan-price"><b>R$ 69,90</b><span>/mês</span></div>
-      <ul class="plan-list">
-        <li><span class="material-symbols-outlined">check</span>Até 2 obras ativas e 2 usuários</li>
-        <li><span class="material-symbols-outlined">check</span>Presença, tarefas e estoque</li>
-        <li><span class="material-symbols-outlined">check</span>Controle por empreiteiro e subetapa</li>
-        <li><span class="material-symbols-outlined">check</span>Perfis de usuário</li>
-        <li><span class="material-symbols-outlined">check</span>Diário de obra com fotos e suporte via WhatsApp</li>
+  <div class="space-y-4">
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+      <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
+        Posso testar antes de pagar?
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </summary>
+      <p class="mt-4 text-sm text-slate-600 leading-relaxed">
+        Sim. Todos os planos começam com 30 dias grátis e não pedimos cartão de crédito para o teste. <a href="login.html#signup" class="text-safety-500 font-semibold hover:underline">Crie sua conta</a> e comece a usar agora mesmo.
+      </p>
+    </details>
+
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+      <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
+        Como funciona o cancelamento?
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </summary>
+      <p class="mt-4 text-sm text-slate-600 leading-relaxed">
+        Você pode cancelar a qualquer momento pela Administração da conta ou pelo suporte. O acesso permanece até o fim do ciclo já pago. Depois disso há 3 a 5 dias de carência, 7 dias em modo somente leitura e, por fim, o bloqueio. Veja a <a href="legal.html#reembolso" class="text-safety-500 font-semibold hover:underline">regra de reembolso</a>.
+      </p>
+    </details>
+
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+      <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
+        O que acontece com meus dados se eu não renovar?
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </summary>
+      <p class="mt-4 text-sm text-slate-600 leading-relaxed">
+        Nada é apagado. Suas obras, medições, fotos e históricos ficam preservados no servidor. Durante a carência você continua usando normalmente; depois entra no modo somente leitura e, esgotado o prazo, o acesso é bloqueado até a reativação. Detalhes na <a href="legal.html#privacidade" class="text-safety-500 font-semibold hover:underline">política de privacidade</a>.
+      </p>
+    </details>
+
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+      <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
+        Quais recursos entram em cada plano?
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </summary>
+      <p class="mt-4 text-sm text-slate-600 leading-relaxed">
+        Start: controle por empreiteiro e subetapa, perfis de usuário, presença, tarefas e estoque. Pro: relatório com a marca da sua empresa, exportação de relatórios e imagens, relatório diário no WhatsApp e subdomínio próprio. Ilimitado: tudo do Pro mais PIX e folha de pagamento, com fechamento de folha direto pelo sistema e limites ilimitados.
+      </p>
+    </details>
+
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+      <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
+        Como recebo suporte?
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </summary>
+      <p class="mt-4 text-sm text-slate-600 leading-relaxed">
+        Atendimento direto pelo <a href="legal.html#suporte" class="text-safety-500 font-semibold hover:underline">WhatsApp</a>. Também há um botão de suporte rápido dentro da plataforma.
+      </p>
+    </details>
+
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+      <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
+        Posso pedir reembolso?
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </summary>
+      <p class="mt-4 text-sm text-slate-600 leading-relaxed">
+        Pode, dentro das condições descritas na <a href="legal.html#reembolso" class="text-safety-500 font-semibold hover:underline">regra de reembolso</a> (garantia de 7 dias conforme CDC art. 49). O pedido é analisado prontamente pelo suporte.
+      </p>
+    </details>
+  </div>
+</section>
+
+<!-- Trial CTA Section -->
+<section id="trial" class="py-16 lg:py-24">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="relative overflow-hidden rounded-3xl bg-safety-500 text-white px-6 py-14 sm:px-12 lg:px-16 grid lg:grid-cols-2 gap-10 items-center shadow-2xl shadow-safety-500/20">
+      <div class="absolute inset-0 opacity-10 bg-[repeating-linear-gradient(45deg,#14171C_0,#14171C_24px,transparent_24px,transparent_48px)] pointer-events-none"></div>
+      <div class="relative">
+        <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Teste grátis por 30 dias.</h2>
+        <p class="mt-4 text-lg text-white/90 max-w-lg leading-relaxed">
+          Crie o endereço da sua construtora, cadastre a primeira obra e organize seu canteiro hoje mesmo. Sem necessidade de cartão de crédito.
+        </p>
+        <ul class="mt-6 space-y-2.5 text-sm font-semibold">
+          <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check"></i>Acesso completo durante o período de avaliação</li>
+          <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check"></i>Importação de planilhas de obras e materiais</li>
+          <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check"></i>Suporte técnico em português pelo WhatsApp</li>
+        </ul>
+      </div>
+
+      <!-- Quick Signup Box -->
+      <form id="trial-form" class="relative bg-white text-graphite-900 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-graphite-900/30" onsubmit="event.preventDefault(); window.location.href='login.html#signup';">
+        <label class="text-sm font-bold text-graphite-900 block" for="slug">Endereço da sua empresa</label>
+        <div class="mt-2 flex items-stretch rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-safety-500/30 focus-within:border-safety-500 overflow-hidden">
+          <input id="slug" type="text" placeholder="minhaconstrutora" value="" class="flex-1 min-w-0 h-11 px-3 text-sm focus:outline-none">
+          <span class="px-3 flex items-center bg-slate-50 border-l border-slate-200 text-sm text-slate-500 font-medium">.obrareal.com</span>
+        </div>
+        <p id="slug-status" class="mt-2 text-xs text-slate-500 font-medium"><i class="fa-solid fa-circle-info mr-1"></i>Digite o nome desejado para o seu endereço</p>
+
+        <a href="login.html#signup" class="mt-6 w-full h-12 inline-flex items-center justify-center rounded-lg bg-graphite-900 hover:bg-graphite-800 text-white font-semibold shadow-md transition-all">
+          Testar grátis por 30 dias <i class="fa-solid fa-arrow-right text-sm ml-2"></i>
+        </a>
+        <div class="mt-4 flex items-center gap-3 text-xs text-slate-400"><span class="flex-1 h-px bg-slate-200"></span>ou<span class="flex-1 h-px bg-slate-200"></span></div>
+        <a href="login.html" class="mt-4 w-full h-11 inline-flex items-center justify-center rounded-lg border border-slate-300 text-sm font-semibold hover:border-graphite-900 text-slate-700 transition-colors">
+          Já tenho uma conta · Fazer Login
+        </a>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer id="footer" class="bg-graphite-900 text-slate-400 border-t border-white/5">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-2 md:grid-cols-5 gap-8 text-sm">
+    <div class="col-span-2">
+      <div class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-white"><i class="fa-solid fa-helmet-safety"></i></span>
+        <span class="font-display font-extrabold text-white text-xl">Obra Real</span>
+      </div>
+      <p class="mt-4 max-w-xs text-slate-400 leading-relaxed text-sm">
+        Gestão profissional de obras para construtoras e empreiteiros em todo o Brasil.
+      </p>
+    </div>
+    <div>
+      <p class="font-bold text-white mb-3 text-xs uppercase tracking-wider">Produto</p>
+      <ul class="space-y-2">
+        <li><a href="#features" class="hover:text-white transition-colors">Funcionalidades</a></li>
+        <li><a href="#precos" class="hover:text-white transition-colors">Planos</a></li>
+        <li><a href="#whatsapp" class="hover:text-white transition-colors">WhatsApp</a></li>
+        <li><a href="#faq" class="hover:text-white transition-colors">FAQ</a></li>
       </ul>
-      <button type="button" class="plan-cta" onclick="startKiwifyCheckout('start')">Assinar Start</button>
-    </article>
-
-    <article class="plan destaque">
-      <span class="plan-tag">Mais escolhido</span>
-      <h3 class="plan-name">Pro</h3>
-      <p class="plan-desc">Para quem tem várias obras rodando ao mesmo tempo.</p>
-      <div class="plan-price"><b>R$ 105,90</b><span>/mês</span></div>
-      <ul class="plan-list">
-        <li><span class="material-symbols-outlined">check</span>Até 5 obras ativas e 5 usuários</li>
-        <li><span class="material-symbols-outlined">check</span>Todos os recursos do Start</li>
-        <li><span class="material-symbols-outlined">check</span>Relatório com a marca da sua empresa</li>
-        <li><span class="material-symbols-outlined">check</span>Exportação de relatórios e imagens</li>
-        <li><span class="material-symbols-outlined">check</span>Relatório diário no WhatsApp e subdomínio próprio</li>
+    </div>
+    <div>
+      <p class="font-bold text-white mb-3 text-xs uppercase tracking-wider">Acesso</p>
+      <ul class="space-y-2">
+        <li><a href="login.html" class="hover:text-white transition-colors">Login</a></li>
+        <li><a href="login.html#signup" class="hover:text-white transition-colors">Criar conta</a></li>
+        <li><a href="legal.html#suporte" class="hover:text-white transition-colors">Suporte</a></li>
       </ul>
-      <button type="button" class="plan-cta primary" onclick="startKiwifyCheckout('pro')">Assinar Pro</button>
-    </article>
-
-    <article class="plan">
-      <h3 class="plan-name">Ilimitado</h3>
-      <p class="plan-desc">Para construtoras que precisam de escala e identidade própria.</p>
-      <div class="plan-price"><b>R$ 299,00</b><span>/mês</span></div>
-      <ul class="plan-list">
-        <li><span class="material-symbols-outlined">check</span>Obras e usuários ilimitados</li>
-        <li><span class="material-symbols-outlined">check</span>Todos os recursos do Pro</li>
-        <li><span class="material-symbols-outlined">check</span>PIX e folha de pagamento</li>
-        <li><span class="material-symbols-outlined">check</span>Fechamento de folha direto pelo sistema</li>
-        <li><span class="material-symbols-outlined">check</span>Prioridade no suporte</li>
+    </div>
+    <div>
+      <p class="font-bold text-white mb-3 text-xs uppercase tracking-wider">Legal</p>
+      <ul class="space-y-2">
+        <li><a href="legal.html#termos" class="hover:text-white transition-colors">Termos de uso</a></li>
+        <li><a href="legal.html#privacidade" class="hover:text-white transition-colors">Privacidade</a></li>
+        <li><a href="legal.html#reembolso" class="hover:text-white transition-colors">Reembolso</a></li>
+        <li><a href="legal.html#suporte" class="hover:text-white transition-colors">Contato e Suporte</a></li>
       </ul>
-      <button type="button" class="plan-cta" onclick="startKiwifyCheckout('ilimitado')">Assinar Ilimitado</button>
-    </article>
+    </div>
   </div>
-
-  <div class="pricing-note">
-    <a href="login.html#signup" class="btn-primary">Testar grátis por 30 dias <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></a>
-    <p>Sem cartão · Sem contrato de fidelidade · Seus dados permanecem seus</p>
+  <div class="border-t border-white/5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
+      <p>&copy; 2026 Obra Real. Todos os direitos reservados.</p>
+      <p><i class="fa-brands fa-whatsapp text-emerald-400 mr-1.5"></i>Suporte técnico em português</p>
+    </div>
   </div>
-</section>
-
-<!-- FAQ -->
-<section class="faq" id="faq">
-  <div class="eyebrow">Perguntas frequentes</div>
-  <h2 class="sec-title" style="margin-bottom:clamp(28px,4vw,40px)">Antes de começar.</h2>
-  <div class="faq-grid">
-    <details class="faq-item">
-      <summary>Posso testar antes de pagar?</summary>
-      <p>Sim. Todos os planos começam com 30 dias grátis e não pedimos cartão de crédito para o teste. <a href="login.html#signup">Crie sua conta</a> e comece a usar agora.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Como funciona o cancelamento?</summary>
-      <p>Você pode cancelar a qualquer momento pela Administração da conta ou pelo suporte. O acesso permanece até o fim do ciclo já pago. Depois disso há 3 a 5 dias de carência, 7 dias em modo somente leitura e, por fim, o bloqueio. Veja a <a href="legal.html#reembolso">regra de reembolso</a>.</p>
-    </details>
-    <details class="faq-item">
-      <summary>O que acontece com meus dados se eu não renovar?</summary>
-      <p>Nada é apagado. Suas obras, medições, fotos e históricos ficam preservados no servidor. Durante a carência você continua usando normalmente; depois entra no modo somente leitura e, esgotado o prazo, o acesso é bloqueado até a reativação. Detalhes na <a href="legal.html#privacidade">política de privacidade</a>.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Quais recursos entram em cada plano?</summary>
-      <p>Start: controle por empreiteiro/subetapa, perfis de usuário, presença, tarefas e estoque. Pro: relatório com marca, exportação, relatório diário no WhatsApp e subdomínio próprio. Ilimitado: tudo do Pro mais PIX, folha de pagamento e limites livres. A matriz completa é a que você vê nos cartões acima.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Como recebo suporte?</summary>
-      <p>Atendimento direto pelo <a href="https://wa.me/5598985262006" target="_blank" rel="noopener">WhatsApp</a>. Também há um botão de suporte dentro do sistema.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Posso pedir reembolso?</summary>
-      <p>Pode, dentro das condições descritas na <a href="legal.html#reembolso">regra de reembolso</a>. O pedido é analisado caso a caso pelo time de suporte.</p>
-    </details>
-  </div>
-</section>
-
-<!-- CTA FINAL -->
-<div class="cta-final">
-  <div style="position:relative">
-    <h2 class="cta-h">Sua obra organizada<br>em menos de uma hora.</h2>
-    <p class="cta-p">30 dias grátis. Sem cartão. Sem enrolação.</p>
-  </div>
-  <div class="cta-acts">
-    <a href="login.html#signup" class="btn-primary">Testar grátis <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></a>
-    <a href="#" class="btn-ghost">Agendar demo</a>
-  </div>
-</div>
-</main>
-
-<footer>
-  <div class="f-logo">Obra<span>Real</span></div>
-  <div class="f-links">
-    <a href="login.html">Login</a>
-    <a href="legal.html#termos">Termos de uso</a>
-    <a href="legal.html#privacidade">Privacidade</a>
-    <a href="legal.html#reembolso">Reembolso</a>
-    <a href="legal.html#suporte">Suporte</a>
-    <a href="mailto:contato@obrareal.com">contato@obrareal.com</a>
-  </div>
-  <div class="f-copy">© 2026 Obra Real. Todos os direitos reservados.</div>
 </footer>
 
+<!-- Scripts Core -->
 <script src="js/plan_features.js?v=20261121002"></script>
 <script src="js/plans.js?v=20261121001"></script>
 <script>
-(function(){
-  var nav = document.querySelector('nav');
-  var toggle = document.querySelector('.nav-toggle');
-  var menu = document.getElementById('nav-menu');
-
-  function closeMenu(){
-    nav.classList.remove('open');
-    toggle.setAttribute('aria-expanded','false');
-    toggle.setAttribute('aria-label','Abrir menu');
-    document.body.classList.remove('menu-open');
+(function() {
+  var slug = document.getElementById('slug');
+  var status = document.getElementById('slug-status');
+  if (slug && status) {
+    slug.addEventListener('input', function() {
+      var v = slug.value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+      slug.value = v;
+      if (!v) {
+        status.className = 'mt-2 text-xs text-slate-500 font-medium';
+        status.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Digite o endereço desejado';
+      } else if (v.length < 3) {
+        status.className = 'mt-2 text-xs text-red-500 font-medium';
+        status.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1"></i>Mínimo de 3 caracteres';
+      } else if (['admin', 'app', 'www', 'suporte', 'painel'].includes(v)) {
+        status.className = 'mt-2 text-xs text-red-500 font-medium';
+        status.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1"></i>Endereço reservado';
+      } else {
+        status.className = 'mt-2 text-xs text-emerald-600 font-medium';
+        status.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i>' + v + '.obrareal.com disponível para registro';
+      }
+    });
   }
-
-  toggle.addEventListener('click', function(){
-    var open = nav.classList.toggle('open');
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
-    document.body.classList.toggle('menu-open', open);
-  });
-
-  Array.prototype.forEach.call(menu.querySelectorAll('a'), function(link){
-    link.addEventListener('click', closeMenu);
-  });
-
-  document.addEventListener('keydown', function(e){
-    if (e.key === 'Escape' && nav.classList.contains('open')) closeMenu();
-  });
-
-  document.addEventListener('click', function(e){
-    if (nav.classList.contains('open') && !nav.contains(e.target)) closeMenu();
-  });
-
-  function onScroll(){
-    nav.classList.toggle('scrolled', window.scrollY > 8);
-  }
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
 })();
 </script>
 
