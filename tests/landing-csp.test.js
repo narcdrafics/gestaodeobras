@@ -88,6 +88,8 @@ describe('landing e login — recursos compatíveis com a CSP', () => {
 
   it('CSS local tem regras para as classes usadas', () => {
     for (const trecho of [
+      'a { color: inherit; text-decoration: none; }',
+      '[class~="hover:underline"]:hover { text-decoration-line: underline; }',
       '.material-symbols-outlined {',
       '.evidence-tile {',
       '.brand-panel-texture {',
