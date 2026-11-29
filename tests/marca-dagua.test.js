@@ -190,43 +190,10 @@ describe('impressão', () => {
     expect(printBlock).toContain('rgba(0, 0, 0, .06)');
   });
 
-  it('exportHoje injeta a marca na janela própria de impressão', () => {
-    const exportFn = slice(app, 'window.exportHoje = function exportHoje()', '// ==================== OBRAS');
-    expect(exportFn).toContain("window.requireFeature('relatorio.marca')");
-    expect(exportFn).toContain('wmCss +');
-    expect(exportFn).toContain("'<body' + wmAttr + '>'");
-
-    const preamble = slice(app, "  // Marca d'água do relatório diário", '  // Custos do dia com valores históricos gravados');
-    const cssChamadas = [];
-    const run = (cfg, permitido) => new Function('DB', 'window', `${preamble}\nreturn { wmCss, wmAttr };`)(
-      { config: cfg },
-      {
-        requireFeature: () => permitido,
-        cssMarcaDaguaImpressao: () => { cssChamadas.push(true); return 'CSS_DA_MARCA'; }
-      }
-    );
-
-    const ligado = run(
-      { nomeEmpresa: 'Construtora & <Alfa>', marcaDaguaApp: false, marcaDaguaRelatorios: true },
-      true
-    );
-    expect(ligado.wmCss).toBe('<style>CSS_DA_MARCA</style>');
-    expect(cssChamadas).toHaveLength(1);
-    expect(ligado.wmAttr).toContain('data-watermark-print="Construtora &amp; &lt;Alfa>"');
-
-    const desligado = run(
-      { nomeEmpresa: 'Alfa', marcaDaguaApp: true, marcaDaguaRelatorios: false },
-      true
-    );
-    expect(desligado.wmCss).toBe('');
-    expect(desligado.wmAttr).toBe('');
-
-    const semPlano = run(
-      { nomeEmpresa: 'Alfa', marcaDaguaApp: true, marcaDaguaRelatorios: true },
-      false
-    );
-    expect(semPlano.wmCss).toBe('');
-    expect(semPlano.wmAttr).toBe('');
+  it('a marca do diário saiu da janela própria: impressão só no relatório', () => {
+    expect(app).not.toContain('window.exportHoje');
+    expect(app).not.toContain('Relatório do Dia - Obra Real');
+    expect(read('public/pages/hoje.html')).not.toContain('exportHoje()');
   });
 
   it('app e HTML servem a mesma versão de cache dos scripts', () => {

@@ -82,8 +82,12 @@ describe('integração da matriz na interface', () => {
     expect(read('public/pages/admin.html')).toContain('data-feature="subdominio"');
     expect(read('public/pages/admin.html')).toContain('data-feature="relatorio.marca"');
     expect(read('public/pages/financeiro.html')).toContain('data-feature="pix.folha"');
-    expect(read('public/pages/dashboard.html')).toContain('data-feature="exportacao"');
-    expect(read('public/pages/hoje.html')).toContain('data-feature="exportacao"');
+    // Exportação/impressão de relatório só existe em relatorios.html.
+    // No dashboard, data-feature="exportacao" resta apenas em "Exportar Banco".
+    const dashboard = read('public/pages/dashboard.html');
+    expect(dashboard).not.toContain('exportarImagemDashboard');
+    expect(dashboard).not.toContain('window.print()');
+    expect(read('public/pages/hoje.html')).not.toContain('data-feature="exportacao"');
   });
 
   it('oferece modal de upgrade com os três planos', () => {

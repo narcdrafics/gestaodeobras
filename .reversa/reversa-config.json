@@ -8,6 +8,6 @@
     "public/js/",
     "functions/",
     "database.rules.json",
-    "public/pages/admin.html"
+    "public/pages/**"
   ]
 }

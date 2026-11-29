@@ -803,223 +803,6 @@ function setHojeToday() {
   renderHoje(today);
 }
 
-window.exportHoje = function exportHoje() {
-  if (typeof window.requireFeature === 'function' && !window.requireFeature('exportacao')) return;
-  // Create a print-friendly version with ONLY data (no selectors/buttons)
-  const hojeData = document.getElementById('hoje-data')?.textContent || '';
-  const kpiGrid = document.getElementById('kpi-grid')?.innerHTML || '';
-  const alertsGrid = document.getElementById('alerts-grid')?.innerHTML || '';
-
-  // Marca d'água do relatório diário (janela de impressão própria).
-  const cfgMarca = DB.config || {};
-  const nomeMarca = String(cfgMarca.nomeEmpresa || '').trim();
-  const podeMarca = typeof window.requireFeature !== 'function' ||
-    window.requireFeature('relatorio.marca');
-  const wmRelatorio = podeMarca && cfgMarca.marcaDaguaRelatorios === true && nomeMarca;
-  const wmCss = wmRelatorio && typeof window.cssMarcaDaguaImpressao === 'function'
-    ? '<style>' + window.cssMarcaDaguaImpressao() + '</style>' : '';
-  const wmAttr = wmRelatorio
-    ? ' data-watermark-print="' + nomeMarca
-        .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"'
-    : '';
-
-  // Custos do dia com valores históricos gravados
-  const hoje = getTodayBR();
-  const custosDiariasHoje = window.calcCustosDiarias(DB.presenca, { dataInicio: hoje, dataFim: hoje });
-  const resumoGeral = window.buildFinanceEntries
-    ? window.buildFinanceEntries(DB.financeiro, DB.presenca, DB.medicao, DB.almocos, {})
-    : { all: [] };
-
-  // Build "Presença por Obra" table with ALL present workers (even without daily rate)
-  const allPresencaHoje = (DB.presenca || []).filter(p => p.data === hoje);
-  const obras = DB.obras || [];
-  let obrasTbody = '';
-  obras.forEach(o => {
-    const pObra = allPresencaHoje.filter(p => p.obra === o.cod);
-    const pres = pObra.filter(p => p.presenca === 'Presente').length;
-    const fal = pObra.filter(p => p.presenca === 'Falta').length;
-
-    obrasTbody += `<tr>
-       <td><b>${o.nome}</b></td>
-       <td style="color:#22c55e">${pres}</td>
-       <td style="color:${fal > 0 ? '#ef4444' : '#666'}">${fal}</td>
-       <td>${pres + fal}</td>
-     </tr>`;
-  });
-
-  // Build "Presença por Funcionário" table
-  let funcionariosTbody = '';
-  allPresencaHoje.forEach(p => {
-    const worker = (DB.trabalhadores || []).find(t => t.cod === p.trab);
-    const funcao = worker ? (worker.funcao || '-') : (p.funcao || '-');
-    const obra = (DB.obras || []).find(o => o.cod === p.obra);
-    const obraNome = obra ? obra.nome : (p.obra || '-');
-    const statusClass = p.presenca === 'Presente' ? '#22c55e' :
-      p.presenca === 'Falta' ? '#ef4444' : '#666';
-    const horas = (parseFloat(p.hnorm) || 0) + (parseFloat(p.hextra) || 0);
-    const valor = parseFloat(p.total) || 0;
-    funcionariosTbody += `<tr>
-       <td><b>${p.nome}</b></td>
-       <td>${funcao}</td>
-       <td>${obraNome}</td>
-       <td style="color:${statusClass}">${p.presenca}</td>
-       <td>${horas.toFixed(1)}h</td>
-     </tr>`;
-  });
-
-  // Build pending measurements table for print - ALL PENDING, not just the week
-  let medicoesPendentesTbody = '';
-  const allMedicoesPendentes = (DB.medicao || []).filter(m => m.pgtoStatus !== 'Pago' && (parseFloat(m.vtotal) || 0) > 0);
-
-  const medicoesPendentesList = allMedicoesPendentes.map(m => {
-    const total = parseFloat(m.vtotal) || 0;
-    const pago = m.pgtoStatus === 'Parcial' ? (parseFloat(m.valpago) || 0) : 0;
-    return {
-      tipo: 'Medição',
-      desc: m.servico,
-      obra: m.obra,
-      valor: Math.max(0, total - pago),
-      status: m.pgtoStatus
-    };
-  });
-
-  medicoesPendentesTbody = medicoesPendentesList.length
-    ? medicoesPendentesList.map(m => `<tr>
-          <td data-label="Tipo">${m.tipo}</td>
-          <td data-label="Descrição">${m.desc}</td>
-          <td data-label="Obra">${window.obName(m.obra)}</td>
-          <td data-label="Valor"><b>${fmt(m.valor)}</b></td>
-          <td data-label="Status">${m.status}</td>
-        </tr>`).join('')
-    : '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">Nenhuma medição pendente</td></tr>';
-
-  // Build pending payments table for print - ALL PENDING, todas as origens
-  const pendentesGeral = (resumoGeral.all || []).filter(e => e.status !== 'Pago' && e.pendente > 0);
-  let pendentesPrintTbody = pendentesGeral.length
-    ? pendentesGeral.map(e => `<tr>
-          <td data-label="Tipo">${e.tipo || 'Lançamento'}</td>
-          <td data-label="Descrição">${e.desc || '—'}</td>
-          <td data-label="Obra">${window.obName(e.obra)}</td>
-          <td data-label="Valor"><b>${fmt(e.pendente)}</b></td>
-          <td data-label="Status">${e.status}</td>
-        </tr>`).join('')
-    : '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">Nenhum pagamento pendente</td></tr>';
-
-  // Nova seção no relatório: Aditivos, Descontos e Adiantamentos
-  const aditivosPendentes = (DB.financeiro || []).filter(f =>
-    ['Aditivo', 'Desconto', 'Adiantamento', 'Ajuste'].includes(f.tipo) &&
-    f.status !== 'Pago' && f.status !== 'Quitado'
-  );
-  let aditivosPrintTbody = aditivosPendentes.length
-    ? aditivosPendentes.map(f => {
-      const isDesconto = (f.tipo || '').toLowerCase().includes('desconto');
-      const valor = parseFloat(isDesconto ? -Math.abs(f.real || f.prev) : (f.real || f.prev)) || 0;
-      return `<tr>
-            <td data-label="Tipo">${f.tipo}</td>
-            <td data-label="Descrição">${f.desc}</td>
-            <td data-label="Beneficiário">${f.forn || '-'}</td>
-            <td data-label="Valor"><b>${fmt(valor)}</b></td>
-            <td data-label="Status">${f.status}</td>
-          </tr>`;
-    }).join('')
-    : '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">Nenhum aditivo ou desconto pendente</td></tr>';
-
-  const printContent = '<html>' +
-    '<head>' +
-    '<title>Relatório do Dia - Obra Real</title>' +
-    '<meta charset="utf-8">' +
-    '<style>' +
-    'body { font-family: Arial, sans-serif; margin: 10px; color: #333; font-size: 13px; }' +
-    '.page-header { margin-bottom: 10px; border-bottom: 2px solid #333; padding-bottom: 8px; }' +
-    '.page-title { font-size: 20px; font-weight: bold; margin: 0; }' +
-    '.page-header div:last-child { font-size: 12px; color: #666; margin-top: 3px; }' +
-    '.kpi-grid { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; }' +
-    '.kpi-card { border: 1px solid #ddd; padding: 10px; min-width: 120px; flex: 1; }' +
-    '.kpi-card:hover { background: var(--bg3) !important; }' +
-    '.kpi-card-ativa { border: 2px solid var(--accent) !important; background: var(--accent) !important; color: #fff; }' +
-    '.kpi-card-ativa .kpi-label, .kpi-card-ativa .kpi-val { color: #fff !important; }' +
-    '.kpi-label { font-size: 11px; color: #666; text-transform: uppercase; }' +
-    '.kpi-val { font-size: 20px; font-weight: bold; margin-top: 3px; }' +
-    '.kpi-val.green { color: #22c55e; }' +
-    '.kpi-val.red { color: #ef4444; }' +
-    '.kpi-val.yellow { color: #eab308; }' +
-    '.kpi-val.blue { color: #3b82f6; }' +
-    '.section-title { margin-top: 10px; font-size: 16px; font-weight: bold; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 5px; }' +
-    '.alerts-grid { margin: 10px 0; }' +
-    '.alert-card { border: 1px solid #ddd; padding: 8px; margin-bottom: 5px; border-left: 3px solid #f59e0b; }' +
-    '.alert-card.alto { border-left-color: #ef4444; }' +
-    '.alert-card.medio { border-left-color: #f59e0b; }' +
-    '.alert-body h4 { margin: 0 0 3px 0; font-size: 13px; }' +
-    '.alert-body p { margin: 0; font-size: 12px; color: #666; }' +
-    '.table-wrap { margin: 10px 0; }' +
-    'table { width: 100%; border-collapse: collapse; }' +
-    'th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }' +
-    'th { background-color: #f5f5f5; font-weight: bold; font-size: 12px; }' +
-    'td { font-size: 12px; }' +
-    '@media print {' +
-    'body { margin: 10px; }' +
-    '.kpi-grid { page-break-inside: avoid; }' +
-    'table { page-break-inside: avoid; }' +
-    '* { margin: 0; padding: 0; }' +
-    '}' +
-    '</style>' +
-    wmCss +
-    '</head>' +
-    '<body' + wmAttr + '>' +
-    '<div class="page-header">' +
-    '<div class="page-title">Relatório do Dia - Obra Real</div>' +
-    '<div>' + hojeData + '</div>' +
-    '</div>' +
-    '<div class="kpi-grid">' + kpiGrid + '</div>' +
-    '<div class="section-title"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:4px;">warning</span> Pendências do Dia</div>' +
-    '<div class="alerts-grid">' + alertsGrid + '</div>' +
-    '<div class="section-title" style="margin-top:10px"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:4px;">engineering</span> Presença por Obra</div>' +
-    '<div class="table-wrap" style="margin-top:5px"><table>' +
-    '<thead><tr><th>Obra</th><th>Presentes</th><th>Faltas</th><th>Total</th></tr></thead>' +
-    '<tbody>' + obrasTbody + '</tbody>' +
-    '</table></div>' +
-    '<div class="section-title" style="margin-top:10px"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:4px;">engineering</span> Presença por Funcionário</div>' +
-    '<div class="table-wrap" style="margin-top:5px"><table>' +
-    '<thead><tr><th>Funcionário</th><th>Função</th><th>Obra</th><th>Status</th><th>Horas</th></tr></thead>' +
-    '<tbody>' + funcionariosTbody + '</tbody>' +
-    '</table></div>' +
-    '<div class="section-title" style="margin-top:10px"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:4px;">straighten</span> Medições Pendentes</div>' +
-    '<div class="table-wrap"><table>' +
-    '<thead><tr><th>Tipo</th><th>Descrição</th><th>Obra</th><th>Valor Pendente</th><th>Status</th></tr></thead>' +
-    '<tbody>' + medicoesPendentesTbody + '</tbody>' +
-    '</table></div>' +
-    '<div class="section-title" style="margin-top:10px"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:4px;">balance</span> Aditivos, Descontos e Adiantamentos</div>' +
-    '<div class="table-wrap"><table>' +
-    '<thead><tr><th>Tipo</th><th>Descrição</th><th>Beneficiário</th><th>Valor</th><th>Status</th></tr></thead>' +
-    '<tbody>' + aditivosPrintTbody + '</tbody>' +
-    '</table></div>' +
-    '<div class="section-title" style="margin-top:10px"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:4px;">payments</span> Pagamentos Pendentes</div>' +
-    '<div class="table-wrap"><table>' +
-    '<thead><tr><th>Tipo</th><th>Descrição</th><th>Obra</th><th>Valor</th><th>Status</th></tr></thead>' +
-    '<tbody>' + pendentesPrintTbody + '</tbody>' +
-    '</table></div>' +
-    '</body>' +
-    '</html>';
-
-  // Open print window
-  const printWindow = window.open('', '_blank');
-  printWindow.document.write(printContent);
-  printWindow.document.close();
-  printWindow.focus();
-
-  // Wait for content to load then print
-  printWindow.onload = function () {
-    printWindow.print();
-
-    // Also offer to save as PDF
-    setTimeout(() => {
-      if (confirm('Deseja salvar como PDF para enviar pelo WhatsApp?')) {
-        printWindow.print();
-      }
-    }, 1000);
-  };
-};
-
 // ==================== OBRAS ====================
 function renderObras() {
   safeSetInner('obras-grid', DB.obras.map(o => {
@@ -1062,7 +845,6 @@ function renderObras() {
         </div>
         
         <div style="display:flex;gap:4px;margin-top:auto;flex-wrap:wrap">
-          <button class="btn btn-secondary btn-sm" style="flex:1;min-width:110px" onclick="shareObraWhatsApp('${o.cod}')"><span class="material-symbols-outlined md-16">chat</span> WhatsApp</button>
           <button class="btn btn-primary btn-sm" style="flex:1;min-width:80px" onclick="showPage('tarefas')"><span class="material-symbols-outlined md-16">checklist</span> Tarefas</button>
         </div>
       </div>`;
@@ -1081,38 +863,6 @@ function renderObras() {
     </td>
   </tr>`).join(''));
 }
-
-function shareObraWhatsApp(obraCod) {
-  const o = DB.obras.find(x => x.cod === obraCod);
-  if (!o) return;
-
-  const tasks = DB.tarefas.filter(t => t.obra === obraCod);
-  const avgFisico = tasks.length > 0
-    ? (tasks.reduce((acc, t) => acc + (Number(t.perc) || 0), 0) / tasks.length).toFixed(0)
-    : 0;
-
-  const fReal = DB.financeiro.filter(f => f.obra === obraCod).reduce((a, f) => a + (Number(f.real) || 0), 0);
-
-  // Busca presenças do dia de hoje para esta obra
-  const tDay = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0');
-  const pres = (DB.presenca || []).filter(p => p.obra === obraCod && p.data === tDay);
-  const presentCount = pres.filter(p => p.presenca === 'Presente').length;
-
-  const msg = `🏗️ *Resumo Semanal - ${o.nome}*
-📅 Data: ${new Date().toLocaleDateString('pt-BR')}
-
-📊 *Progresso Físico:* ${avgFisico}%
-💰 *Gasto Acumulado:* ${fmt(fReal)}
-
-👷 *Equipe Hoje:* ${presentCount} presentes
-✅ *Tarefas:* ${tasks.filter(t => t.status === 'Concluída').length}/${tasks.length} concluídas
-
-🚀 _Enviado via sistema Obra Real._`.trim();
-
-  const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  window.open(url, '_blank');
-}
-window.shareObraWhatsApp = shareObraWhatsApp;
 
 // ==================== TRABALHADORES ====================
 function renderTrabalhadores() {
@@ -3356,32 +3106,6 @@ window.filtrarSemanaFinanceiro = function (semana) {
   toast(semana ? `Filtrando: ${semana}` : 'Filtro limpo', 'info');
 };
 
-// ==================== EXPORT FUNCTIONS ====================
-function exportarImagemDashboard() {
-  if (typeof window.requireFeature === 'function' && !window.requireFeature('exportacao')) return;
-  toast('Gerando imagem... Aguarde', 'info');
-  const btnDiv = document.querySelector('.page-header div[style*="align-items: center"]');
-  if (btnDiv) btnDiv.style.display = 'none'; // Esconde barra de botões
-
-  html2canvas(document.getElementById('conteudo-principal'), {
-    scale: 2, // Maior qualidade (High DPI)
-    useCORS: true,
-    backgroundColor: '#1E1E1E'
-  }).then(canvas => {
-    const imgData = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = imgData;
-    a.download = `Relatorio_Obras_${new Date().toISOString().split('T')[0]}.png`;
-    a.click();
-    if (btnDiv) btnDiv.style.display = 'flex';
-    toast('Imagem gerada! Pronta para WhatsApp.', 'success');
-  }).catch(err => {
-    console.error(err);
-    toast('Falha ao gerar a imagem.', 'error');
-    if (btnDiv) btnDiv.style.display = 'flex';
-  });
-}
-
 // ==================== ORÇAMENTO ====================
 function orcEsc(v) {
   return window.escHtml ? window.escHtml(v) : String(v == null ? '' : v);
@@ -3490,6 +3214,7 @@ async function renderRelatorios() {
 }
 
 function resetRelatorios() {
+  window.__relatorioAtual = null;
   safeSetInner('rel-preview-area', `
     <div class="ui-empty-state">
       <div class="ui-empty-icon"><span class="material-symbols-outlined" style="font-size:34px;">folder_open</span></div>
@@ -3740,6 +3465,7 @@ function generateAuditReport() {
     <div id="print-area" class="audit-report">
       <div class="audit-actions audit-no-print">
         <button class="btn btn-primary" onclick="printAuditReport()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">print</span> Imprimir / Salvar PDF</button>
+        <button class="btn btn-secondary" onclick="shareRelatorioWhatsApp()" style="background:#25d366;border-color:#25d366;color:#fff;"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">chat</span> WhatsApp</button>
         <button class="btn btn-secondary" onclick="resetRelatorios()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_back</span> Voltar</button>
       </div>
 
@@ -3939,11 +3665,15 @@ function generateAuditReport() {
 
       <div class="audit-actions audit-no-print">
         <button class="btn btn-primary" onclick="printAuditReport()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">print</span> Imprimir / Salvar PDF</button>
+        <button class="btn btn-secondary" onclick="shareRelatorioWhatsApp()" style="background:#25d366;border-color:#25d366;color:#fff;"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">chat</span> WhatsApp</button>
         <button class="btn btn-secondary" onclick="resetRelatorios()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_back</span> Voltar</button>
       </div>
     </div>
   `;
 
+  // Guarda o relatório gerado para o botão de WhatsApp (a página de relatórios
+  // é o único lugar com ações de exportação/impressão).
+  window.__relatorioAtual = report;
   safeSetInner('rel-preview-area', html);
 }
 
@@ -3963,6 +3693,40 @@ function printAuditReport() {
   setTimeout(cleanup, 1500);
 }
 window.printAuditReport = printAuditReport;
+
+/**
+ * Compartilha o relatório gerado via WhatsApp. Abre o seletor de contato
+ * (wa.me sem número) para não enviar ao WhatsApp de suporte do sistema.
+ */
+function shareRelatorioWhatsApp() {
+  const r = window.__relatorioAtual;
+  if (!r) {
+    toast('Gere um relatório antes de compartilhar.', 'error');
+    return;
+  }
+
+  const resumo = r.resumo || {};
+  const pct = resumo.pct == null ? '—' : `${Number(resumo.pct).toFixed(1)}%`;
+  const fisico = resumo.fisico == null ? '—' : `${Number(resumo.fisico).toFixed(1)}%`;
+  const obraNome = r.obra ? (r.obra.nome || '—') : '—';
+  const obraCod = r.obra ? (r.obra.cod || '') : '';
+
+  const msg = [
+    `📄 *Relatório de Vistoria - ${r.numero || 'Obra Real'}*`,
+    `🏗️ Obra: ${obraNome}${obraCod ? ` (${obraCod})` : ''}`,
+    `📅 ${r.periodoLabel || ''}`,
+    '',
+    `💰 Previsto: ${fmt(resumo.totalPrevisto || 0)}`,
+    `🧾 Realizado: ${fmt(resumo.totalRealizado || 0)} (${pct})`,
+    `📊 Progresso físico: ${fisico}`,
+    `⚖️ Saldo: ${fmt(resumo.saldo || 0)}`,
+    '',
+    '🚀 _Enviado via sistema Obra Real._'
+  ].join('\n').trim();
+
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+}
+window.shareRelatorioWhatsApp = shareRelatorioWhatsApp;
 
 
 
