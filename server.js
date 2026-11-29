@@ -4,8 +4,9 @@ const app = express();
 const port = process.env.PORT || 8080;
 const publicDir = path.join(__dirname, 'public');
 
-// Servir somente a pasta public/ (nunca a raiz do projeto)
-app.use(express.static(publicDir));
+// Servir somente a pasta public/ (nunca a raiz do projeto).
+// extensions permite /app, /login e /legal sem o sufixo .html, como no Firebase.
+app.use(express.static(publicDir, { extensions: ['html'] }));
 
 // Fallback para index.html (SPA support)
 app.get('*', (req, res) => {

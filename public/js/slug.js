@@ -82,7 +82,7 @@
    */
   function buildTenantUrl(slug, loc, path, params) {
     loc = loc || root.location;
-    path = path || 'app.html';
+    path = String(path || 'app').replace(/\.html$/i, '');
     const qs = new URLSearchParams(params || {});
     if (isProductionHost(loc.hostname)) {
       const q = qs.toString();
@@ -95,7 +95,7 @@
 
   /** Página de login do subdomínio recém-criado, com o e-mail já preenchido. */
   function buildWelcomeUrl(slug, email, loc) {
-    return buildTenantUrl(slug, loc, 'login.html', { bemvindo: '1', email: email || '' });
+    return buildTenantUrl(slug, loc, 'login', { bemvindo: '1', email: email || '' });
   }
 
   /**

@@ -477,8 +477,8 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
     }
 
     window.location.href = newTenantSlug
-      ? window.ObraSlug.buildTenantUrl(newTenantSlug, window.location, 'app.html')
-      : 'app.html';
+      ? window.ObraSlug.buildTenantUrl(newTenantSlug, window.location, 'app')
+      : 'app';
 
   } catch (error) {
     window._adminLoginGuard = false;
@@ -490,12 +490,12 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
 function doLogout() {
   console.log('[Auth] doLogout disparado. Verificando estado da sessão...');
   const userStr = sessionStorage.getItem('gestaoUser');
-  let redirectUrl = 'login.html';
+  let redirectUrl = 'login';
 
   if (userStr) {
     const user = JSON.parse(userStr);
     if (user.role === 'super_admin') {
-      redirectUrl = 'admin-login.html';
+      redirectUrl = 'admin-login';
     }
   }
 
@@ -527,7 +527,7 @@ function observarStatusPerfil(user) {
     sessionStorage.removeItem('gestaoUser');
     if (!isLoginPage && !isAdminLoginPage) {
       alert('Sua conta foi bloqueada pelo administrador da plataforma.');
-      window.location.href = 'login.html';
+      window.location.href = 'login';
     }
   }, (err) => console.warn('[Auth] Não foi possível observar status do perfil:', err));
 }
@@ -569,7 +569,7 @@ function checkAuth() {
           initDB(sessionUser.tenantId);
         }
         if (isLoginPage || isAdminLoginPage) {
-          window.location.href = 'app.html';
+          window.location.href = 'app';
         } else {
           applyAccessControl(sessionUser);
         }
@@ -594,7 +594,7 @@ function checkAuth() {
           }
           sessionStorage.setItem('gestaoUser', JSON.stringify(userProfile));
           if (isLoginPage || isAdminLoginPage) {
-            window.location.href = 'app.html';
+            window.location.href = 'app';
           } else {
             if (typeof initDB === 'function' && userProfile.tenantId) { initDB(userProfile.tenantId); }
             applyAccessControl(userProfile);
@@ -608,7 +608,7 @@ function checkAuth() {
       // Se falhar tudo:
       if (!isLoginPage && !isAdminLoginPage) {
         alert('[Auth] Falha crítica na reidratação da sessão. O sistema não encontrou seu perfil ou tenant vinculado.');
-        window.location.href = 'login.html';
+        window.location.href = 'login';
       }
       return;
     }
@@ -617,11 +617,11 @@ function checkAuth() {
     sessionStorage.removeItem('gestaoUser');
 
     if (!isLoginPage && !isAdminLoginPage) {
-      let redirectUrl = 'login.html';
+      let redirectUrl = 'login';
       if (prevUser) {
         try {
           const u = JSON.parse(prevUser);
-          if (u.role === 'super_admin') redirectUrl = 'admin-login.html';
+          if (u.role === 'super_admin') redirectUrl = 'admin-login';
         } catch (e) { }
       }
       window.location.href = redirectUrl;
@@ -638,12 +638,12 @@ function safeCheckAuth() {
   checkAuth();
 }
 
-// SaaS: Dispara verificação automática caso esteja no app.html (proteção de rota)
+// SaaS: Dispara verificação automática caso esteja no /app (proteção de rota).
 const currPath = window.location.pathname;
-const isApp = currPath.endsWith('app.html');
-const isIndex = currPath.endsWith('index.html') || /\/$/i.test(currPath);
-const isLoginPage = currPath.endsWith('login.html') || /\/login(?:\.html)?$/i.test(currPath);
-const isAdminLoginPage = currPath.endsWith('admin-login.html') || /\/admin-login(?:\.html)?$/i.test(currPath);
+const isApp = /\/app(?:\.html)?$/i.test(currPath);
+const isIndex = /\/index(?:\.html)?$/i.test(currPath) || /\/$/i.test(currPath);
+const isLoginPage = /\/login(?:\.html)?$/i.test(currPath);
+const isAdminLoginPage = /\/admin-login(?:\.html)?$/i.test(currPath);
 
 if (isApp) {
   if (typeof firebase !== 'undefined' && firebase.apps.length > 0) {
@@ -771,7 +771,7 @@ function setRestrictions(user) {
 window.addEventListener('firebaseSync', (e) => {
   const db = e.detail;
   const cp = window.location.pathname;
-  if (cp.endsWith('login.html') || cp.endsWith('admin-login.html')) return;
+  if (/\/login(?:\.html)?$/i.test(cp) || /\/admin-login(?:\.html)?$/i.test(cp)) return;
 
   const userStr = sessionStorage.getItem('gestaoUser');
   if (!userStr || !db || !Array.isArray(db.usuarios)) return;

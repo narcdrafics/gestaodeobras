@@ -66,24 +66,26 @@ describe('suggestSlug / cleanCompanyName', () => {
 });
 
 describe('URL do tenant', () => {
-  const prod = { hostname: 'obrareal.com', origin: 'https://obrareal.com', pathname: '/login.html' };
-  const dev = { hostname: 'localhost', origin: 'http://localhost:8080', pathname: '/login.html' };
+  const prod = { hostname: 'obrareal.com', origin: 'https://obrareal.com', pathname: '/login' };
+  const dev = { hostname: 'localhost', origin: 'http://localhost:8080', pathname: '/login' };
 
-  it('produção: vira subdomínio', () => {
-    expect(S().buildTenantUrl('silva', prod, 'app.html')).toBe('https://silva.obrareal.com/app.html');
+  it('produção: vira subdomínio com URL limpa', () => {
+    expect(S().buildTenantUrl('silva', prod, 'app')).toBe('https://silva.obrareal.com/app');
+    // Chamadores antigos que ainda passam .html continuam gerando URL limpa.
+    expect(S().buildTenantUrl('silva', prod, 'app.html')).toBe('https://silva.obrareal.com/app');
     expect(S().isCrossOrigin('silva', prod)).toBe(true);
     expect(S().isCrossOrigin('silva', { hostname: 'silva.obrareal.com' })).toBe(false);
   });
 
   it('dev/staging: mesma origem com ?tenant=', () => {
-    expect(S().buildTenantUrl('silva', dev, 'app.html')).toBe('http://localhost:8080/app.html?tenant=silva');
+    expect(S().buildTenantUrl('silva', dev, 'app')).toBe('http://localhost:8080/app?tenant=silva');
     expect(S().isCrossOrigin('silva', dev)).toBe(false);
     expect(S().isCrossOrigin('silva', { hostname: 'controle-obras.web.app' })).toBe(false);
   });
 
   it('link de boas-vindas leva o e-mail codificado', () => {
     expect(S().buildWelcomeUrl('silva', 'a+b@x.com', prod))
-      .toBe('https://silva.obrareal.com/login.html?bemvindo=1&email=a%2Bb%40x.com');
+      .toBe('https://silva.obrareal.com/login?bemvindo=1&email=a%2Bb%40x.com');
   });
 });
 
@@ -222,7 +224,7 @@ describe('tela de onboarding (promptSlugOnboarding)', () => {
 describe('boas-vindas no subdomínio novo', () => {
   it('mostra o aviso e preenche o e-mail', async () => {
     document.body.innerHTML = '<form id="login-form"></form><input id="auth-email">';
-    window.history.pushState({}, '', '/login.html?bemvindo=1&email=ana%40x.com');
+    window.history.pushState({}, '', '/login?bemvindo=1&email=ana%40x.com');
     vi.resetModules();
     await import('../public/js/slug_onboarding.js?welcome');
     expect(document.querySelector('.so-welcome').textContent).toContain('ana@x.com');

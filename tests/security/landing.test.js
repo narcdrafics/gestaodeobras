@@ -40,7 +40,7 @@ describe('landing — preços, FAQ e checkout', () => {
     expect(landing).toContain('O que acontece com meus dados se eu não renovar?');
     expect(landing).toContain('Como recebo suporte?');
     expect(landing).toContain('Testar grátis por 30 dias');
-    expect(landing).toContain('login.html#signup');
+    expect(landing).toContain('login#signup');
     expect(loginHtml).toContain("window.location.hash === '#signup'");
     expect(loginHtml).toContain("switchTab('signup')");
   });
@@ -66,10 +66,10 @@ describe('landing — preços, FAQ e checkout', () => {
   });
 
   it('publica links legais reais na landing e na página de legal', () => {
-    expect(landing).toContain('legal.html#termos');
-    expect(landing).toContain('legal.html#privacidade');
-    expect(landing).toContain('legal.html#reembolso');
-    expect(landing).toContain('legal.html#suporte');
+    expect(landing).toContain('legal#termos');
+    expect(landing).toContain('legal#privacidade');
+    expect(landing).toContain('legal#reembolso');
+    expect(landing).toContain('legal#suporte');
     expect(landing).not.toMatch(/<a href="#">(Termos|Privacidade|Suporte)/);
 
     for (const id of ['termos', 'privacidade', 'reembolso', 'suporte']) {

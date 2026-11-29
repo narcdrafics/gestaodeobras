@@ -86,7 +86,7 @@
     <div class="brand-panel-texture absolute inset-0 pointer-events-none" aria-hidden="true"></div>
     <div class="absolute inset-0 bg-gradient-to-t from-graphite-950 via-graphite-900/70 to-graphite-900/30 pointer-events-none"></div>
 
-    <a href="index.html" class="relative flex items-center gap-2.5 group">
+    <a href="/" class="relative flex items-center gap-2.5 group">
       <span class="w-10 h-10 rounded-lg bg-safety-500 flex items-center justify-center text-white transition-transform group-hover:scale-105 shadow-md shadow-safety-500/30">
         <span class="material-symbols-outlined text-lg">construction</span>
       </span>
@@ -133,7 +133,7 @@
   <main id="form-panel" class="flex flex-col bg-white">
     <!-- Top Bar -->
     <div class="flex items-center justify-between px-6 sm:px-10 h-16 border-b border-slate-100">
-      <a href="index.html" class="lg:hidden flex items-center gap-2">
+      <a href="/" class="lg:hidden flex items-center gap-2">
         <span class="w-8 h-8 rounded-lg bg-safety-500 text-white flex items-center justify-center text-sm shadow-sm">
           <span class="material-symbols-outlined">construction</span>
         </span>
@@ -253,7 +253,7 @@
 <script defer src="js/auth_core.js?v=20261129001"></script>
 <script defer src="js/slug_onboarding.js?v=20261124003"></script>
 <script>
-  // CTAs "Testar grátis" da landing usam login.html#signup: abre o cadastro direto.
+  // CTAs "Testar grátis" da landing usam login#signup: abre o cadastro direto.
   (function () {
     function abrirSignupSeSolicitado() {
       var modo = new URLSearchParams(window.location.search).get('mode');
