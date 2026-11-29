@@ -13,74 +13,13 @@
   <meta property="og:title" content="Obra Real — Gestão profissional de obras">
   <meta property="og:description" content="Equipe, materiais, tarefas, custos e fotos da sua obra em um só lugar. 30 dias grátis, sem cartão.">
 
-  <!-- Font Awesome -->
-  <script>
-    window.FontAwesomeConfig = { autoReplaceSvg: 'nest' };
-  </script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
   <!-- Fonts Google -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            display: ['Manrope', 'sans-serif']
-          },
-          colors: {
-            graphite: {
-              950: '#0E1014',
-              900: '#14171C',
-              800: '#1D2128',
-              700: '#2A2F38',
-              600: '#3A404B'
-            },
-            safety: {
-              50: '#FFF3EB',
-              100: '#FFE2CF',
-              400: '#FF8A47',
-              500: '#F26B1D',
-              600: '#D9560C'
-            },
-            paper: '#F6F5F2'
-          }
-        }
-      }
-    };
-  </script>
-
-  <style>
-    .material-symbols-outlined {
-      font-family: 'Material Symbols Outlined';
-      font-weight: normal;
-      font-style: normal;
-      line-height: 1;
-      letter-spacing: normal;
-      text-transform: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      white-space: nowrap;
-      direction: ltr;
-      vertical-align: middle;
-      font-size: 20px;
-    }
-    .material-symbols-outlined.md-16 { font-size: 16px; width: 16px; height: 16px; }
-    .material-symbols-outlined.md-18 { font-size: 18px; width: 18px; height: 18px; }
-    .material-symbols-outlined.md-20 { font-size: 20px; width: 20px; height: 20px; }
-    .material-symbols-outlined.md-24 { font-size: 24px; width: 24px; height: 24px; }
-    summary::-webkit-details-marker { display: none; }
-    details > summary { list-style: none; }
-    details[open] summary svg.chevron-icon { transform: rotate(180deg); }
-  </style>
+  <!-- CSS local: substitui Tailwind CDN e não depende de hosts bloqueados -->
+  <link rel="stylesheet" href="css/landing.css?v=20261129002">
 </head>
 <body class="bg-paper font-sans text-graphite-900 antialiased selection:bg-safety-500 selection:text-white">
 
@@ -88,7 +27,7 @@
 <header id="header" class="sticky top-0 z-40 bg-graphite-900/95 backdrop-blur border-b border-white/5 transition-all duration-200">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
     <a href="#" class="flex items-center gap-2.5 group">
-      <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-white transition-transform group-hover:scale-105"><i class="fa-solid fa-helmet-safety"></i></span>
+      <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-white transition-transform group-hover:scale-105"><span class="material-symbols-outlined">construction</span></span>
       <span class="font-display font-extrabold text-white text-xl tracking-tight">Obra Real</span>
     </a>
     <nav class="hidden md:flex items-center gap-8 text-sm text-slate-300 font-medium">
@@ -122,16 +61,16 @@
       </p>
       <div class="mt-8 flex flex-col sm:flex-row gap-3">
         <a href="login.html#signup" class="h-12 px-6 inline-flex items-center justify-center gap-2 rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/30 transition-all">
-          Testar grátis por 30 dias <i class="fa-solid fa-arrow-right text-sm"></i>
+          Testar grátis por 30 dias <span class="material-symbols-outlined text-sm">arrow_forward</span>
         </a>
         <a href="#precos" class="h-12 px-6 inline-flex items-center justify-center rounded-lg border border-white/15 hover:bg-white/5 font-semibold transition-colors">
           Ver planos e preços
         </a>
       </div>
       <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-400 font-medium">
-        <li><i class="fa-solid fa-check text-safety-500 mr-1.5"></i>30 dias grátis</li>
-        <li><i class="fa-solid fa-check text-safety-500 mr-1.5"></i>Sem cartão de crédito</li>
-        <li><i class="fa-solid fa-check text-safety-500 mr-1.5"></i>Pronto em 5 minutos</li>
+        <li><span class="material-symbols-outlined text-safety-500 mr-1.5">check</span>30 dias grátis</li>
+        <li><span class="material-symbols-outlined text-safety-500 mr-1.5">check</span>Sem cartão de crédito</li>
+        <li><span class="material-symbols-outlined text-safety-500 mr-1.5">check</span>Pronto em 5 minutos</li>
       </ul>
     </div>
 
@@ -192,14 +131,14 @@
       <!-- Floating Pill & Evidence -->
       <div id="hero-floating" class="relative -mt-4 px-3 hidden sm:flex items-end gap-4">
         <div id="hero-whatsapp" class="flex-1 rounded-xl bg-white text-graphite-900 shadow-xl shadow-black/30 p-4 border border-slate-100">
-          <div class="flex items-center gap-2 text-xs font-semibold"><i class="fa-brands fa-whatsapp text-emerald-500 text-base"></i>Bot Obra Real <span class="ml-auto text-[10px] text-slate-400 font-normal">agora</span></div>
+          <div class="flex items-center gap-2 text-xs font-semibold"><span class="material-symbols-outlined text-emerald-500 text-base">chat</span>Bot Obra Real <span class="ml-auto text-[10px] text-slate-400 font-normal">agora</span></div>
           <div class="mt-2 rounded-lg rounded-tl-none bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs text-slate-800">&quot;Presença Vista Serra: 22 operários, 18 almoços&quot;</div>
-          <div class="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium"><i class="fa-solid fa-circle-check"></i>Registrado em Presença e Almoços</div>
+          <div class="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium"><span class="material-symbols-outlined">check_circle</span>Registrado em Presença e Almoços</div>
         </div>
         <div id="hero-evidence" class="hidden md:block shrink-0 w-44 rounded-xl bg-white shadow-xl shadow-black/30 p-2 rotate-2 border border-slate-100">
-          <img src="https://storage.googleapis.com/uxpilot-auth.appspot.com/gen_5a925c6735_fef8361a1e5500f5.png" alt="Evidência de concretagem" class="w-full aspect-[4/3] object-cover rounded-lg">
-          <p class="text-[11px] font-semibold text-graphite-900 mt-1.5 px-1">Concretagem laje 4º pav.</p>
-          <p class="text-[10px] text-slate-500 px-1 pb-1">Evidência datada · 07:42</p>
+          <div class="evidence-tile w-full aspect-[4/3] rounded-lg" role="img" aria-label="Evidência fotográfica da obra"><span class="material-symbols-outlined">photo_camera</span></div>
+          <p class="text-[11px] font-semibold text-graphite-900 mt-1.5 px-1">Evidências com marca d'água</p>
+          <p class="text-[10px] text-slate-500 px-1 pb-1">Fotos datadas e organizadas por obra</p>
         </div>
       </div>
     </div>
@@ -223,7 +162,7 @@
       <!-- Obras & Cronograma -->
       <div id="feat-obras" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-8 shadow-sm flex flex-col justify-between">
         <div>
-          <span class="w-11 h-11 rounded-xl bg-graphite-900 text-white flex items-center justify-center text-lg"><i class="fa-solid fa-building"></i></span>
+          <span class="w-11 h-11 rounded-xl bg-graphite-900 text-white flex items-center justify-center text-lg"><span class="material-symbols-outlined">apartment</span></span>
           <h3 class="font-display text-xl font-bold mt-5">Obras e cronograma</h3>
           <p class="mt-2 text-slate-600 leading-relaxed">Avanço físico e financeiro de cada obra, tarefas diárias e um cronograma que mostra atrasos antes que virem prejuízo.</p>
         </div>
@@ -236,28 +175,28 @@
 
       <!-- Medições -->
       <div id="feat-medicoes" class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-ruler-combined"></i></span>
+        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><span class="material-symbols-outlined">straighten</span></span>
         <h3 class="font-display text-lg font-bold mt-5">Medições e Boletins</h3>
         <p class="mt-2 text-sm text-slate-600 leading-relaxed">Boletins de empreiteiros com fluxo de aprovação, retenções financeiras e curva S previsto × medido.</p>
       </div>
 
       <!-- Estoque -->
       <div id="feat-estoque" class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-boxes-stacked"></i></span>
+        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><span class="material-symbols-outlined">inventory_2</span></span>
         <h3 class="font-display text-lg font-bold mt-5">Estoque de Materiais</h3>
         <p class="mt-2 text-sm text-slate-600 leading-relaxed">Saldo por almoxarifado, alerta de estoque mínimo e prevenção de paralisação no canteiro.</p>
       </div>
 
       <!-- Presença e Almoços -->
       <div id="feat-presenca" class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-user-check"></i></span>
+        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><span class="material-symbols-outlined">how_to_reg</span></span>
         <h3 class="font-display text-lg font-bold mt-5">Presença e Ponto</h3>
         <p class="mt-2 text-sm text-slate-600 leading-relaxed">Chamada diária por obra, cálculo de diárias, vales e controle de refeições dos trabalhadores sem papel.</p>
       </div>
 
       <!-- Compras e Orçamento -->
       <div id="feat-compras" class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-calculator"></i></span>
+        <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><span class="material-symbols-outlined">calculate</span></span>
         <h3 class="font-display text-lg font-bold mt-5">Compras e Orçamento</h3>
         <p class="mt-2 text-sm text-slate-600 leading-relaxed">Pedidos, cotações, previsto × realizado e controle de caixa em tempo real por categoria.</p>
       </div>
@@ -265,13 +204,13 @@
       <!-- Evidências e Fotos -->
       <div id="feat-evidencias" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-8 shadow-sm grid sm:grid-cols-2 gap-6 items-center">
         <div>
-          <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><i class="fa-solid fa-camera"></i></span>
+          <span class="w-11 h-11 rounded-xl bg-safety-50 text-safety-500 flex items-center justify-center text-lg"><span class="material-symbols-outlined">photo_camera</span></span>
           <h3 class="font-display text-lg font-bold mt-5">Evidências e Diário de Obra</h3>
           <p class="mt-2 text-sm text-slate-600 leading-relaxed">Fotos datadas com marca d&apos;água, organizadas por tarefa e obra, prontas para o cliente e auditoria.</p>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <img src="https://storage.googleapis.com/uxpilot-auth.appspot.com/gen_d940b28d90_dffe9887b5c09567.png" alt="Entrega de aço na obra" class="aspect-square object-cover rounded-xl border border-slate-100 shadow-sm">
-          <img src="https://storage.googleapis.com/uxpilot-auth.appspot.com/gen_d163ecea12_8fcb4c193159afe4.png" alt="Acabamento da obra" class="aspect-square object-cover rounded-xl border border-slate-100 shadow-sm">
+          <div class="evidence-tile aspect-square rounded-xl border border-slate-100 shadow-sm" role="img" aria-label="Registro fotográfico da obra"><span class="material-symbols-outlined">photo_camera</span></div>
+          <div class="evidence-tile aspect-square rounded-xl border border-slate-100 shadow-sm" role="img" aria-label="Registro fotográfico da obra"><span class="material-symbols-outlined">description</span></div>
         </div>
       </div>
     </div>
@@ -280,18 +219,18 @@
     <div id="whatsapp" class="mt-4 rounded-2xl bg-graphite-900 text-white p-8 lg:p-12 grid lg:grid-cols-2 gap-10 items-center overflow-hidden relative shadow-xl">
       <div class="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
       <div class="relative">
-        <span class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400"><i class="fa-brands fa-whatsapp text-lg"></i>Automação WhatsApp Business</span>
+        <span class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400"><span class="material-symbols-outlined text-lg">chat</span>Automação WhatsApp Business</span>
         <h3 class="font-display text-3xl font-extrabold tracking-tight mt-4 leading-tight">O canteiro atualiza o sistema por mensagem.</h3>
         <p class="mt-4 text-slate-400 leading-relaxed">Mestres e encarregados enviam presença, pedidos de material e fotos pelo WhatsApp. O bot entende, valida e registra no módulo certo.</p>
         <ul class="mt-6 space-y-3 text-sm text-slate-300">
-          <li class="flex gap-3"><i class="fa-solid fa-shield-halved text-safety-500 mt-0.5"></i>Somente remetentes autorizados pela sua empresa</li>
-          <li class="flex gap-3"><i class="fa-solid fa-signature text-safety-500 mt-0.5"></i>Webhook com validação de assinatura e deduplicação</li>
-          <li class="flex gap-3"><i class="fa-solid fa-bolt text-safety-500 mt-0.5"></i>Dados sincronizados no painel em segundos</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">verified_user</span>Somente remetentes autorizados pela sua empresa</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">draw</span>Webhook com validação de assinatura e deduplicação</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">bolt</span>Dados sincronizados no painel em segundos</li>
         </ul>
       </div>
       <div class="relative rounded-2xl bg-[#0B141A] p-5 space-y-3 text-sm max-w-md lg:ml-auto w-full shadow-2xl border border-white/5">
         <div class="flex items-center gap-3 pb-3 border-b border-white/10">
-          <span class="w-9 h-9 rounded-full bg-safety-500 flex items-center justify-center text-white"><i class="fa-solid fa-helmet-safety text-sm"></i></span>
+          <span class="w-9 h-9 rounded-full bg-safety-500 flex items-center justify-center text-white"><span class="material-symbols-outlined text-sm">construction</span></span>
           <div><p class="font-semibold text-sm text-white">Obra Real</p><p class="text-[11px] text-emerald-400 font-medium">online</p></div>
         </div>
         <div class="ml-auto max-w-[85%] rounded-lg rounded-tr-none bg-[#005C4B] px-3 py-2 text-white">
@@ -303,7 +242,7 @@
           <p class="text-[10px] text-white/50 text-right mt-1">08:14</p>
         </div>
         <div class="ml-auto max-w-[85%] rounded-lg rounded-tr-none bg-[#005C4B] px-3 py-2 text-white">
-          <i class="fa-solid fa-image mr-1.5 opacity-70"></i>6 fotos · alvenaria bloco B
+          <span class="material-symbols-outlined mr-1.5 opacity-70">image</span>6 fotos · alvenaria bloco B
           <p class="text-[10px] text-white/50 text-right mt-1">08:21</p>
         </div>
         <div class="max-w-[90%] rounded-lg rounded-tl-none bg-[#202C33] px-3 py-2 text-slate-200 border border-white/5">
@@ -316,21 +255,21 @@
     <!-- Tenant and Security Features -->
     <div id="tenant-feature" class="mt-4 grid md:grid-cols-3 gap-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 shadow-sm">
-        <i class="fa-solid fa-globe text-safety-500 text-xl mt-0.5"></i>
+        <span class="material-symbols-outlined text-safety-500 text-xl mt-0.5">public</span>
         <div>
           <p class="font-bold text-graphite-900">Endereço próprio</p>
           <p class="text-sm text-slate-600 mt-1">Sua empresa em <b>suaempresa.obrareal.com</b> com subdomínio próprio.</p>
         </div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 shadow-sm">
-        <i class="fa-solid fa-user-lock text-safety-500 text-xl mt-0.5"></i>
+        <span class="material-symbols-outlined text-safety-500 text-xl mt-0.5">lock</span>
         <div>
           <p class="font-bold text-graphite-900">Perfis e permissões</p>
           <p class="text-sm text-slate-600 mt-1">Perfis de usuário: Engenheiro, encarregado, compras e financeiro.</p>
         </div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-6 flex gap-4 shadow-sm">
-        <i class="fa-solid fa-lock text-safety-500 text-xl mt-0.5"></i>
+        <span class="material-symbols-outlined text-safety-500 text-xl mt-0.5">lock</span>
         <div>
           <p class="font-bold text-graphite-900">Dados isolados (LGPD)</p>
           <p class="text-sm text-slate-600 mt-1">Cada empresa com dados segregados, seguros e criptografados.</p>
@@ -397,11 +336,11 @@
         </div>
         <p class="text-sm text-slate-500 mt-1 font-medium">Até <b class="text-graphite-900">2 obras</b> e 2 usuários</p>
         <ul class="mt-8 space-y-3 text-sm flex-1 text-slate-700">
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Até 2 obras ativas e 2 usuários</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Presença, tarefas e estoque</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Controle por empreiteiro e subetapa</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Perfis de usuário</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Diário de obra com fotos e suporte via WhatsApp</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Até 2 obras ativas e 2 usuários</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Presença, tarefas e estoque</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Controle por empreiteiro e subetapa</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Perfis de usuário</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Diário de obra com fotos e suporte via WhatsApp</li>
         </ul>
         <button type="button" onclick="startKiwifyCheckout('start')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg border-2 border-graphite-900 text-graphite-900 font-semibold hover:bg-graphite-900 hover:text-white transition-all">
           Assinar Start
@@ -421,11 +360,11 @@
         </div>
         <p class="text-sm text-slate-400 mt-1 font-medium">Até <b class="text-white">5 obras</b> e 5 usuários</p>
         <ul class="mt-8 space-y-3 text-sm flex-1 text-slate-200">
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Até 5 obras ativas e 5 usuários</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Todos os recursos do Start</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Relatório com a marca da sua empresa</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Exportação de relatórios e imagens</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Relatório diário no WhatsApp e subdomínio próprio</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Até 5 obras ativas e 5 usuários</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Todos os recursos do Start</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Relatório com a marca da sua empresa</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Exportação de relatórios e imagens</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Relatório diário no WhatsApp e subdomínio próprio</li>
         </ul>
         <button type="button" onclick="startKiwifyCheckout('pro')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/30 transition-all">
           Assinar Pro
@@ -442,11 +381,11 @@
         </div>
         <p class="text-sm text-slate-500 mt-1 font-medium"><b class="text-graphite-900">Obras e usuários ilimitados</b></p>
         <ul class="mt-8 space-y-3 text-sm flex-1 text-slate-700">
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Obras e usuários ilimitados</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Todos os recursos do Pro</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>PIX e folha de pagamento</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Fechamento de folha direto pelo sistema</li>
-          <li class="flex gap-3"><i class="fa-solid fa-check text-safety-500 mt-0.5"></i>Prioridade no suporte</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Obras e usuários ilimitados</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Todos os recursos do Pro</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>PIX e folha de pagamento</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Fechamento de folha direto pelo sistema</li>
+          <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Prioridade no suporte</li>
         </ul>
         <button type="button" onclick="startKiwifyCheckout('ilimitado')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg border-2 border-graphite-900 text-graphite-900 font-semibold hover:bg-graphite-900 hover:text-white transition-all">
           Assinar Ilimitado
@@ -457,9 +396,9 @@
     <!-- Trial CTA banner inside Pricing -->
     <div class="mt-12 text-center">
       <a href="login.html#signup" class="inline-flex items-center gap-2 h-12 px-8 rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/20 transition-all">
-        Testar grátis por 30 dias <i class="fa-solid fa-arrow-right text-sm"></i>
+        Testar grátis por 30 dias <span class="material-symbols-outlined text-sm">arrow_forward</span>
       </a>
-      <p class="mt-3 text-sm text-slate-500"><i class="fa-solid fa-lock mr-1.5"></i>Sem cartão · Sem contrato de fidelidade · Seus dados permanecem seus</p>
+      <p class="mt-3 text-sm text-slate-500"><span class="material-symbols-outlined mr-1.5">lock</span>Sem cartão · Sem contrato de fidelidade · Seus dados permanecem seus</p>
     </div>
   </div>
 </section>
@@ -545,9 +484,9 @@
           Crie o endereço da sua construtora, cadastre a primeira obra e organize seu canteiro hoje mesmo. Sem necessidade de cartão de crédito.
         </p>
         <ul class="mt-6 space-y-2.5 text-sm font-semibold">
-          <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check"></i>Acesso completo durante o período de avaliação</li>
-          <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check"></i>Importação de planilhas de obras e materiais</li>
-          <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check"></i>Suporte técnico em português pelo WhatsApp</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined">check_circle</span>Acesso completo durante o período de avaliação</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined">check_circle</span>Importação de planilhas de obras e materiais</li>
+          <li class="flex items-center gap-2"><span class="material-symbols-outlined">check_circle</span>Suporte técnico em português pelo WhatsApp</li>
         </ul>
       </div>
 
@@ -558,10 +497,10 @@
           <input id="slug" type="text" placeholder="minhaconstrutora" value="" class="flex-1 min-w-0 h-11 px-3 text-sm focus:outline-none">
           <span class="px-3 flex items-center bg-slate-50 border-l border-slate-200 text-sm text-slate-500 font-medium">.obrareal.com</span>
         </div>
-        <p id="slug-status" class="mt-2 text-xs text-slate-500 font-medium"><i class="fa-solid fa-circle-info mr-1"></i>Digite o nome desejado para o seu endereço</p>
+        <p id="slug-status" class="mt-2 text-xs text-slate-500 font-medium"><span class="material-symbols-outlined mr-1">info</span>Digite o nome desejado para o seu endereço</p>
 
         <a href="login.html#signup" class="mt-6 w-full h-12 inline-flex items-center justify-center rounded-lg bg-graphite-900 hover:bg-graphite-800 text-white font-semibold shadow-md transition-all">
-          Testar grátis por 30 dias <i class="fa-solid fa-arrow-right text-sm ml-2"></i>
+          Testar grátis por 30 dias <span class="material-symbols-outlined text-sm ml-2">arrow_forward</span>
         </a>
         <div class="mt-4 flex items-center gap-3 text-xs text-slate-400"><span class="flex-1 h-px bg-slate-200"></span>ou<span class="flex-1 h-px bg-slate-200"></span></div>
         <a href="login.html" class="mt-4 w-full h-11 inline-flex items-center justify-center rounded-lg border border-slate-300 text-sm font-semibold hover:border-graphite-900 text-slate-700 transition-colors">
@@ -577,7 +516,7 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-2 md:grid-cols-5 gap-8 text-sm">
     <div class="col-span-2">
       <div class="flex items-center gap-2.5">
-        <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-white"><i class="fa-solid fa-helmet-safety"></i></span>
+        <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-white"><span class="material-symbols-outlined">construction</span></span>
         <span class="font-display font-extrabold text-white text-xl">Obra Real</span>
       </div>
       <p class="mt-4 max-w-xs text-slate-400 leading-relaxed text-sm">
@@ -614,7 +553,7 @@
   <div class="border-t border-white/5">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
       <p>&copy; 2026 Obra Real. Todos os direitos reservados.</p>
-      <p><i class="fa-brands fa-whatsapp text-emerald-400 mr-1.5"></i>Suporte técnico em português</p>
+      <p><span class="material-symbols-outlined text-emerald-400 mr-1.5">chat</span>Suporte técnico em português</p>
     </div>
   </div>
 </footer>
@@ -632,16 +571,16 @@
       slug.value = v;
       if (!v) {
         status.className = 'mt-2 text-xs text-slate-500 font-medium';
-        status.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Digite o endereço desejado';
+        status.innerHTML = '<span class="material-symbols-outlined mr-1">info</span>Digite o endereço desejado';
       } else if (v.length < 3) {
         status.className = 'mt-2 text-xs text-red-500 font-medium';
-        status.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1"></i>Mínimo de 3 caracteres';
+        status.innerHTML = '<span class="material-symbols-outlined mr-1">cancel</span>Mínimo de 3 caracteres';
       } else if (['admin', 'app', 'www', 'suporte', 'painel'].includes(v)) {
         status.className = 'mt-2 text-xs text-red-500 font-medium';
-        status.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1"></i>Endereço reservado';
+        status.innerHTML = '<span class="material-symbols-outlined mr-1">cancel</span>Endereço reservado';
       } else {
         status.className = 'mt-2 text-xs text-emerald-600 font-medium';
-        status.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i>' + v + '.obrareal.com disponível para registro';
+        status.innerHTML = '<span class="material-symbols-outlined mr-1">check_circle</span>' + v + '.obrareal.com disponível para registro';
       }
     });
   }
