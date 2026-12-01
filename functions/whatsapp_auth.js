@@ -88,12 +88,21 @@ function extrairMensagem(body) {
   return null;
 }
 
-/** URL de mídia precisa ser o domínio da Graph API — nunca um host arbitrário. */
-function urlAudioPermitida(url) {
+/**
+ * URL de mídia precisa estar num host confiável — nunca um host arbitrário.
+ * Por padrão aceita só a Graph API da Meta; `hostsExtras` permite canais
+ * alternativos (ex.: Twilio) sem afrouxar a regra para os demais.
+ */
+function urlAudioPermitida(url, hostsExtras = []) {
   try {
     const parsed = new URL(String(url || ''));
-    return parsed.protocol === 'https:' &&
-      (parsed.hostname === DOMINIO_GRAPH || parsed.hostname.endsWith('.fbcdn.net'));
+    const host = parsed.hostname;
+    const padrao = host === DOMINIO_GRAPH || host.endsWith('.fbcdn.net');
+    const extra = (Array.isArray(hostsExtras) ? hostsExtras : []).some((valor) => {
+      const alvo = String(valor || '').toLowerCase();
+      return alvo && (host === alvo || host.endsWith('.' + alvo));
+    });
+    return parsed.protocol === 'https:' && (padrao || extra);
   } catch (_) {
     return false;
   }
@@ -282,6 +291,7 @@ module.exports = {
   verificarEstado,
   chaveDedup,
   reservarMensagem,
+  concluirMensagem,
   handleWhatsappWebhook,
   DOMINIO_GRAPH,
   LIMITE_AUDIO

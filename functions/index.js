@@ -16,6 +16,7 @@ const crypto = require('crypto');
 
 const { detectarEtapas } = require('./whatsapp/obra-etapas');
 const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO } = require('./whatsapp_auth');
+const { handleTwilioWebhook, enderecoWhatsapp } = require('./twilio_whatsapp');
 const { handleKiwifyWebhook } = require('./kiwify');
 const { atualizarBillingStatesJob } = require('./billing');
 const { hasFeature } = require('./plan_features');
@@ -33,6 +34,9 @@ const META_PHONE_NUMBER_ID = defineSecret('META_PHONE_NUMBER_ID');
 const META_VERIFY_TOKEN = defineSecret('META_VERIFY_TOKEN');
 const META_APP_SECRET = defineSecret('META_APP_SECRET');
 const META_WABA_ID = defineSecret('META_WABA_ID');
+const TWILIO_ACCOUNT_SID = defineSecret('TWILIO_ACCOUNT_SID');
+const TWILIO_AUTH_TOKEN = defineSecret('TWILIO_AUTH_TOKEN');
+const TWILIO_WHATSAPP_FROM = defineSecret('TWILIO_WHATSAPP_FROM');
 const KIWIFY_TOKEN = defineSecret('KIWIFY_TOKEN');
 // Credenciais de leitura da API pública da Kiwify (painel super admin).
 // O token do webhook (KIWIFY_TOKEN) NÃO serve para a API REST.
@@ -64,6 +68,16 @@ function formatarDataBR(isoStr) {
   const partes = isoStr.split('-');
   if (partes.length !== 3) return isoStr;
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
+}
+
+/** Extensão do arquivo temporário de áudio conforme o content-type do canal. */
+function extensaoAudio(contentType) {
+  const tipo = String(contentType || '').toLowerCase();
+  if (tipo.includes('mpeg') || tipo.includes('mp3')) return 'mp3';
+  if (tipo.includes('mp4') || tipo.includes('m4a') || tipo.includes('aac')) return 'm4a';
+  if (tipo.includes('wav')) return 'wav';
+  if (tipo.includes('webm')) return 'webm';
+  return 'ogg';
 }
 
 function parseDataFromText(texto) {
@@ -147,14 +161,48 @@ exports.whatsappWebhook = onRequest({
   });
 });
 
+exports.twilioWhatsappWebhook = onRequest({
+  secrets: [OPENAI_KEY, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM],
+  // A Twilio chama o webhook server-to-server.
+  cors: false,
+  memory: '512MiB',
+  timeoutSeconds: 60,
+  minInstances: 0,
+  maxInstances: 5
+}, async (req, res) => {
+  return handleTwilioWebhook(req, res, {
+    db: getDatabase(),
+    secrets: {
+      accountSid: valorSegredo(TWILIO_ACCOUNT_SID),
+      authToken: valorSegredo(TWILIO_AUTH_TOKEN),
+      from: valorSegredo(TWILIO_WHATSAPP_FROM),
+      // Opcional, mas recomendado para a assinatura bater com a URL pública.
+      webhookUrl: process.env.TWILIO_WEBHOOK_URL || ''
+    },
+    responder: responderTwilio,
+    processar: processarMensagem
+  });
+});
+
 /**
  * Processa uma mensagem JÁ autorizada por whatsapp_auth.js.
  * `contexto.tenantId`/`contexto.user` vêm da resolução estrita feita no handler;
  * nada aqui decide permissão (Admin SDK ignoraria as rules de qualquer forma).
  */
-async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
-  console.log(`📡 Mensagem de ${From}: ${textoTarefa}`);
-  if (!From) return;
+async function processarMensagem(entrada, textoTarefaArg, audioUrlArg, contextoArg = {}) {
+  // Aceita o objeto injetado pelos webhooks ({ from, texto, audioUrl, ... })
+  // e também a chamada posicional legada (from, texto, audioUrl, contexto).
+  const ctx = entrada && typeof entrada === 'object' && !Array.isArray(entrada)
+    ? entrada
+    : { from: entrada, texto: textoTarefaArg, audioUrl: audioUrlArg, ...contextoArg };
+  const from = ctx.from;
+  let textoTarefa = ctx.texto;
+  const audioUrl = ctx.audioUrl;
+  const contexto = ctx;
+  const responder = typeof contexto.responder === 'function' ? contexto.responder : responderWhatsApp;
+
+  console.log(`📡 Mensagem de ${from}: ${textoTarefa}`);
+  if (!from) return;
 
   const { tenantId, user = {} } = contexto;
   if (!tenantId) {
@@ -164,12 +212,12 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
 
   try {
     const db = getDatabase();
-    const phoneId = String(From).replace(/\D/g, '');
+    const phoneId = String(from).replace(/\D/g, '');
 
     if (audioUrl) {
       // Defesa em profundidade: o handler já validou a origem da URL.
-      if (!urlAudioPermitida(audioUrl)) {
-        console.warn('[WhatsApp] URL de áudio recusada fora do domínio da Meta.');
+      if (!urlAudioPermitida(audioUrl, contexto.audioHosts)) {
+        console.warn('[WhatsApp] URL de áudio recusada fora dos domínios permitidos.');
         return;
       }
       console.log('🎙️ Baixando áudio...');
@@ -178,11 +226,12 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
         responseType: 'arraybuffer',
         maxContentLength: LIMITE_AUDIO,
         maxBodyLength: LIMITE_AUDIO,
-        timeout: 20000
+        timeout: 20000,
+        auth: contexto.audioAuth || undefined
       });
       const bytes = Buffer.from(response.data);
       if (bytes.length > LIMITE_AUDIO) throw new Error('Áudio excede o limite permitido.');
-      const tempFilePath = path.join(os.tmpdir(), `audio-${crypto.randomUUID()}.ogg`);
+      const tempFilePath = path.join(os.tmpdir(), `audio-${crypto.randomUUID()}.${extensaoAudio(contexto.audioContentType)}`);
       try {
         fs.writeFileSync(tempFilePath, bytes);
         const transcription = await openai.audio.transcriptions.create({ file: fs.createReadStream(tempFilePath), model: "whisper-1", language: "pt" });
@@ -311,7 +360,7 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
 
     if (dados.intencao === 'criar_tarefa') {
       const obraMatch = await buscarObra();
-      if (!obraMatch) { await responderWhatsApp(phoneId, `Obra "${dados.tarefa?.obra_nome}" não encontrada.`); return; }
+      if (!obraMatch) { await responder(phoneId, `Obra "${dados.tarefa?.obra_nome}" não encontrada.`); return; }
       const tarefasRef = db.ref(`tenants/${tenantId}/tarefas`);
       const snapshot = await tarefasRef.once('value');
       let lista = Array.isArray(snapshot.val()) ? snapshot.val() : Object.values(snapshot.val() || {});
@@ -337,11 +386,11 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
 
       const etapaInfo = melhorEtapa ? `\n📂 ${melhorEtapa.etapa} | 🔨 ${melhorEtapa.frente} | ${melhorEtapa.prioridade}` : '';
       const msgSucesso = `🎯 *Tarefa Registrada!* \n\n📋 *O que:* ${dados.tarefa.titulo}\n🏗️ *Obra:* ${obraMatch.nome.trim()}${etapaInfo}\n\nJá está no painel! ✅`;
-      await responderWhatsApp(phoneId, msgSucesso);
+      await responder(phoneId, msgSucesso);
 
     } else if (dados.intencao === 'lancar_ponto') {
       const obraMatch = await buscarObra();
-      if (!obraMatch) { await responderWhatsApp(phoneId, `Obra "${dados.ponto?.obra_nome}" não identificada.`); return; }
+      if (!obraMatch) { await responder(phoneId, `Obra "${dados.ponto?.obra_nome}" não identificada.`); return; }
 
       const trabSnap = await db.ref(`tenants/${tenantId}/trabalhadores`).once('value');
       const trabalhadores = trabSnap.val() || [];
@@ -393,13 +442,13 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
         });
       }
       const dataFmt = formatarDataBR(dataLanc);
-      await responderWhatsApp(phoneId, `📋 Presença — ${dataFmt}:\n${resultados.join('\n')}`);
+      await responder(phoneId, `📋 Presença — ${dataFmt}:\n${resultados.join('\n')}`);
     } else if (dados.intencao === 'consultar') {
-      await processarConsultaGeral(phoneId, tenantId, user);
+      await processarConsultaGeral(phoneId, tenantId, user, responder);
     }
   } catch (err) {
     console.error('Erro:', err);
-    await responderWhatsApp(From, 'Erro no servidor.');
+    await responder(from, 'Erro no servidor.');
   }
 }
 
@@ -442,6 +491,41 @@ async function responderWhatsApp(para, msg) {
     if (error.response?.data && payload) {
       console.error('Payload enviado:', JSON.stringify(payload, null, 2));
     }
+  }
+}
+
+/**
+ * Envia uma resposta pelo WhatsApp usando a API REST da Twilio.
+ * `para` aceita `whatsapp:+55...`, `+55...` ou DDD+número.
+ */
+async function responderTwilio(para, msg) {
+  const accountSid = valorSegredo(TWILIO_ACCOUNT_SID);
+  const authToken = valorSegredo(TWILIO_AUTH_TOKEN);
+  const from = valorSegredo(TWILIO_WHATSAPP_FROM);
+
+  if (!accountSid || !authToken || !from) {
+    console.error('❌ Falta configuração da Twilio (SID, Token ou remetente)');
+    return;
+  }
+  if (!msg) {
+    console.warn('⚠️ Tentativa de enviar mensagem vazia para:', para);
+    return;
+  }
+
+  const to = enderecoWhatsapp(para);
+  try {
+    await axios.post(
+      `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`,
+      new URLSearchParams({ From: from, To: to, Body: msg }).toString(),
+      {
+        auth: { username: accountSid, password: authToken },
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        timeout: 20000
+      }
+    );
+    console.log(`✅ Resposta Twilio enviada para ${to}:`, msg.substring(0, 200));
+  } catch (error) {
+    console.error('❌ Erro Twilio API:', error.response?.data || error.message);
   }
 }
 
@@ -512,7 +596,7 @@ exports.dailyReport = onSchedule({
 });
 
 
-async function processarConsultaGeral(para, tenantId, user) {
+async function processarConsultaGeral(para, tenantId, user, responder = responderWhatsApp) {
   const db = getDatabase();
   const hoje = getHojeBR();
 
@@ -534,7 +618,7 @@ async function processarConsultaGeral(para, tenantId, user) {
 
   const msg = `👋 *Olá!* ${user?.nome || ''}\n\n📅 *${hoje}*\n\n🏗️ *${nomeObra}*\n\n👷 *Presentes:* ${presentes}\n❌ *Faltas:* ${faltantes}\n📋 *Tarefas abertas:* ${tarefasPendentes}\n\nUse:\n• *TAREFA* - listar tarefas\n• *PONTO* - lancar ponto\n• *MENU* - ver opcoes`;
 
-  await responderWhatsApp(para, msg);
+  await responder(para, msg);
 }
 
 
