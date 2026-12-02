@@ -147,11 +147,25 @@ describe('WhatsApp — verificações criptográficas e de origem', () => {
     expect(validarOrigem(entryId, value, {})).toBe(true);
   });
 
-  it('aceita apenas URLs de mídia da Graph API', () => {
+  it('aceita apenas URLs de mídia da Meta', () => {
     expect(urlAudioPermitida('https://graph.facebook.com/v20.0/abc')).toBe(true);
+    expect(urlAudioPermitida('https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1')).toBe(true);
+    expect(urlAudioPermitida('https://scontent.fbcdn.net/v/audio.ogg')).toBe(true);
     expect(urlAudioPermitida('https://evil.example.com/audio.ogg')).toBe(false);
     expect(urlAudioPermitida('http://graph.facebook.com/abc')).toBe(false);
     expect(urlAudioPermitida('https://graph.facebook.com.evil.com/abc')).toBe(false);
+    expect(urlAudioPermitida('https://lookaside.fbsbx.com.evil.com/audio.ogg')).toBe(false);
+  });
+
+  it('extrai áudio no formato de objeto do webhook (não array)', () => {
+    const body = mensagemValida({ texto: '' });
+    body.entry[0].changes[0].value.messages[0] = {
+      id: 'wamid.audio1',
+      from: '5511999999999',
+      audio: { id: 'MEDIA_1', mime_type: 'audio/ogg', voice: true }
+    };
+    const msg = extrairMensagem(body);
+    expect(msg.audioUrl).toBe('https://graph.facebook.com/v20.0/MEDIA_1');
   });
 });
 
@@ -205,6 +219,26 @@ describe('WhatsApp — autorização de tenant', () => {
     const ok = await autorizarRemetente(fallback, { from: '5511777777777' });
     expect(ok.ok).toBe(true);
     expect(ok.tenantId).toBe('gama');
+  });
+
+  it('aceita telefonesPermitidos como string separada por vírgula', async () => {
+    const listaTexto = criarDb({
+      users: {},
+      tenants: {
+        delta: {
+          status: 'ativo',
+          billingState: 'ativo',
+          config: { telefonesPermitidos: '559885262006, 559892151908' }
+        }
+      }
+    });
+    const r = await autorizarRemetente(listaTexto, { from: '559892151908' });
+    expect(r.ok).toBe(true);
+    expect(r.tenantId).toBe('delta');
+    expect(r.origem).toBe('telefonesPermitidos');
+
+    const outro = await autorizarRemetente(listaTexto, { from: '5598977777777' });
+    expect(outro.ok).toBe(false);
   });
 
   it('bloqueia tenant e usuário inativos/bloqueados', () => {
@@ -295,6 +329,46 @@ describe('WhatsApp — handler HTTP', () => {
     expect(chamadas[0].tenantId).toBe('alpha');
     expect(chamadas[0].user.nome).toBe('Ana');
     expect(db.dados.whatsapp_messages[chaveDedup('wamid.abc123')].status).toBe('done');
+  });
+
+  it('confirma com 200 callbacks de status sem chamar o processamento', async () => {
+    let processou = false;
+    const db = criarDb({});
+    const res = resMock();
+    const body = {
+      object: 'whatsapp_business_account',
+      entry: [{
+        id: 'WABA_1',
+        changes: [{
+          field: 'messages',
+          value: {
+            messaging_product: 'whatsapp',
+            metadata: { phone_number_id: 'PHONE_1' },
+            statuses: [{ id: 'wamid.abc123', status: 'delivered' }]
+          }
+        }]
+      }]
+    };
+    await handleWhatsappWebhook(reqPost(body), res, {
+      db, secrets, processar: async () => { processou = true; }, responder: async () => {}
+    });
+    expect(res.statusCode).toBe(200);
+    expect(processou).toBe(false);
+  });
+
+  it('responde ao remetente não autorizado usando o número E.164 original', async () => {
+    const db = criarDb({ users: {}, tenants: {} });
+    const respostas = [];
+    const res = resMock();
+    await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
+      db,
+      secrets,
+      processar: async () => {},
+      responder: async (para, texto) => respostas.push({ para, texto })
+    });
+    expect(res.statusCode).toBe(403);
+    expect(respostas[0].para).toBe('5511999999999');
+    expect(respostas[0].texto).toContain('não autorizado');
   });
 
   it('replay do mesmo msg.id não processa duas vezes', async () => {

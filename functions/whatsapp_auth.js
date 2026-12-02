@@ -21,6 +21,8 @@
 const crypto = require('crypto');
 
 const DOMINIO_GRAPH = 'graph.facebook.com';
+// Host para onde a Meta redireciona o download da mídia após os metadados.
+const DOMINIO_MIDIA = 'lookaside.fbsbx.com';
 const LIMITE_AUDIO = 8 * 1024 * 1024; // 8 MB: suficiente para áudio de 2 min.
 
 /** Comparação em tempo constante, com hash prévio para esconder o tamanho. */
@@ -53,6 +55,26 @@ function normalizarTelefone(valor) {
 }
 
 /**
+ * Normaliza `telefonesPermitidos`, que o painel grava em formatos variados:
+ * array, string separada por vírgula/ponto-e-vírgula/quebra de linha, ou um
+ * único número formatado. Sem isso, "11999999999, 11888888888" virava um
+ * número de 22 dígitos e nunca casava com ninguém.
+ */
+function normalizarListaTelefones(valor) {
+  if (valor == null) return [];
+  const itens = (Array.isArray(valor) ? valor : [valor]).flat(Infinity);
+  const numeros = [];
+  for (const item of itens) {
+    if (item == null) continue;
+    for (const parte of String(item).split(/[,;\n]+/)) {
+      const numero = normalizarTelefone(parte);
+      if (numero) numeros.push(numero);
+    }
+  }
+  return numeros;
+}
+
+/**
  * Confere se o payload veio da WABA e do número configurados no servidor.
  * Valores não configurados são ignorados (compatibilidade com instalações
  * antigas), mas valores configurados são obrigatórios e exatos.
@@ -74,12 +96,12 @@ function extrairMensagem(body) {
       const value = mudanca && mudanca.value;
       const msg = value && Array.isArray(value.messages) ? value.messages[0] : null;
       if (!msg || !msg.from) continue;
-      const audio = Array.isArray(msg.audio) ? msg.audio[0] : null;
+      const audio = Array.isArray(msg.audio) ? msg.audio[0] : (msg.audio || null);
       return {
         from: String(msg.from),
         msgId: msg.id ? String(msg.id) : '',
         texto: (msg.text && msg.text.body) || (msg.button && msg.button.text) || '',
-        audioUrl: audio && audio.id ? `https://${DOMINIO_GRAPH}/${encodeURIComponent(audio.id)}` : null,
+        audioUrl: audio && audio.id ? `https://${DOMINIO_GRAPH}/v20.0/${encodeURIComponent(audio.id)}` : null,
         entryId: entry.id,
         value
       };
@@ -88,21 +110,13 @@ function extrairMensagem(body) {
   return null;
 }
 
-/**
- * URL de mídia precisa estar num host confiável — nunca um host arbitrário.
- * Por padrão aceita só a Graph API da Meta; `hostsExtras` permite canais
- * alternativos (ex.: Twilio) sem afrouxar a regra para os demais.
- */
-function urlAudioPermitida(url, hostsExtras = []) {
+/** URL de mídia precisa estar nos domínios da Meta — nunca um host arbitrário. */
+function urlAudioPermitida(url) {
   try {
     const parsed = new URL(String(url || ''));
     const host = parsed.hostname;
-    const padrao = host === DOMINIO_GRAPH || host.endsWith('.fbcdn.net');
-    const extra = (Array.isArray(hostsExtras) ? hostsExtras : []).some((valor) => {
-      const alvo = String(valor || '').toLowerCase();
-      return alvo && (host === alvo || host.endsWith('.' + alvo));
-    });
-    return parsed.protocol === 'https:' && (padrao || extra);
+    return parsed.protocol === 'https:' &&
+      (host === DOMINIO_GRAPH || host === DOMINIO_MIDIA || host.endsWith('.fbcdn.net'));
   } catch (_) {
     return false;
   }
@@ -137,8 +151,7 @@ async function autorizarRemetente(db, { from }) {
   const permitidos = [];
   for (const [tid, tenant] of Object.entries(tenants)) {
     const bruto = tenant && tenant.config && tenant.config.telefonesPermitidos;
-    const lista = bruto == null ? [] : [bruto].flat();
-    if (lista.some((t) => normalizarTelefone(t) === chave)) permitidos.push(String(tid));
+    if (normalizarListaTelefones(bruto).includes(chave)) permitidos.push(String(tid));
   }
   if (permitidos.length === 1) {
     return { ok: true, tenantId: permitidos[0], user: null, origem: 'telefonesPermitidos' };
@@ -214,9 +227,23 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
   }
 
   const mensagem = extrairMensagem(req.body);
-  if (!mensagem) return res.status(404).send('Not Found');
+  if (!mensagem) {
+    // Callbacks de status (entregue/lido) não têm `messages`: responder 200
+    // evita que a Meta fique reenviando um evento que não é para o bot.
+    if (req.body && req.body.object === 'whatsapp_business_account') {
+      return res.status(200).send('EVENT_IGNORED');
+    }
+    return res.status(404).send('Not Found');
+  }
   if (!validarOrigem(mensagem.entryId, mensagem.value, { wabaId, phoneNumberId })) {
-    console.warn('[WhatsApp] Origem (WABA/phone_number_id) não confere.');
+    // IDs de WABA/número são identificadores públicos de configuração (não são
+    // tokens): logá-los permite corrigir a config sem adivinhar qual está errada.
+    const recebido = mensagem.value && mensagem.value.metadata && mensagem.value.metadata.phone_number_id;
+    console.warn(
+      `[WhatsApp] Origem não confere. ` +
+      `recebido{waba:${mensagem.entryId || '-'}, telefone:${recebido || '-'}} ` +
+      `esperado{waba:${wabaId || '(livre)'}, telefone:${phoneNumberId || '(livre)'}}`
+    );
     return res.status(403).send('Origin not allowed');
   }
 
@@ -232,8 +259,7 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
     if (!autorizacao.ok) {
       console.warn(`[WhatsApp] Remetente não autorizado: ${autorizacao.motivo}`);
       if (typeof responder === 'function') {
-        await responder(normalizarTelefone(mensagem.from) || mensagem.from,
-          'Número não autorizado. Fale com o administrador.');
+        await responder(mensagem.from, 'Número não autorizado. Fale com o administrador.');
         respondido = true;
       }
       await concluirMensagem(reserva.ref, 'rejected');
@@ -272,8 +298,7 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
       try { await reserva.ref.remove(); } catch (_) { /* reserva expira por TTL */ }
     }
     if (!respondido && typeof responder === 'function') {
-      await responder(normalizarTelefone(mensagem.from) || mensagem.from, 'Erro no servidor.')
-        .catch(() => {});
+      await responder(mensagem.from, 'Erro no servidor.').catch(() => {});
     }
     return res.status(500).send('Internal error');
   }
@@ -284,6 +309,7 @@ module.exports = {
   validarVerifyToken,
   validarAssinatura,
   normalizarTelefone,
+  normalizarListaTelefones,
   validarOrigem,
   extrairMensagem,
   urlAudioPermitida,
@@ -291,7 +317,6 @@ module.exports = {
   verificarEstado,
   chaveDedup,
   reservarMensagem,
-  concluirMensagem,
   handleWhatsappWebhook,
   DOMINIO_GRAPH,
   LIMITE_AUDIO
