@@ -125,6 +125,7 @@ describe('CORS e regras de identidade', () => {
     const rules = JSON.parse(read('database.rules.json')).rules;
     expect(rules.rate_limits['.write']).toBe(false);
     expect(rules.whatsapp_messages['.write']).toBe(false);
+    expect(rules.whatsapp_atividade['.write']).toBe(false);
     const user = rules.users.$email;
     expect(user.whatsappId['.validate']).toContain('super_admin');
     expect(user.telefone['.validate']).toContain('super_admin');

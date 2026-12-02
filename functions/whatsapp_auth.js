@@ -20,6 +20,8 @@
 
 const crypto = require('crypto');
 
+const { hasFeature, normalizarPlano } = require('./plan_features');
+
 const DOMINIO_GRAPH = 'graph.facebook.com';
 // Host para onde a Meta redireciona o download da mídia após os metadados.
 const DOMINIO_MIDIA = 'lookaside.fbsbx.com';
@@ -175,6 +177,32 @@ function verificarEstado(user, tenant) {
   return { ok: true };
 }
 
+/** O trial venceu e o tenant ainda não fez upgrade. */
+function trialEncerrado(tenant) {
+  if (!tenant || normalizarPlano(tenant.plano) !== 'free_trial') return false;
+  const expiracao = Number(tenant.trialExpiracao);
+  return expiracao > 0 && Date.now() >= expiracao;
+}
+
+/**
+ * Registra a última mensagem recebida por número, para o painel do cliente
+ * conseguir testar o cadastro ("envie OI e verifique o recebimento").
+ * Falhas aqui nunca podem derrubar o webhook.
+ */
+async function registrarAtividade(db, tenantId, telefone, status, extra = {}) {
+  const numero = normalizarTelefone(telefone);
+  if (!db || !tenantId || !numero) return;
+  try {
+    await db.ref(`whatsapp_atividade/${tenantId}/${numero}`).update({
+      ultimaMensagemEm: Date.now(),
+      ultimoStatus: String(status || '').slice(0, 40),
+      ...extra
+    });
+  } catch (err) {
+    console.warn('[WhatsApp] Falha ao registrar atividade:', err && (err.message || err));
+  }
+}
+
 function chaveDedup(msgId) {
   return String(msgId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 128);
 }
@@ -254,8 +282,9 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
   }
 
   let respondido = false;
+  let autorizacao = null;
   try {
-    const autorizacao = await autorizarRemetente(db, { from: mensagem.from });
+    autorizacao = await autorizarRemetente(db, { from: mensagem.from });
     if (!autorizacao.ok) {
       console.warn(`[WhatsApp] Remetente não autorizado: ${autorizacao.motivo}`);
       if (typeof responder === 'function') {
@@ -263,7 +292,9 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
         respondido = true;
       }
       await concluirMensagem(reserva.ref, 'rejected');
-      return res.status(403).send('Forbidden');
+      // 200: já respondemos e a rejeição é permanente; 4xx faria a Meta reenviar
+      // o mesmo evento por dias, repetindo a mensagem de bloqueio.
+      return res.status(200).send('UNAUTHORIZED');
     }
 
     const tenantSnap = await db.ref(`tenants/${autorizacao.tenantId}`).once('value');
@@ -271,18 +302,60 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
     const estado = verificarEstado(autorizacao.user, tenant);
     if (!estado.ok) {
       console.warn(`[WhatsApp] Tenant/usuário bloqueado: ${estado.motivo} (${autorizacao.tenantId})`);
+      await registrarAtividade(db, autorizacao.tenantId, mensagem.from, estado.motivo, {
+        origem: autorizacao.origem
+      });
+      if (typeof responder === 'function') {
+        const texto = estado.motivo === 'usuario_inativo'
+          ? 'Seu usuário está bloqueado para usar o WhatsApp. Fale com o administrador.'
+          : 'A automação no WhatsApp está suspensa porque o plano ou o período de teste da empresa não está ativo. Fale com o administrador para regularizar.';
+        await responder(mensagem.from, texto);
+        respondido = true;
+      }
       await concluirMensagem(reserva.ref, 'rejected');
-      return res.status(403).send('Forbidden');
+      // Rejeição permanente: 200 evita reenvios da Meta por dias.
+      return res.status(200).send('TENANT_BLOCKED');
+    }
+
+    // Automação no WhatsApp é recurso dos planos Pro e superiores. No teste
+    // grátis ela funciona como prévia e é suspensa ao vencer o trial.
+    if (!hasFeature('whatsapp.automacao', tenant.plano, tenant)) {
+      const venceu = trialEncerrado(tenant);
+      console.warn(
+        `[WhatsApp] Plano sem automação: ${tenant.plano || 'sem_plano'}` +
+        `${venceu ? ' (trial encerrado)' : ''} (${autorizacao.tenantId})`
+      );
+      await registrarAtividade(
+        db, autorizacao.tenantId, mensagem.from, venceu ? 'trial_encerrado' : 'plano_bloqueado',
+        { origem: autorizacao.origem }
+      );
+      if (typeof responder === 'function') {
+        await responder(
+          mensagem.from,
+          venceu
+            ? 'Seu período de teste terminou. A automação no WhatsApp é exclusiva dos planos Pro e superiores. Faça upgrade para continuar usando o bot.'
+            : 'A automação no WhatsApp está disponível nos planos Pro e superiores. Fale com o administrador para fazer upgrade.'
+        );
+        respondido = true;
+      }
+      await concluirMensagem(reserva.ref, 'rejected');
+      return res.status(200).send(venceu ? 'TRIAL_EXPIRED' : 'PLAN_NOT_ALLOWED');
     }
 
     if (mensagem.audioUrl && !urlAudioPermitida(mensagem.audioUrl)) {
       console.warn('[WhatsApp] URL de áudio rejeitada (host não permitido).');
+      await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'audio_invalido', {
+        origem: autorizacao.origem
+      });
       await concluirMensagem(reserva.ref, 'rejected');
       return res.status(400).send('Invalid audio URL');
     }
 
     // ACK somente depois de processar: falha devolve 5xx para a Meta reenviar
     // (a reserva é liberada no catch, então o retry não cai em DUPLICATE).
+    await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'recebida', {
+      origem: autorizacao.origem
+    });
     await processar({
       from: mensagem.from,
       texto: mensagem.texto,
@@ -290,10 +363,18 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
       tenantId: autorizacao.tenantId,
       user: autorizacao.user || {}
     });
+    await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'processada', {
+      origem: autorizacao.origem
+    });
     await concluirMensagem(reserva.ref, 'done');
     return res.status(200).send('OK');
   } catch (err) {
     console.error('[WhatsApp] Erro no processamento:', err);
+    if (autorizacao && autorizacao.ok) {
+      await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'erro', {
+        origem: autorizacao.origem
+      });
+    }
     if (reserva.ref && typeof reserva.ref.remove === 'function') {
       try { await reserva.ref.remove(); } catch (_) { /* reserva expira por TTL */ }
     }
@@ -315,6 +396,8 @@ module.exports = {
   urlAudioPermitida,
   autorizarRemetente,
   verificarEstado,
+  trialEncerrado,
+  registrarAtividade,
   chaveDedup,
   reservarMensagem,
   handleWhatsappWebhook,

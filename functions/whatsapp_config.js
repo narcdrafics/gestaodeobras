@@ -1,0 +1,345 @@
+/**
+ * functions/whatsapp_config.js
+ *
+ * Cadastro dos números autorizados a conversar com o bot de WhatsApp.
+ *
+ * O navegador NÃO grava `tenants/<id>/config/telefonesPermitidos`: ele chama
+ * POST /api/admin/cargo com `acao: whatsapp_*` e o Firebase ID token. O handler
+ * de cargos confirma que o chamador é admin da empresa e estas ações escrevem
+ * com Admin SDK (ignorando as rules do cliente, que continuam restritas).
+ *
+ * A fonte canônica de autorização continua sendo `users/<email>.telefone` /
+ * `.whatsappId`; `config.telefonesPermitidos` é o fallback por empresa. Por isso
+ * o cadastro recusa números que já pertençam a outra empresa.
+ */
+'use strict';
+
+const {
+  normalizarTelefone,
+  normalizarListaTelefones,
+  verificarEstado,
+  trialEncerrado
+} = require('./whatsapp_auth');
+const { hasFeature } = require('./plan_features');
+
+const MAX_TELEFONES = 20;
+const RE_TENANT = /^[A-Za-z0-9_-]{1,128}$/;
+const BILLING_SEM_ESCRITA = new Set(['somente_leitura', 'bloqueado']);
+
+function erro(status, code, message) {
+  const e = new Error(message);
+  e.status = status;
+  e.code = code;
+  return e;
+}
+
+/** Formata DDD+número para exibição: (98) 98526-2006. */
+function formatarTelefone(numero) {
+  const d = String(numero || '').replace(/\D/g, '');
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return d;
+}
+
+function e164(numero) {
+  return `55${String(numero || '').replace(/\D/g, '')}`;
+}
+
+function lerTelefones(tenant) {
+  const bruto = tenant && tenant.config && tenant.config.telefonesPermitidos;
+  return [...new Set(normalizarListaTelefones(bruto))];
+}
+
+function telefonesResposta(numeros) {
+  return numeros.map((numero) => ({
+    numero,
+    formatado: formatarTelefone(numero),
+    e164: e164(numero)
+  }));
+}
+
+function tenantDoChamador(dados, chamador) {
+  const alvo = dados && dados.tenantId ? String(dados.tenantId).trim() : '';
+  let tid;
+  if (chamador && chamador.ehMaster) {
+    // Master pode operar qualquer empresa; sem alvo explícito usa o próprio
+    // tenant quando existir (o painel comum não exibe seletor de empresa).
+    tid = alvo || String((chamador && chamador.tenantId) || '');
+    if (tid === 'MASTER_SYSTEM') tid = '';
+  } else {
+    tid = String((chamador && chamador.tenantId) || '');
+  }
+  if (!tid) {
+    throw erro(400, 'tenant_obrigatorio', 'Selecione a empresa para configurar o WhatsApp.');
+  }
+  if (!RE_TENANT.test(tid)) {
+    throw erro(400, 'tenant_invalido', 'Empresa inválida.');
+  }
+  return tid;
+}
+
+async function carregarTenant(db, tenantId) {
+  const snap = await db.ref(`tenants/${tenantId}`).once('value');
+  const tenant = snap && typeof snap.val === 'function' ? snap.val() : null;
+  if (!tenant) throw erro(404, 'tenant_inexistente', 'Empresa não encontrada.');
+  return tenant;
+}
+
+function diasDeTrial(tenant) {
+  const expiracao = Number(tenant && tenant.trialExpiracao);
+  if (!expiracao) return null;
+  return Math.max(0, Math.ceil((expiracao - Date.now()) / 86400000));
+}
+
+function statusDoPlano(tenant) {
+  return {
+    plano: (tenant && tenant.plano) || null,
+    billingState: (tenant && tenant.billingState) || null,
+    automacaoLiberada: hasFeature('whatsapp.automacao', tenant && tenant.plano, tenant),
+    trialDiasRestantes: diasDeTrial(tenant),
+    trialVencido: trialEncerrado(tenant)
+  };
+}
+
+/** Mapa número normalizado -> usuários que o declaram (qualquer tenant). */
+async function mapaUsuarios(db) {
+  const snap = await db.ref('users').once('value');
+  const users = (snap && typeof snap.val === 'function' ? snap.val() : null) || {};
+  const mapa = new Map();
+  for (const [email, user] of Object.entries(users)) {
+    if (!user || !user.tenantId) continue;
+    for (const bruto of [user.whatsappId, user.telefone]) {
+      const numero = normalizarTelefone(bruto);
+      if (!numero) continue;
+      if (!mapa.has(numero)) mapa.set(numero, []);
+      mapa.get(numero).push({
+        tenantId: String(user.tenantId),
+        email,
+        nome: user.nome || user.name || '',
+        status: user.status || 'ativo'
+      });
+    }
+  }
+  return mapa;
+}
+
+/**
+ * Conflito é qualquer vínculo do número com OUTRA empresa: usuário canônico ou
+ * allowlist. Sem isso, cadastrar aqui poderia sequestrar/ambiguar um número.
+ */
+function conflitoDoNumero(numero, tenantId, usuarios, tenants) {
+  const usuariosDoNumero = usuarios.get(numero) || [];
+  const usuarioOutroTenant = usuariosDoNumero.find((u) => u.tenantId && u.tenantId !== tenantId);
+  if (usuarioOutroTenant) {
+    return { tipo: 'usuario', tenantId: usuarioOutroTenant.tenantId };
+  }
+  for (const [outroId, outro] of Object.entries(tenants || {})) {
+    if (outroId === tenantId) continue;
+    if (lerTelefones(outro).includes(numero)) {
+      return { tipo: 'allowlist', tenantId: outroId };
+    }
+  }
+  return null;
+}
+
+async function carregarMapas(db) {
+  const [usuarios, tenantsSnap] = await Promise.all([
+    mapaUsuarios(db),
+    db.ref('tenants').once('value')
+  ]);
+  const tenants = (tenantsSnap && typeof tenantsSnap.val === 'function' ? tenantsSnap.val() : null) || {};
+  return { usuarios, tenants };
+}
+
+function normalizarEntrada(entrada) {
+  const numeros = [];
+  const invalidos = [];
+  for (const item of entrada) {
+    if (item == null) continue;
+    for (const parte of String(item).split(/[,;\n]+/)) {
+      const bruto = parte.trim();
+      if (!bruto) continue;
+      const numero = normalizarTelefone(bruto);
+      if (!numero) {
+        if (invalidos.length < 10) invalidos.push(bruto.slice(0, 40));
+        continue;
+      }
+      if (!numeros.includes(numero)) numeros.push(numero);
+    }
+  }
+  return { numeros, invalidos };
+}
+
+async function acaoListar({ db }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  const tenant = await carregarTenant(db, tenantId);
+  return {
+    ok: true,
+    tenantId,
+    ...statusDoPlano(tenant),
+    telefones: telefonesResposta(lerTelefones(tenant))
+  };
+}
+
+async function acaoSalvar({ db }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  const tenant = await carregarTenant(db, tenantId);
+
+  if (tenant.status === 'inativo' || tenant.status === 'bloqueado') {
+    throw erro(403, 'tenant_inativo', 'A empresa está inativa/bloqueada para alterações.');
+  }
+  if (BILLING_SEM_ESCRITA.has(tenant.billingState)) {
+    throw erro(
+      403,
+      'plano_somente_leitura',
+      'O plano está em somente leitura ou bloqueado. Faça upgrade para alterar os números.'
+    );
+  }
+  // Mesma matriz do webhook: só Pro+ cadastra. Durante o trial a prévia vale;
+  // ao vencer, o cadastro fica bloqueado até o upgrade.
+  if (!hasFeature('whatsapp.automacao', tenant.plano, tenant)) {
+    const venceu = trialEncerrado(tenant);
+    throw erro(
+      403,
+      venceu ? 'trial_encerrado' : 'plano_sem_automacao',
+      venceu
+        ? 'Seu período de teste terminou. Faça upgrade para o Pro para cadastrar números.'
+        : 'A automação no WhatsApp está disponível nos planos Pro e superiores.'
+    );
+  }
+
+  const temLista = Array.isArray(dados.telefones);
+  const temTelefone = dados.telefone != null && String(dados.telefone).trim() !== '';
+  if (!temLista && !temTelefone) {
+    throw erro(400, 'dados_invalidos', 'Informe os números de WhatsApp.');
+  }
+  const entrada = temLista ? dados.telefones : [dados.telefone];
+  if (entrada.length > 200) {
+    throw erro(400, 'lista_muito_grande', 'Envie menos números por vez.');
+  }
+
+  const { numeros, invalidos } = normalizarEntrada(entrada);
+  if (invalidos.length) {
+    const falha = erro(
+      400,
+      'telefone_invalido',
+      `Número inválido: ${invalidos.join(', ')}. Use DDD + número (ex.: 98 98526-2006).`
+    );
+    falha.invalidos = invalidos;
+    throw falha;
+  }
+  if (numeros.length > MAX_TELEFONES) {
+    throw erro(400, 'limite_telefones', `Cadastre no máximo ${MAX_TELEFONES} números.`);
+  }
+
+  // Lista vazia é permitida: significa remover todos os números.
+  const { usuarios, tenants } = await carregarMapas(db);
+  for (const numero of numeros) {
+    const conflito = conflitoDoNumero(numero, tenantId, usuarios, tenants);
+    if (conflito) {
+      throw erro(
+        409,
+        'numero_de_outra_empresa',
+        `O número ${formatarTelefone(numero)} já está vinculado a outra empresa.`
+      );
+    }
+  }
+
+  await db.ref(`tenants/${tenantId}/config/telefonesPermitidos`).set(numeros.length ? numeros : null);
+
+  return {
+    ok: true,
+    tenantId,
+    ...statusDoPlano(tenant),
+    telefones: telefonesResposta(numeros)
+  };
+}
+
+async function acaoTestar({ db }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  const tenant = await carregarTenant(db, tenantId);
+  const salvos = lerTelefones(tenant);
+
+  let alvos = salvos;
+  if (dados.telefone != null && String(dados.telefone).trim() !== '') {
+    const numero = normalizarTelefone(dados.telefone);
+    if (!numero) throw erro(400, 'telefone_invalido', 'Informe DDD + número.');
+    alvos = [numero];
+  } else if (Array.isArray(dados.telefones) && dados.telefones.length) {
+    const { numeros, invalidos } = normalizarEntrada(dados.telefones);
+    if (invalidos.length || !numeros.length) {
+      throw erro(400, 'telefone_invalido', 'Um ou mais números estão em formato inválido.');
+    }
+    alvos = numeros;
+  }
+
+  const { usuarios, tenants } = await carregarMapas(db);
+  const atividade = {};
+  for (const numero of alvos) {
+    const snap = await db.ref(`whatsapp_atividade/${tenantId}/${numero}`).once('value');
+    atividade[numero] = snap && typeof snap.val === 'function' ? snap.val() : null;
+  }
+
+  const plano = statusDoPlano(tenant);
+  const resultados = alvos.map((numero) => {
+    const usuariosDoNumero = usuarios.get(numero) || [];
+    const usuarioMesmoTenant = usuariosDoNumero.find((u) => u.tenantId === tenantId) || null;
+    const conflito = conflitoDoNumero(numero, tenantId, usuarios, tenants);
+    const cadastrado = salvos.includes(numero);
+    const autorizado = !conflito && (cadastrado || !!usuarioMesmoTenant);
+    const contaPermite = verificarEstado(
+      usuarioMesmoTenant ? { status: usuarioMesmoTenant.status } : null,
+      tenant
+    ).ok;
+    const registro = atividade[numero];
+
+    let motivo = null;
+    if (conflito) motivo = 'numero_de_outra_empresa';
+    else if (!autorizado) motivo = 'numero_nao_cadastrado';
+    else if (!contaPermite) motivo = 'conta_bloqueada';
+    else if (!plano.automacaoLiberada) motivo = plano.trialVencido ? 'trial_encerrado' : 'plano_sem_automacao';
+
+    return {
+      numero,
+      formatado: formatarTelefone(numero),
+      e164: e164(numero),
+      cadastrado,
+      usuario: usuarioMesmoTenant
+        ? {
+            nome: usuarioMesmoTenant.nome || '',
+            email: usuarioMesmoTenant.email || '',
+            status: usuarioMesmoTenant.status || 'ativo'
+          }
+        : null,
+      autorizado,
+      contaPermite,
+      planoPermite: plano.automacaoLiberada,
+      pronto: autorizado && contaPermite && plano.automacaoLiberada,
+      motivo,
+      ultimaMensagemEm: registro && Number(registro.ultimaMensagemEm) > 0
+        ? Number(registro.ultimaMensagemEm)
+        : null,
+      ultimoStatus: (registro && registro.ultimoStatus) || null
+    };
+  });
+
+  return {
+    ok: true,
+    tenantId,
+    ...plano,
+    resultados
+  };
+}
+
+const acoesWhatsapp = {
+  whatsapp_listar: acaoListar,
+  whatsapp_salvar: acaoSalvar,
+  whatsapp_testar: acaoTestar
+};
+
+module.exports = {
+  acoesWhatsapp,
+  formatarTelefone,
+  lerTelefones,
+  MAX_TELEFONES
+};

@@ -43,6 +43,11 @@
       nome: 'Exportação',
       descricao: 'Exporte relatórios, imagens e backup dos dados da obra.'
     },
+    'whatsapp.automacao': {
+      nivel: 2,
+      nome: 'Automação no WhatsApp',
+      descricao: 'Bot no WhatsApp para lançar ponto, criar tarefas e consultar a obra.'
+    },
     'relatorio.whatsapp.diario': {
       nivel: 2,
       nome: 'Relatório diário no WhatsApp',
@@ -88,21 +93,31 @@
     return feature ? NIVEL_NOME[feature.nivel] : null;
   }
 
-  // No teste grátis o slug personalizado é uma prévia de 30 dias: vale enquanto o
-  // trial estiver vigente. Sem contexto (catálogo de planos) a prévia é exibida.
-  function slugTrialVigente(contexto, agora) {
+  // No teste grátis os recursos de prévia (slug, WhatsApp) valem enquanto o trial
+  // estiver vigente. Sem contexto (catálogo de planos) a prévia é exibida.
+  function trialVigente(contexto, agora) {
     if (!contexto) return true;
     var expiracao = Number(contexto.trialExpiracao);
     return !(expiracao > 0 && agora >= expiracao);
   }
+
+  // Mantido para compatibilidade com o nome histórico usado pelo subdomínio.
+  function slugTrialVigente(contexto, agora) {
+    return trialVigente(contexto, agora);
+  }
+
+  // Features de nível 2 que são prévia do Pro durante o teste grátis.
+  var PREVIA_TRIAL = ['subdominio', 'whatsapp.automacao', 'relatorio.whatsapp.diario'];
 
   function hasFeature(nome, plano, contexto) {
     var feature = FEATURES[nome];
     if (!feature) return false;
     if (contexto && contexto.billingState === 'bloqueado') return false;
     var agora = contexto && Number(contexto.agora) > 0 ? Number(contexto.agora) : Date.now();
-    if (nome === 'subdominio' && normalizarPlano(plano) === 'free_trial' &&
-        ((contexto && contexto.billingState === 'somente_leitura') || !slugTrialVigente(contexto, agora))) {
+    // O trial de 30 dias libera as features de prévia; ao vencer (ou entrar em
+    // somente leitura), a automação do WhatsApp é suspensa até o upgrade.
+    if (PREVIA_TRIAL.indexOf(nome) !== -1 && normalizarPlano(plano) === 'free_trial' &&
+        ((contexto && contexto.billingState === 'somente_leitura') || !trialVigente(contexto, agora))) {
       return false;
     }
     return nivelDoPlano(plano) >= feature.nivel;

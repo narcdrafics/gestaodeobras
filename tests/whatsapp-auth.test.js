@@ -270,7 +270,7 @@ describe('WhatsApp — handler HTTP', () => {
   function montar(estado = {}) {
     const db = criarDb({
       users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
-      tenants: { alpha: { status: 'ativo', billingState: 'ativo' } },
+      tenants: { alpha: { status: 'ativo', billingState: 'ativo', plano: 'pro' } },
       ...estado
     });
     const processar = async () => {};
@@ -315,7 +315,7 @@ describe('WhatsApp — handler HTTP', () => {
     const chamadas = [];
     const db = criarDb({
       users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
-      tenants: { alpha: { status: 'ativo', billingState: 'ativo' } }
+      tenants: { alpha: { status: 'ativo', billingState: 'ativo', plano: 'pro' } }
     });
     const res = resMock();
     await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
@@ -329,6 +329,123 @@ describe('WhatsApp — handler HTTP', () => {
     expect(chamadas[0].tenantId).toBe('alpha');
     expect(chamadas[0].user.nome).toBe('Ana');
     expect(db.dados.whatsapp_messages[chaveDedup('wamid.abc123')].status).toBe('done');
+  });
+
+  it('bloqueia automação no plano Start e orienta upgrade', async () => {
+    let processou = false;
+    const respostas = [];
+    const db = criarDb({
+      users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
+      tenants: { alpha: { status: 'ativo', billingState: 'ativo', plano: 'start' } }
+    });
+    const res = resMock();
+    await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
+      db,
+      secrets,
+      processar: async () => { processou = true; },
+      responder: async (para, texto) => respostas.push({ para, texto })
+    });
+    expect(res.statusCode).toBe(200);
+    expect(processou).toBe(false);
+    expect(respostas[0].para).toBe('5511999999999');
+    expect(respostas[0].texto).toContain('Pro');
+    expect(db.dados.whatsapp_messages[chaveDedup('wamid.abc123')].status).toBe('rejected');
+  });
+
+  it('libera automação no plano Pro', async () => {
+    let processou = false;
+    const db = criarDb({
+      users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
+      tenants: { alpha: { status: 'ativo', billingState: 'ativo', plano: 'pro' } }
+    });
+    const res = resMock();
+    await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
+      db,
+      secrets,
+      processar: async () => { processou = true; },
+      responder: async () => {}
+    });
+    expect(res.statusCode).toBe(200);
+    expect(processou).toBe(true);
+  });
+
+  it('libera a automação durante o trial vigente e registra a atividade', async () => {
+    let processou = false;
+    const db = criarDb({
+      users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
+      tenants: {
+        alpha: {
+          status: 'ativo',
+          billingState: 'ativo',
+          plano: 'free_trial',
+          trialExpiracao: Date.now() + 5 * 86400000
+        }
+      }
+    });
+    const res = resMock();
+    await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
+      db,
+      secrets,
+      processar: async () => { processou = true; },
+      responder: async () => {}
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('OK');
+    expect(processou).toBe(true);
+    const atividade = db.dados.whatsapp_atividade.alpha['11999999999'];
+    expect(atividade.ultimoStatus).toBe('processada');
+    expect(atividade.ultimaMensagemEm).toBeGreaterThan(0);
+  });
+
+  it('cancela a automação quando o trial vence sem upgrade', async () => {
+    let processou = false;
+    const respostas = [];
+    const db = criarDb({
+      users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
+      tenants: {
+        alpha: {
+          status: 'ativo',
+          billingState: 'ativo', // job diário pode ainda não ter marcado somente_leitura
+          plano: 'free_trial',
+          trialExpiracao: Date.now() - 1000
+        }
+      }
+    });
+    const res = resMock();
+    await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
+      db,
+      secrets,
+      processar: async () => { processou = true; },
+      responder: async (para, texto) => respostas.push({ para, texto })
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('TRIAL_EXPIRED');
+    expect(processou).toBe(false);
+    expect(respostas[0].texto).toContain('teste terminou');
+    expect(respostas[0].texto).toContain('Pro');
+    expect(db.dados.whatsapp_messages[chaveDedup('wamid.abc123')].status).toBe('rejected');
+    expect(db.dados.whatsapp_atividade.alpha['11999999999'].ultimoStatus).toBe('trial_encerrado');
+  });
+
+  it('responde e cancela quando o billing está somente leitura', async () => {
+    let processou = false;
+    const respostas = [];
+    const db = criarDb({
+      users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
+      tenants: { alpha: { status: 'ativo', billingState: 'somente_leitura', plano: 'pro' } }
+    });
+    const res = resMock();
+    await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
+      db,
+      secrets,
+      processar: async () => { processou = true; },
+      responder: async (para, texto) => respostas.push({ para, texto })
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('TENANT_BLOCKED');
+    expect(processou).toBe(false);
+    expect(respostas[0].texto).toContain('suspensa');
+    expect(db.dados.whatsapp_atividade.alpha['11999999999'].ultimoStatus).toBe('tenant_bloqueado');
   });
 
   it('confirma com 200 callbacks de status sem chamar o processamento', async () => {
@@ -366,7 +483,8 @@ describe('WhatsApp — handler HTTP', () => {
       processar: async () => {},
       responder: async (para, texto) => respostas.push({ para, texto })
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('UNAUTHORIZED');
     expect(respostas[0].para).toBe('5511999999999');
     expect(respostas[0].texto).toContain('não autorizado');
   });
@@ -375,7 +493,7 @@ describe('WhatsApp — handler HTTP', () => {
     let n = 0;
     const db = criarDb({
       users: { 'admin@alpha,com': { tenantId: 'alpha', telefone: '11999999999' } },
-      tenants: { alpha: { status: 'ativo', billingState: 'ativo' } }
+      tenants: { alpha: { status: 'ativo', billingState: 'ativo', plano: 'pro' } }
     });
     const opts = { db, secrets, processar: async () => { n += 1; }, responder: async () => {} };
     const r1 = await handleWhatsappWebhook(reqPost(mensagemValida()), resMock(), opts);
@@ -388,7 +506,7 @@ describe('WhatsApp — handler HTTP', () => {
   it('falha no processamento libera a reserva e responde 500 para a Meta reenviar', async () => {
     const db = criarDb({
       users: { 'admin@alpha,com': { tenantId: 'alpha', telefone: '11999999999' } },
-      tenants: { alpha: { status: 'ativo', billingState: 'ativo' } }
+      tenants: { alpha: { status: 'ativo', billingState: 'ativo', plano: 'pro' } }
     });
     const res = resMock();
     await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
@@ -409,7 +527,8 @@ describe('WhatsApp — handler HTTP', () => {
       processar: async () => { processou = true; },
       responder: async () => {}
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('UNAUTHORIZED');
     expect(processou).toBe(false);
   });
 });

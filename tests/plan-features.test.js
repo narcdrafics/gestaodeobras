@@ -32,11 +32,12 @@ describe('matriz de features por plano', () => {
     expect(backend.hasFeature('exportacao', 'start')).toBe(false);
     expect(backend.hasFeature('relatorio.marca', 'start')).toBe(false);
     expect(backend.hasFeature('relatorio.whatsapp.diario', 'start')).toBe(false);
+    expect(backend.hasFeature('whatsapp.automacao', 'start')).toBe(false);
     expect(backend.hasFeature('pix.folha', 'start')).toBe(false);
   });
 
   it('Pro libera marca, exportação, WhatsApp e subdomínio; Ilimitado libera PIX/folha', () => {
-    for (const f of ['relatorio.marca', 'exportacao', 'relatorio.whatsapp.diario', 'subdominio']) {
+    for (const f of ['relatorio.marca', 'exportacao', 'whatsapp.automacao', 'relatorio.whatsapp.diario', 'subdominio']) {
       expect(backend.hasFeature(f, 'pro')).toBe(true);
       expect(backend.hasFeature(f, 'ilimitado')).toBe(true);
     }
@@ -54,6 +55,25 @@ describe('matriz de features por plano', () => {
     expect(backend.hasFeature('pix.folha', 'full_anual')).toBe(true);
     expect(backend.hasFeature('subdominio', 'pro', { billingState: 'bloqueado' })).toBe(false);
     expect(backend.hasFeature('inexistente', 'ilimitado')).toBe(false);
+  });
+
+  it('trial libera a prévia do WhatsApp enquanto vigente e cancela ao vencer', () => {
+    const vigente = { billingState: 'ativo', trialExpiracao: Date.now() + 86400000 };
+    const vencido = { billingState: 'ativo', trialExpiracao: Date.now() - 1000 };
+    for (const feature of ['whatsapp.automacao', 'relatorio.whatsapp.diario', 'subdominio']) {
+      expect(backend.hasFeature(feature, 'free_trial', vigente)).toBe(true);
+      expect(front.hasFeature(feature, 'free_trial', vigente)).toBe(true);
+      expect(backend.hasFeature(feature, 'free_trial', vencido)).toBe(false);
+      expect(front.hasFeature(feature, 'free_trial', vencido)).toBe(false);
+    }
+    expect(backend.hasFeature('whatsapp.automacao', 'free_trial', {
+      billingState: 'somente_leitura',
+      trialExpiracao: Date.now() + 86400000
+    })).toBe(false);
+    expect(front.hasFeature('whatsapp.automacao', 'free_trial', {
+      billingState: 'somente_leitura',
+      trialExpiracao: Date.now() + 86400000
+    })).toBe(false);
   });
 
   it('o mesmo resultado é obtido no navegador e no backend', () => {
@@ -81,6 +101,8 @@ describe('integração da matriz na interface', () => {
     expect(read('public/app.html')).toContain('data-feature="relatorio.marca"');
     expect(read('public/pages/admin.html')).toContain('data-feature="subdominio"');
     expect(read('public/pages/admin.html')).toContain('data-feature="relatorio.marca"');
+    expect(read('public/pages/admin.html')).toContain('data-feature="whatsapp.automacao"');
+    expect(read('public/app.html')).toContain('js/whatsapp_admin.js');
     expect(read('public/pages/financeiro.html')).toContain('data-feature="pix.folha"');
     // Exportação/impressão de relatório só existe em relatorios.html.
     // No dashboard, data-feature="exportacao" resta apenas em "Exportar Banco".
@@ -136,6 +158,12 @@ describe('enforcement no backend', () => {
   it('dailyReport usa a mesma flag do front', () => {
     expect(functionsIndex).toContain("require('./plan_features')");
     expect(functionsIndex).toContain("hasFeature('relatorio.whatsapp.diario', tenant.plano, tenant)");
+  });
+
+  it('webhook do WhatsApp só atende planos Pro ou superiores', () => {
+    const auth = read('functions/whatsapp_auth.js');
+    expect(auth).toContain("require('./plan_features')");
+    expect(auth).toContain("hasFeature('whatsapp.automacao', tenant.plano, tenant)");
   });
 
   it('subdomínio é checado por trigger e por rules', () => {

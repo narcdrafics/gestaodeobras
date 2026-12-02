@@ -1,0 +1,249 @@
+// Cadastro self-service dos números de WhatsApp (chamado por /api/admin/cargo).
+// O servidor normaliza, recusa números de outras empresas e informa por que um
+// cadastro ainda não está pronto para uso (plano, trial ou atividade inbound).
+import { describe, it, expect } from 'vitest';
+import { acoesWhatsapp, formatarTelefone } from '../functions/whatsapp_config.js';
+
+const AGORA = Date.now();
+
+function criarDb(estado = {}) {
+  const dados = JSON.parse(JSON.stringify(estado));
+
+  function ler(caminho) {
+    const partes = String(caminho).split('/').filter(Boolean);
+    let atual = dados;
+    for (const parte of partes) {
+      if (atual == null || typeof atual !== 'object') return null;
+      atual = atual[parte];
+    }
+    return atual == null ? null : atual;
+  }
+
+  function escrever(caminho, valor) {
+    const partes = String(caminho).split('/').filter(Boolean);
+    let atual = dados;
+    for (const parte of partes.slice(0, -1)) {
+      if (!atual[parte] || typeof atual[parte] !== 'object') atual[parte] = {};
+      atual = atual[parte];
+    }
+    const ultima = partes[partes.length - 1];
+    if (valor == null) delete atual[ultima];
+    else atual[ultima] = valor;
+  }
+
+  return {
+    dados,
+    ref(caminho) {
+      return {
+        once: async () => {
+          const valor = ler(caminho);
+          return { val: () => valor, exists: () => valor != null };
+        },
+        set: async (valor) => escrever(caminho, valor),
+        update: async (valor) => {
+          const atual = ler(caminho) || {};
+          escrever(caminho, { ...atual, ...valor });
+        }
+      };
+    }
+  };
+}
+
+const CHAMADOR = { ehMaster: false, tenantId: 'alpha', email: 'admin@alpha.com' };
+
+function estadoBase(extra = {}) {
+  return {
+    users: {},
+    tenants: {
+      alpha: {
+        status: 'ativo',
+        billingState: 'ativo',
+        plano: 'pro',
+        config: {}
+      },
+      beta: {
+        status: 'ativo',
+        billingState: 'ativo',
+        plano: 'pro',
+        config: {}
+      }
+    },
+    ...extra
+  };
+}
+
+describe('WhatsApp — cadastro de números', () => {
+  it('lista números normalizados com formatação e E.164', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.config.telefonesPermitidos = ['(11) 99999-9999'];
+
+    const dados = await acoesWhatsapp.whatsapp_listar({ db }, {}, CHAMADOR);
+    expect(dados.ok).toBe(true);
+    expect(dados.telefones).toEqual([
+      { numero: '11999999999', formatado: '(11) 99999-9999', e164: '5511999999999' }
+    ]);
+    expect(dados.automacaoLiberada).toBe(true);
+  });
+
+  it('salva números formatados e remove duplicados', async () => {
+    const db = criarDb(estadoBase());
+
+    await acoesWhatsapp.whatsapp_salvar(
+      { db },
+      { telefones: ['+55 (11) 99999-9999', '11988887777', '(11) 99999-9999'] },
+      CHAMADOR
+    );
+
+    expect(db.dados.tenants.alpha.config.telefonesPermitidos)
+      .toEqual(['11999999999', '11988887777']);
+  });
+
+  it('aceita lista vazia para remover todos os números', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.config.telefonesPermitidos = ['11999999999'];
+
+    await acoesWhatsapp.whatsapp_salvar({ db }, { telefones: [] }, CHAMADOR);
+
+    expect(db.dados.tenants.alpha.config.telefonesPermitidos).toBeUndefined();
+  });
+
+  it('recusa número inválido sem gravar nada', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.config.telefonesPermitidos = ['11999999999'];
+
+    await expect(
+      acoesWhatsapp.whatsapp_salvar({ db }, { telefones: ['123'] }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 400, code: 'telefone_invalido' });
+
+    expect(db.dados.tenants.alpha.config.telefonesPermitidos).toEqual(['11999999999']);
+  });
+
+  it('recusa número já vinculado a um usuário de outra empresa', async () => {
+    const db = criarDb(estadoBase({
+      users: { 'chefe@beta,com': { tenantId: 'beta', telefone: '11988887777' } }
+    }));
+
+    await expect(
+      acoesWhatsapp.whatsapp_salvar({ db }, { telefones: ['11988887777'] }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 409, code: 'numero_de_outra_empresa' });
+
+    expect(db.dados.tenants.alpha.config.telefonesPermitidos).toBeUndefined();
+  });
+
+  it('recusa número presente na lista de outra empresa', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.beta.config.telefonesPermitidos = ['11988887777'];
+
+    await expect(
+      acoesWhatsapp.whatsapp_salvar({ db }, { telefones: ['11988887777'] }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 409, code: 'numero_de_outra_empresa' });
+  });
+
+  it('aceita número já usado por usuário da própria empresa', async () => {
+    const db = criarDb(estadoBase({
+      users: { 'admin@alpha,com': { tenantId: 'alpha', telefone: '11999999999' } }
+    }));
+
+    const dados = await acoesWhatsapp.whatsapp_salvar(
+      { db }, { telefones: ['11999999999'] }, CHAMADOR
+    );
+
+    expect(dados.telefones[0].numero).toBe('11999999999');
+  });
+
+  it('recusa alterações com plano somente leitura ou bloqueado', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.billingState = 'somente_leitura';
+
+    await expect(
+      acoesWhatsapp.whatsapp_salvar({ db }, { telefones: ['11999999999'] }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 403, code: 'plano_somente_leitura' });
+  });
+
+  it('recusa cadastro no plano Start', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.plano = 'start';
+
+    await expect(
+      acoesWhatsapp.whatsapp_salvar({ db }, { telefones: ['11999999999'] }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 403, code: 'plano_sem_automacao' });
+  });
+
+  it('recusa cadastro quando o trial venceu e não houve upgrade', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.plano = 'free_trial';
+    db.dados.tenants.alpha.trialExpiracao = AGORA - 1000;
+
+    await expect(
+      acoesWhatsapp.whatsapp_salvar({ db }, { telefones: ['11999999999'] }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 403, code: 'trial_encerrado' });
+  });
+
+  it('testa o cadastro e confirma a última mensagem recebida', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.config.telefonesPermitidos = ['11999999999'];
+    db.dados.whatsapp_atividade = {
+      alpha: {
+        11999999999: { ultimaMensagemEm: AGORA, ultimoStatus: 'processada' }
+      }
+    };
+
+    const dados = await acoesWhatsapp.whatsapp_testar({ db }, {}, CHAMADOR);
+    expect(dados.resultados).toHaveLength(1);
+    expect(dados.resultados[0]).toMatchObject({
+      numero: '11999999999',
+      cadastrado: true,
+      autorizado: true,
+      planoPermite: true,
+      pronto: true,
+      ultimaMensagemEm: AGORA,
+      ultimoStatus: 'processada'
+    });
+  });
+
+  it('aponta número não cadastrado quando o teste é feito antes de salvar', async () => {
+    const db = criarDb(estadoBase());
+
+    const dados = await acoesWhatsapp.whatsapp_testar(
+      { db }, { telefone: '11999999999' }, CHAMADOR
+    );
+    expect(dados.resultados[0]).toMatchObject({
+      cadastrado: false,
+      pronto: false,
+      motivo: 'numero_nao_cadastrado'
+    });
+  });
+
+  it('marca trial encerrado e bloqueia o teste até o upgrade', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.plano = 'free_trial';
+    db.dados.tenants.alpha.trialExpiracao = AGORA - 1000;
+    db.dados.tenants.alpha.config.telefonesPermitidos = ['11999999999'];
+
+    const dados = await acoesWhatsapp.whatsapp_testar({ db }, {}, CHAMADOR);
+    expect(dados.automacaoLiberada).toBe(false);
+    expect(dados.trialVencido).toBe(true);
+    expect(dados.resultados[0]).toMatchObject({
+      pronto: false,
+      planoPermite: false,
+      motivo: 'trial_encerrado'
+    });
+  });
+
+  it('libera o cadastro durante o trial vigente', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.plano = 'free_trial';
+    db.dados.tenants.alpha.trialExpiracao = AGORA + 5 * 86400000;
+
+    const dados = await acoesWhatsapp.whatsapp_salvar(
+      { db }, { telefones: ['11999999999'] }, CHAMADOR
+    );
+    expect(dados.automacaoLiberada).toBe(true);
+    expect(dados.trialDiasRestantes).toBeGreaterThan(0);
+  });
+
+  it('formata telefones de 10 e 11 dígitos', () => {
+    expect(formatarTelefone('11999999999')).toBe('(11) 99999-9999');
+    expect(formatarTelefone('1133334444')).toBe('(11) 3333-4444');
+  });
+});
