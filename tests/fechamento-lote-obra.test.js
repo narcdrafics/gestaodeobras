@@ -129,7 +129,9 @@ describe('fechamento em lote por obra', () => {
     for (const trecho of [
       '.lote-table-wrap thead { display: none; }',
       'grid-template-areas:',
-      '.lote-dias-badge { white-space: nowrap; }'
+      '.lote-dias-badge { white-space: nowrap; }',
+      '.lote-col-diarias, .lote-col-valor, .lote-col-acoes { white-space: nowrap; }',
+      '.modal.modal-wide { width: 920px; max-width: 96vw; }'
     ]) {
       expect(css, trecho).toContain(trecho);
     }
@@ -152,6 +154,7 @@ describe('fechamento em lote por obra', () => {
     expect(html).toContain('<details class="lote-datas">');
     expect(html).toContain('1 dia • Ver datas');
     expect(html).toContain('lote-dias-badge');
+    expect(html).toContain('lote-data-chip');
     expect(html).toContain('(Ajudante)');
     expect(html).not.toContain('(Ajudante )');
   });

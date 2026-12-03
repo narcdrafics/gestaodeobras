@@ -6835,6 +6835,8 @@ async function openModal(id) {
   const modalContent = document.getElementById('modal-content');
 
   modalContent.innerHTML = '<div style="padding:20px;text-align:center">Carregando modal...</div>';
+  // Fechamento de folha tem 7 colunas e precisa de mais largura no desktop.
+  modalContent.classList.toggle('modal-wide', id === 'modal-lote');
   modalContainer.classList.add('open');
 
   const html = await carregarHTML(`modals/${id}.html`);
@@ -7892,7 +7894,6 @@ window.renderLoteTbody = function () {
 
   tbody.innerHTML = window.lotePendentes.map((item, i) => {
     const datas = [...new Set(item.datas)];
-    const datasTxt = datas.length ? datas.join(', ') : 'Sem datas registradas';
     const descontados = item.descontados?.length ? `<div class="lote-folgas"><small style="color:var(--orange)"><span class="material-symbols-outlined md-16" style="vertical-align:middle;">pause_circle</span> Folgas/feriados: ${item.descontados.join(', ')}</small></div>` : '';
     const obraNome = nomeObra(item.obra);
     const codigo = item.cod ? `Cód. ${escLote(item.cod)}` : '';
@@ -7904,15 +7905,15 @@ window.renderLoteTbody = function () {
     <td data-label="Selecionar" class="lote-col-check" style="text-align:center"><input type="checkbox" class="ck-lote-item" value="${i}" onchange="updateLoteTotal()" style="transform:scale(1.2)"></td>
     <td data-label="Trabalhador" class="lote-trabalhador">
       <div class="lote-trab-top"><b class="lote-nome">${escLote(item.nome || 'Desconhecido')}</b> <small class="lote-funcao" style="color:var(--text3)">(${escLote(funcao)})</small></div>
-      <div class="lote-trab-meta">${codigo ? `<span class="lote-codigo">${codigo}</span>` : ''}<details class="lote-datas"><summary>${rotuloDiarias} • Ver datas</summary><div class="lote-datas-list">${escLote(datasTxt)}</div></details></div>
+      <div class="lote-trab-meta">${codigo ? `<span class="lote-codigo">${codigo}</span>` : ''}<details class="lote-datas"><summary>${rotuloDiarias} • Ver datas</summary><div class="lote-datas-list">${datas.map(d => `<span class="lote-data-chip">${escLote(d)}</span>`).join('')}</div></details></div>
       ${descontados}
     </td>
     <td data-label="Obra" class="lote-col-obra">${escLote(obraNome)}</td>
     <td data-label="Qtd. Diárias" class="lote-col-diarias" style="text-align:center"><span class="badge badge-gray lote-dias-badge">${rotuloDiarias}</span></td>
-    <td data-label="Forma" class="lote-col-forma" style="text-align:right">Dinheiro/Pix</td>
+    <td data-label="Forma" class="lote-col-forma">Dinheiro/Pix</td>
     <td data-label="Valor Devido" class="lote-col-valor" style="text-align:right; font-weight:bold; color:var(--red)">${fmt(item.valor)}</td>
-    <td data-label="Ações" class="lote-col-acoes" style="text-align:center">
-      <button class="btn btn-success btn-sm" data-feature="pix.folha" onclick="initiatePixPayment('lote', ${i})" title="Pagar via PIX" aria-label="Pagar via PIX" style="background:var(--green); border-color:var(--green);"><span class="material-symbols-outlined md-16">payments</span> Pagar</button>
+    <td data-label="Ações" class="lote-col-acoes" style="text-align:right">
+      <button class="btn btn-secondary btn-sm lote-pagar-btn" data-feature="pix.folha" onclick="initiatePixPayment('lote', ${i})" title="Pagar via PIX" aria-label="Pagar via PIX"><span class="material-symbols-outlined md-16">payments</span> Pagar</button>
     </td>
   </tr>`;
   }).join('');

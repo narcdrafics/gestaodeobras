@@ -3335,9 +3335,26 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   #lote-custom-dates .btn { margin-top: 0 !important; }
 }
 
-/* Fechamento de folha (lote): no celular as linhas viram cards compactos,
-   sem rolagem horizontal, e as datas ficam em um resumo expansível. */
+/* Fechamento de folha (lote): o modal padrão (600px) é estreito demais para
+   as 7 colunas da tabela; no desktop ele ganha largura e as datas viram tags
+   em um resumo expansível para as linhas não esticarem. */
+.modal.modal-wide { width: 920px; max-width: 96vw; }
+.lote-trab-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.lote-funcao { white-space: nowrap; }
+.lote-trab-meta {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 4px 6px; margin-top: 3px; font-size: 11px; color: var(--text2);
+}
+.lote-codigo {
+  display: inline-flex; align-items: center; padding: 1px 6px;
+  border-radius: 5px; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text3); white-space: nowrap;
+}
+.lote-datas { display: inline-block; }
+.lote-datas[open] { flex-basis: 100%; }
 .lote-datas summary {
+  display: inline-flex; align-items: center; padding: 1px 6px;
+  border-radius: 5px; background: var(--bg3); border: 1px solid var(--border);
   list-style: none; cursor: pointer; color: var(--accent);
   white-space: nowrap; font-weight: 600;
 }
@@ -3345,11 +3362,16 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .lote-datas summary::before { content: "▸ "; }
 .lote-datas[open] summary::before { content: "▾ "; }
 .lote-datas-list {
-  margin-top: 3px; font-size: 11px; line-height: 1.5; color: var(--text2);
+  display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;
+  font-size: 11px; line-height: 1.5; color: var(--text2);
 }
-.lote-trab-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
-.lote-funcao { white-space: nowrap; }
+.lote-data-chip {
+  display: inline-flex; padding: 1px 6px; border-radius: 5px;
+  background: var(--bg2); border: 1px solid var(--border);
+  color: var(--text2); white-space: nowrap;
+}
 .lote-dias-badge { white-space: nowrap; }
+.lote-col-diarias, .lote-col-valor, .lote-col-acoes { white-space: nowrap; }
 
 @media (max-width: 768px) {
   .lote-table-wrap {
