@@ -21,7 +21,7 @@
         <input type="text" class="form-control" id="cfg-slug" placeholder="Seu acesso em: slug.seusite.com">
       </div>
       <div class="form-group">
-        <label class="form-label"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">shopping_cart</span> Logo da Empresa (Horizontal)</label>
+        <label class="form-label"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">photo_camera</span> Logo da Empresa (Horizontal)</label>
         <input type="file" class="form-control" id="cfg-logo-file" accept="image/*"
           onchange="handleFileUpload(this, 'cfg-logo-preview', 'cfg-logo-url')">
         <input type="hidden" id="cfg-logo-url">
@@ -147,6 +147,16 @@
     </div>
 
     <div id="subscription-info" style="margin-top:10px;"></div>
+    <div id="billing-manage" style="margin-top:12px; padding:12px; background:var(--bg2); border:1px solid var(--border); border-radius:8px;">
+      <div style="font-size:11px; opacity:0.7; margin-bottom:4px;">Situação da assinatura</div>
+      <div id="billing-status-text" style="font-size:13px; font-weight:600; color:var(--text);">Carregando...</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openWhatsApp('Olá, preciso de ajuda para gerenciar ou cancelar minha assinatura do Obra Real.')">
+          <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">support_agent</span>Gerenciar / cancelar pelo suporte
+        </button>
+      </div>
+      <p style="font-size:11px; color:var(--text3); margin-top:8px; line-height:1.5;">A cobrança é processada pela Kiwify. Para alterar cartão, cancelar ou revisar pagamentos, fale com o suporte ou use o e-mail/área da sua compra na Kiwify.</p>
+    </div>
     <p style="font-size:11px; opacity:0.6; margin-top:8px; text-align:center;" id="billing-footer-text">Pagamento
       processado com segurança via Kiwify.</p>
   </div>

@@ -14,27 +14,28 @@
 
   const STYLE_ID = 'slug-onboarding-style';
   const CSS = `
-    #slug-onboarding{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:24px;font-family:'DM Sans',sans-serif}
-    #slug-onboarding .so-card{width:100%;max-width:440px;background:var(--card,#141414);border:1px solid var(--border,#222);border-radius:12px;padding:28px;color:var(--text2,#E5E5E5)}
-    #slug-onboarding h2{font-family:'DM Serif Display',serif;font-weight:400;font-size:24px;color:var(--text,#fff);margin-bottom:6px;letter-spacing:-.5px}
-    #slug-onboarding .so-sub{color:var(--muted,#6B6B6B);font-size:14px;margin-bottom:22px;line-height:1.5}
-    #slug-onboarding label{display:block;font-size:13px;font-weight:600;color:var(--text,#fff);margin:0 0 8px}
-    #slug-onboarding input{width:100%;padding:13px 14px;border:1px solid var(--border,#222);border-radius:8px;background:var(--bg,#0D0D0D);color:var(--text,#fff);font-size:15px;outline:none}
-    #slug-onboarding input:focus{border-color:var(--accent,#FF6B35)}
+    #slug-onboarding{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:24px;font-family:var(--lp-font,'DM Sans',sans-serif)}
+    #slug-onboarding .so-card{width:100%;max-width:440px;background:var(--lp-card,#141414);border:1px solid var(--lp-line,#222);border-radius:14px;padding:28px;color:var(--lp-ink,#E5E5E5);box-shadow:0 24px 60px rgba(15,23,42,.18)}
+    #slug-onboarding h2{font-family:var(--lp-display,'DM Serif Display',serif);font-weight:800;font-size:24px;color:var(--lp-ink,#fff);margin-bottom:6px;letter-spacing:-.5px}
+    #slug-onboarding .so-sub{color:var(--lp-muted,#6B6B6B);font-size:14px;margin-bottom:22px;line-height:1.5}
+    #slug-onboarding label{display:block;font-size:13px;font-weight:700;color:var(--lp-ink,#fff);margin:0 0 8px}
+    #slug-onboarding input{width:100%;padding:13px 14px;border:1px solid var(--lp-line,#222);border-radius:8px;background:var(--lp-paper,#0D0D0D);color:var(--lp-ink,#fff);font-size:15px;outline:none}
+    #slug-onboarding input:focus{border-color:var(--lp-safety,#FF6B35)}
     #slug-onboarding .so-field{margin-bottom:16px}
     #slug-onboarding .so-row{display:flex;align-items:center;gap:8px}
-    #slug-onboarding .so-suffix{color:var(--muted,#6B6B6B);font-size:14px;white-space:nowrap}
-    #slug-onboarding .so-preview{margin-top:10px;font-size:13px;color:var(--muted,#6B6B6B);word-break:break-all}
-    #slug-onboarding .so-preview b{color:var(--accent,#FF6B35)}
+    #slug-onboarding .so-suffix{color:var(--lp-muted,#6B6B6B);font-size:14px;white-space:nowrap}
+    #slug-onboarding .so-preview{margin-top:10px;font-size:13px;color:var(--lp-muted,#6B6B6B);word-break:break-all}
+    #slug-onboarding .so-preview b{color:var(--lp-safety-dark,#FF6B35)}
     #slug-onboarding .so-status{min-height:20px;margin-top:6px;font-size:13px}
-    #slug-onboarding .so-status.ok{color:#3DDC84}
-    #slug-onboarding .so-status.bad{color:var(--red,#FF4D4D)}
-    #slug-onboarding .so-status.wait{color:var(--muted,#6B6B6B)}
+    #slug-onboarding .so-status.ok{color:#15803D}
+    #slug-onboarding .so-status.bad{color:#B91C1C}
+    #slug-onboarding .so-status.wait{color:var(--lp-muted,#6B6B6B)}
     #slug-onboarding .so-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px}
-    #slug-onboarding button{width:100%;padding:14px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;border:1px solid var(--border,#222);background:transparent;color:var(--text,#fff)}
-    #slug-onboarding button.so-primary{background:var(--accent,#FF6B35);border-color:var(--accent,#FF6B35);color:#fff}
+    #slug-onboarding button{width:100%;padding:14px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;border:1px solid var(--lp-line,#222);background:transparent;color:var(--lp-ink,#fff)}
+    #slug-onboarding button.so-primary{background:var(--lp-safety,#FF6B35);border-color:var(--lp-safety,#FF6B35);color:#fff}
+    #slug-onboarding button.so-primary:hover{background:var(--lp-safety-dark,#D9560C)}
     #slug-onboarding button:disabled{opacity:.45;cursor:not-allowed}
-    .so-welcome{background:rgba(61,220,132,.1);color:#3DDC84;border:1px solid rgba(61,220,132,.25);padding:14px;border-radius:8px;font-size:13px;margin-bottom:20px;line-height:1.5}
+    .so-welcome{background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;padding:14px;border-radius:8px;font-size:13px;margin-bottom:20px;line-height:1.5}
   `;
 
   function injectStyle() {

@@ -1195,9 +1195,27 @@ function renderBillingSection() {
   if (el('limit-obras')) el('limit-obras').textContent = limiteObras >= 99  ? 'Ilimitado' : limiteObras;
   if (el('limit-usr'))   el('limit-usr').textContent   = limiteUsers >= 99  ? 'Ilimitado' : limiteUsers;
 
-  if (vencimento && el('subscription-info')) {
-    const dtVenc = new Date(vencimento).toLocaleDateString('pt-BR');
-    el('subscription-info').innerHTML = `<span style="font-size:11px;color:var(--text3)">Vencimento / Renovação: ${dtVenc}</span>`;
+  if (el('subscription-info')) {
+    el('subscription-info').innerHTML = vencimento
+      ? `<span style="font-size:11px;color:var(--text3)">Vencimento / Renovação: ${new Date(vencimento).toLocaleDateString('pt-BR')}</span>`
+      : '';
+  }
+
+  // Situação da assinatura: espelha o estado calculado pelo enforcement de billing.
+  const ESTADOS_BILLING = {
+    ativo: 'Assinatura ativa',
+    carencia: 'Em carência',
+    somente_leitura: 'Somente leitura',
+    bloqueado: 'Assinatura bloqueada',
+    pendente: 'Aguardando pagamento'
+  };
+  const estadoBruto = window.__billingState || DB.billingState ||
+    (DB.status === 'bloqueado_pagamento' ? 'bloqueado' : DB.status === 'carencia' ? 'carencia' : 'ativo');
+  if (el('billing-status-text')) {
+    el('billing-status-text').textContent = ESTADOS_BILLING[estadoBruto] || (plano === 'free_trial' ? 'Teste grátis em andamento' : 'Assinatura ativa');
+  }
+  if (el('billing-manage')) {
+    el('billing-manage').style.display = plano === 'free_trial' ? 'none' : 'block';
   }
 
   const isFree   = plano === 'free_trial';

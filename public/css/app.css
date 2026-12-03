@@ -2408,6 +2408,34 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 }
 .db-empty-inline { margin: 0; grid-column: 1 / -1; }
 
+/* Primeiros passos do novo tenant */
+.db-onboarding-card { background: #fff; border: 1px solid var(--ux-line); border-radius: 12px; }
+.db-onboarding-card .db-card-head { padding: 16px 20px 0; }
+.db-onboarding-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px; padding: 16px 20px 20px;
+}
+.db-onboarding-step {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 12px; border: 1px solid var(--ux-line); border-radius: 10px; background: #F8FAFC;
+}
+.db-onboarding-step.is-done { background: #F0FDF4; border-color: #BBF7D0; }
+.db-step-icon {
+  flex: 0 0 34px; width: 34px; height: 34px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ux-safety); background: #FFF3EB; font-size: 19px;
+}
+.db-onboarding-step.is-done .db-step-icon { color: #15803D; background: #DCFCE7; }
+.db-step-copy { flex: 1 1 auto; min-width: 0; }
+.db-step-copy strong { display: block; font-size: 13px; font-weight: 800; color: var(--ux-ink); }
+.db-step-copy small { display: block; margin-top: 2px; font-size: 11px; line-height: 1.45; color: var(--ux-muted); }
+.db-step-done { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #15803D; }
+@media (max-width: 640px) {
+  .db-onboarding-grid { grid-template-columns: 1fr; }
+  .db-onboarding-card .db-card-head { padding: 14px 14px 0; }
+  .db-onboarding-grid { padding: 14px; }
+}
+
 /* KPIs */
 .dashboard-page .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; margin-bottom: 0; }
 .dashboard-page .kpi-grid .kpi-card {

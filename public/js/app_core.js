@@ -278,6 +278,60 @@ window.renderDashboard = window.renderDashboard || function () {
     `;
   }
 
+  // Primeiros passos: apenas para o admin enquanto a conta está sendo montada.
+  // A seção some assim que as três ações estiverem concluídas.
+  const onboardingEl = document.getElementById('dash-onboarding');
+  if (onboardingEl) {
+    const telefones = (DB.config && DB.config.telefonesPermitidos) || [];
+    const temWhatsapp = Array.isArray(telefones)
+      ? telefones.length > 0
+      : String(telefones).trim().length > 0;
+    const passos = [
+      {
+        titulo: 'Criar a primeira obra',
+        desc: 'Cadastre uma obra para liberar equipe, presença e custos.',
+        icone: 'apartment',
+        feito: (DB.obras || []).length > 0,
+        acao: "openModal('modal-obra')",
+        botao: 'Criar obra'
+      },
+      {
+        titulo: 'Cadastrar a equipe',
+        desc: 'Adicione trabalhadores e vincule à obra criada.',
+        icone: 'group_add',
+        feito: (DB.trabalhadores || []).length > 0,
+        acao: "openModal('modal-trabalhador')",
+        botao: 'Cadastrar equipe'
+      },
+      {
+        titulo: 'Testar o WhatsApp',
+        desc: 'Cadastre um número autorizado e envie OI ao bot para conferir o recebimento.',
+        icone: 'chat',
+        feito: temWhatsapp,
+        acao: "showPage('admin')",
+        botao: 'Configurar WhatsApp'
+      }
+    ];
+    const pendentes = passos.filter(p => !p.feito);
+    const mostrar = role === 'admin' && pendentes.length > 0 &&
+      (DB.plano === 'free_trial' || (DB.obras || []).length === 0);
+    onboardingEl.style.display = mostrar ? 'block' : 'none';
+    const stepsEl = document.getElementById('dash-onboarding-steps');
+    if (stepsEl && mostrar) {
+      stepsEl.innerHTML = passos.map(p => `
+        <div class="db-onboarding-step ${p.feito ? 'is-done' : ''}">
+          <span class="db-step-icon material-symbols-outlined">${p.feito ? 'check_circle' : p.icone}</span>
+          <div class="db-step-copy">
+            <strong>${p.titulo}</strong>
+            <small>${p.desc}</small>
+          </div>
+          ${p.feito
+            ? '<span class="db-step-done">Concluído</span>'
+            : `<button type="button" class="ux-btn ux-btn-primary btn-sm" onclick="${p.acao}">${p.botao}</button>`}
+        </div>`).join('');
+    }
+  }
+
   // Alertas (do mais grave ao menos grave; os demais viram "+ N alertas").
   // Tarefas têm slots reservados: custo/compra não podem empurrá-las para fora.
   const MAX_ALERTAS = 8;

@@ -43,6 +43,8 @@ describe('landing — preços, FAQ e checkout', () => {
     expect(landing).toContain('login#signup');
     expect(loginHtml).toContain("window.location.hash === '#signup'");
     expect(loginHtml).toContain("switchTab('signup')");
+    expect(landing).toContain('pela Kiwify');
+    expect(landing).not.toContain('pela Administração da conta ou pelo suporte');
   });
 
   it('checkout centralizado cobre start, pro e ilimitado', () => {

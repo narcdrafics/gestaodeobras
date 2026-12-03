@@ -22,31 +22,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pagamento Aprovado - Obra Real</title>
 
-    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=JetBrains+Mono:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/app.css">
     <style>
+        body.light-mode {
+            --bg: #F6F5F2;
+            --bg2: #FFFFFF;
+            --border: #E2E8F0;
+            --text: #14171C;
+            --text2: #475569;
+            --accent: #F26B1D;
+        }
+
         body {
             background-color: var(--bg);
             color: var(--text);
-            font-family: system-ui, sans-serif;
+            font-family: 'Inter', system-ui, sans-serif;
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 100vh;
+            min-height: 100vh;
             margin: 0;
-            background-image: radial-gradient(circle at top right, rgba(99, 102, 241, 0.1), transparent 400px), 
-                              radial-gradient(circle at bottom left, rgba(245, 158, 11, 0.05), transparent 300px);
+            padding: 20px;
+            background-image: radial-gradient(circle at top right, rgba(242, 107, 29, 0.10), transparent 400px),
+                              radial-gradient(circle at bottom left, rgba(242, 107, 29, 0.05), transparent 300px);
         }
 
         .thank-you-card {
             background: var(--bg2);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 48px 40px;
+            border: 1px solid var(--accent);
+            border-radius: 18px;
+            padding: clamp(28px, 6vw, 48px) clamp(20px, 5vw, 40px);
             width: 100%;
             max-width: 460px;
             text-align: center;
-            border: 1px solid var(--accent);
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
             animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
             opacity: 0;
             transform: translateY(20px);
@@ -77,8 +87,9 @@
         }
 
         h1 {
+            font-family: 'Manrope', 'Inter', sans-serif;
             font-size: 28px;
-            font-weight: 700;
+            font-weight: 800;
             margin: 0 0 12px 0;
             color: var(--text);
             letter-spacing: -0.5px;
@@ -107,9 +118,9 @@
         }
 
         .btn-access:hover {
-            background: #4f46e5;
+            background: #D9560C;
             transform: translateY(-2px);
-            border-color: rgba(255,255,255,0.2);
+            border-color: #D9560C;
         }
         
         .receipt-box {
@@ -136,7 +147,7 @@
         }
     </style>
 </head>
-<body>
+<body class="light-mode">
 
     <div class="thank-you-card">
         <div class="success-icon"><span class="material-symbols-outlined" style="font-size:34px;">check</span></div>

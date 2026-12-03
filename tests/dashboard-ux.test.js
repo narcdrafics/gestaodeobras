@@ -150,4 +150,35 @@ describe('dashboard — renderização com dados reais', () => {
     expect(document.getElementById('db-stock-alerts').textContent)
       .toContain('Cimento CP-II');
   });
+
+  it('mostra os primeiros passos enquanto a conta está vazia', () => {
+    globalThis.DB = {
+      config: {}, obras: [], trabalhadores: [], presenca: [], financeiro: [],
+      medicao: [], tarefas: [], compras: [], estoque: []
+    };
+    render();
+    const card = document.getElementById('dash-onboarding');
+    expect(card.style.display).toBe('block');
+    const passos = [...document.querySelectorAll('#dash-onboarding-steps .db-onboarding-step')];
+    expect(passos).toHaveLength(3);
+    expect(passos[0].textContent).toContain('Criar a primeira obra');
+    expect(passos[1].textContent).toContain('Cadastrar a equipe');
+    expect(passos[2].textContent).toContain('Testar o WhatsApp');
+    expect(passos[0].querySelector('button').getAttribute('onclick')).toBe("openModal('modal-obra')");
+    expect(passos[2].querySelector('button').getAttribute('onclick')).toBe("showPage('admin')");
+  });
+
+  it('esconde os primeiros passos quando obra, equipe e WhatsApp estão prontos', () => {
+    globalThis.DB = baseDB();
+    globalThis.DB.plano = 'free_trial';
+    globalThis.DB.config.telefonesPermitidos = ['11999999999'];
+    render();
+    expect(document.getElementById('dash-onboarding').style.display).toBe('none');
+  });
+
+  it('não mostra os primeiros passos para encarregado', () => {
+    globalThis.DB = { config: {}, obras: [], trabalhadores: [], presenca: [], financeiro: [], medicao: [], tarefas: [], compras: [], estoque: [] };
+    render('encarregado');
+    expect(document.getElementById('dash-onboarding').style.display).toBe('none');
+  });
 });

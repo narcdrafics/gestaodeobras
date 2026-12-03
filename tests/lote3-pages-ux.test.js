@@ -67,6 +67,17 @@ describe('LOTE 3 — shells escopados e contratos preservados', () => {
     }
   });
 
+  it('configurações: mostra situação da assinatura e ação de gerenciamento', () => {
+    const html = paginas.admin;
+    for (const trecho of [
+      'id="billing-status-text"', 'id="billing-manage"',
+      'Gerenciar / cancelar pelo suporte', 'photo_camera'
+    ]) {
+      expect(html, trecho).toContain(trecho);
+    }
+    expect(html).not.toContain('shopping_cart');
+  });
+
   it('painel master: preserva Kiwify, auditoria, modais e ações', () => {
     const html = paginas.superAdmin;
     for (const trecho of [
