@@ -3001,6 +3001,9 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .trabalhadores-page .trb-table-wrap small { color: var(--ux-muted); }
 .trabalhadores-page .trb-table-wrap .progress-bar { background: #F1F5F9; border-radius: 999px; overflow: hidden; }
 .trabalhadores-page .trb-table-wrap .progress-fill { border-radius: 999px; }
+/* Botões de ação com a mesma altura (o ícone do "Editar" deixava um
+   botão 2px mais alto que o "Excluir"). */
+.trabalhadores-page .trb-table-wrap .btn-sm { min-height: 30px; }
 
 /* Almoços: KPIs, quadro semanal e fechamentos */
 .almocos-page .alm-kpis { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0 0 16px; }
@@ -3157,4 +3160,32 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   #lote-custom-dates > div { flex: 1 1 140px; min-width: 0; }
   #lote-custom-dates input { width: 100%; }
   #lote-custom-dates .btn { margin-top: 0 !important; }
+}
+
+/* Trabalhadores no celular: a tabela tem 8 colunas e min-width de 900px,
+   então deve rolar na horizontal. As regras globais de "cards" para
+   .table-wrap transformavam cada linha em um card de 900px, com rótulos
+   sobrepostos e cores do tema escuro dentro da página clara. */
+@media (max-width: 768px) {
+  .trabalhadores-page .trb-table-wrap table { display: table; }
+  .trabalhadores-page .trb-table-wrap thead { display: table-header-group; }
+  .trabalhadores-page .trb-table-wrap tbody { display: table-row-group; }
+  .trabalhadores-page .trb-table-wrap tr {
+    display: table-row; margin: 0; padding: 0; overflow: visible;
+    border: 0; border-radius: 0; background: transparent;
+  }
+  .trabalhadores-page .trb-table-wrap td,
+  .trabalhadores-page .trb-table-wrap td:last-child {
+    display: table-cell; width: auto; min-height: 0; position: static;
+    padding: 11px 14px; text-align: left; vertical-align: middle;
+    background: transparent; border-bottom: 1px solid var(--ux-line);
+    word-break: normal;
+  }
+  .trabalhadores-page .trb-table-wrap .cod { white-space: nowrap; }
+  .trabalhadores-page .trb-table-wrap td::before { content: none; display: none; }
+  .trabalhadores-page .trb-table-wrap td:empty { display: table-cell; }
+  /* Mantém "Editar" e "Excluir" na mesma linha; sem isso a coluna
+     espremia os botões e a linha ficava 24px mais alta. */
+  .trabalhadores-page .trb-table-wrap td:last-child { white-space: nowrap; }
+  .trabalhadores-page .trb-table-wrap tbody tr:last-child td { border-bottom: 0; }
 }
