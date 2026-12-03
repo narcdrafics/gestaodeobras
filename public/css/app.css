@@ -2942,6 +2942,151 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .financeiro-page .fin-table-tools .search-input { width: 100%; }
 }
 
+/* Celular: a listagem financeira vira cards. O <thead> some, a tabela deixa de
+   rolar na horizontal e o resumo "Total do filtro" sobe para logo abaixo dos
+   filtros, em um banner de largura total. O padding extra no fim da página
+   evita que o WhatsApp flutuante cubra a paginação e o menu de ações. */
+@media (max-width: 768px) {
+  .app-shell-ux .ux-light-page.financeiro-page { padding-bottom: 96px; }
+  .financeiro-page .fin-table-card { overflow: visible; }
+  .financeiro-page .fin-table-wrap {
+    overflow: visible; border: 0; border-radius: 0; background: transparent;
+  }
+  .financeiro-page .fin-table-wrap table {
+    display: flex; flex-direction: column; width: 100%; min-width: 0;
+    border-collapse: separate; border-spacing: 0;
+  }
+  .financeiro-page .fin-table-wrap thead { display: none; }
+  .financeiro-page .fin-table-wrap tbody { display: block; width: 100%; }
+  .financeiro-page .fin-table-wrap tfoot {
+    display: block; order: -1; width: 100%; box-sizing: border-box;
+  }
+
+  /* Banner de total do filtro */
+  .financeiro-page .fin-table-wrap tfoot tr {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px;
+    width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 14px 16px;
+    background: #FFF7F1 !important; border: 1px solid var(--ux-safety) !important;
+    border-radius: 12px;
+  }
+  .financeiro-page .fin-table-wrap tfoot td {
+    display: block; padding: 0 !important; border: 0; text-align: left !important;
+    background: transparent !important;
+  }
+  .financeiro-page .fin-table-wrap tfoot td:first-child {
+    order: 1; flex: 1 1 100%; font-size: 11px; font-weight: 800;
+    letter-spacing: .05em; text-transform: uppercase; color: var(--ux-muted);
+  }
+  .financeiro-page .fin-table-wrap tfoot td:nth-child(2) {
+    order: 2; flex: 1 1 100%; display: flex; flex-wrap: wrap;
+    align-items: baseline; justify-content: space-between; gap: 4px 12px;
+    font-size: 20px; color: var(--ux-ink); white-space: nowrap;
+  }
+  .financeiro-page .fin-table-wrap tfoot td:nth-child(2) br { display: none; }
+  .financeiro-page .fin-table-wrap tfoot td:nth-child(2) small {
+    font-size: 12px !important; font-weight: 700; white-space: nowrap;
+  }
+  .financeiro-page .fin-table-wrap tfoot td:last-child { display: none; }
+
+  /* Cada lançamento vira um card vertical. Data e Status ficam na primeira
+     linha; Obra, Descrição e Beneficiário no corpo; Valor e Ações no rodapé. */
+  .financeiro-page .fin-table-wrap tbody tr.fin-row,
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row {
+    display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: 4px 12px;
+    width: 100%; box-sizing: border-box; margin: 0 0 12px;
+    padding: 14px 16px; background: #fff;
+    border: 1px solid var(--ux-line); border-radius: 12px;
+    overflow: visible;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row {
+    background: #F8FAFC; border-left: 3px solid var(--ux-safety);
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td,
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td {
+    display: block; width: auto; min-height: 0; box-sizing: border-box;
+    padding: 0; border: 0; background: transparent; position: static;
+    text-align: left; word-break: normal;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td::before,
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td::before {
+    content: none; display: none;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Data"],
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Data"] {
+    order: 1; flex: 0 0 auto; font-size: 12px; font-weight: 700; color: var(--ux-muted);
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Status"],
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Status"] {
+    order: 2; flex: 0 0 auto; margin-left: auto; text-align: right;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Obra"],
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Obra"] {
+    order: 3; flex: 1 1 100%; font-size: 11px; color: var(--ux-muted);
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Obra"]::before,
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Obra"]::before,
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Beneficiário"]::before,
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Beneficiário"]::before {
+    content: attr(data-label) ": "; display: inline; font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .04em; color: var(--ux-muted);
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Descrição"],
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Descrição"] {
+    order: 4; flex: 1 1 100%; line-height: 1.45;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Beneficiário"],
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Beneficiário"] {
+    order: 5; flex: 1 1 100%; font-weight: 700;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Valor"],
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Valor"] {
+    order: 6; flex: 1 1 auto; text-align: left !important; padding-top: 4px;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Valor"] b,
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Valor"] b,
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Valor"] small,
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Valor"] small {
+    white-space: nowrap;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td[data-label="Ações"],
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td[data-label="Ações"] {
+    order: 7; flex: 0 0 auto; text-align: right !important; padding-top: 4px;
+  }
+
+  /* Cabeçalho de grupo, detalhe expandido e estado vazio */
+  .financeiro-page .fin-table-wrap tbody tr.fin-group-row {
+    display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px;
+    padding: 0; background: #F1F5F9; border: 1px solid var(--ux-line);
+    border-radius: 10px; overflow: hidden;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-group-row td {
+    display: block; width: 100%; box-sizing: border-box; padding: 10px 12px;
+    border: 0; background: transparent;
+  }
+  .financeiro-page .fin-table-wrap .fin-group-label { flex-wrap: wrap; row-gap: 4px; }
+  .financeiro-page .fin-table-wrap .fin-group-total {
+    flex: 1 1 100%; margin-left: 0; font-size: 11px;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-detail-row {
+    display: block; width: 100%; box-sizing: border-box; margin: -8px 0 12px;
+    padding: 0; background: #F8FAFC; border: 1px solid var(--ux-line);
+    border-top: 0; border-radius: 0 0 12px 12px;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-detail-row td {
+    display: block; width: 100%; box-sizing: border-box; padding: 12px 14px;
+    border: 0; background: transparent;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.fin-detail-row td::before { content: none; }
+  .financeiro-page .fin-table-wrap tbody tr.empty-row {
+    display: block; width: 100%; margin: 0; padding: 0;
+    background: transparent; border: 0;
+  }
+  .financeiro-page .fin-table-wrap tbody tr.empty-row td {
+    display: block; width: 100%; padding: 32px 16px !important; border: 0;
+  }
+}
+
 /* ==================== RELATÓRIO (layout deduzido do UX Pilot, dados reais) ==================== */
 /* Card de filtros + checklist de seções + prévia estruturada. A geração e as
    ações de impressão/WhatsApp continuam apenas em app_core/relatorios.html. */

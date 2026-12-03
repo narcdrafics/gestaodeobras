@@ -90,6 +90,22 @@ describe('FINANCEIRO — shell do UX Pilot com escopo próprio', () => {
       expect(html, trecho).not.toContain(trecho);
     }
   });
+
+  it('vira cards no celular, sem rolagem horizontal e com total em banner', () => {
+    for (const trecho of [
+      '.financeiro-page .fin-table-wrap thead { display: none; }',
+      'content: attr(data-label)',
+      'justify-content: space-between',
+      'white-space: nowrap',
+      'padding-bottom: 96px'
+    ]) {
+      expect(css, trecho).toContain(trecho);
+    }
+    const mobile = css.slice(css.indexOf('.app-shell-ux .ux-light-page.financeiro-page'));
+    expect(mobile).toContain('.financeiro-page .fin-table-wrap tfoot');
+    expect(mobile).toContain('order: -1');
+    expect(mobile).toContain('min-width: 0');
+  });
 });
 
 describe('FINANCEIRO — renderização com dados reais', () => {
