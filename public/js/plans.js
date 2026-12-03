@@ -150,7 +150,7 @@
           loginUrl += '&slug=' + encodeURIComponent(slugVal);
         }
       } catch (e) { /* ambiente sem DOM */ }
-      window.location.href = loginUrl + '#signup';
+      window.location.href = loginUrl;
       return;
     }
 

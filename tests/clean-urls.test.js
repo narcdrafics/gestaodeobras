@@ -35,7 +35,7 @@ describe('URLs limpas', () => {
 
     expect(read('public/legal.html')).toContain('href="https://obrareal.com/legal"');
     const landing = read('public/index.html');
-    expect(landing).toContain('href="login#signup"');
+    expect(landing).toContain('href="login?mode=signup"');
     expect(landing).toContain('href="legal#termos"');
     expect(landing).toContain('href="login"');
     expect(read('public/login.html')).toContain('href="/"');

@@ -211,18 +211,18 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
     return { windowObj, location, opened };
   }
 
-  it('sem sessão ativa, startKiwifyCheckout redireciona para login#signup preservando ?plano=', () => {
+  it('sem sessão ativa, startKiwifyCheckout redireciona para login?mode=signup preservando ?plano=', () => {
     const { windowObj, location, opened } = carregarPlans({ tenantId: '' });
     windowObj.startKiwifyCheckout('pro');
     expect(opened).toHaveLength(0);
-    expect(location.href).toBe('login?mode=signup&plano=pro#signup');
+    expect(location.href).toBe('login?mode=signup&plano=pro');
   });
 
   it('sem sessão ativa e com #slug preenchido na landing, preserva ?plano= e &slug=', () => {
     const { windowObj, location, opened } = carregarPlans({ tenantId: '', slugInputValue: 'Silva Eng' });
     windowObj.startKiwifyCheckout('pro');
     expect(opened).toHaveLength(0);
-    expect(location.href).toBe('login?mode=signup&plano=pro&slug=silvaeng#signup');
+    expect(location.href).toBe('login?mode=signup&plano=pro&slug=silvaeng');
   });
 
   it('com tenant autenticado na sessão, abre checkout da Kiwify com external_reference', () => {

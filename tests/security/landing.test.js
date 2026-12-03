@@ -40,7 +40,7 @@ describe('landing — preços, FAQ e checkout', () => {
     expect(landing).toContain('O que acontece com meus dados se eu não renovar?');
     expect(landing).toContain('Como recebo suporte?');
     expect(landing).toContain('Testar grátis por 30 dias');
-    expect(landing).toContain('login#signup');
+    expect(landing).toContain('login?mode=signup');
     expect(loginHtml).toContain("window.location.hash === '#signup'");
     expect(loginHtml).toContain("switchTab('signup')");
     expect(landing).toContain('pela Kiwify');
