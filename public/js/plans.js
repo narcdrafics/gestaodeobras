@@ -77,36 +77,88 @@
     window.open('https://wa.me/' + numero + '?text=' + encodeURIComponent(mensagem), '_blank');
   }
 
-  /**
-   * Abre o checkout do plano escolhido, passando o tenantId como
-   * external_reference para o webhook identificar a conta.
-   *
-   * @param {string} plano - start | pro | ilimitado (aceita aliases anuais/legados)
-   * @param {string} [tenantId] - conta de destino (o painel master informa explicitamente)
-   * @param {string} [linkKiwify] - URL de checkout vinda da API da Kiwify (opcional)
-   */
-  window.startKiwifyCheckoutFor = function startKiwifyCheckoutFor(plano, tenantId, linkKiwify) {
+  function resolveCheckoutPlan(plano) {
     var planoOriginal = String(plano || '').trim();
     var planoBase = ALIASES[planoOriginal] || planoOriginal;
     var dados = PLANOS[planoBase];
-    if (!dados) {
-      console.warn('[Checkout] Plano desconhecido:', planoOriginal);
-      return;
-    }
+    if (!dados) return null;
+    return {
+      planoOriginal: planoOriginal,
+      planoBase: planoBase,
+      dados: dados,
+      nome: planoBase === planoOriginal ? dados.nome : planoOriginal
+    };
+  }
+  window.resolveCheckoutPlan = resolveCheckoutPlan;
 
-    var link = String(linkKiwify || dados.link || '').trim();
+  function buildKiwifyCheckoutUrl(plano, tenantId, linkKiwify) {
+    var info = resolveCheckoutPlan(plano);
+    if (!info) return null;
+
+    var link = String(linkKiwify || info.dados.link || '').trim();
     var destino = tenantId || tenantIdAtual();
-    var nome = planoBase === planoOriginal ? dados.nome : planoOriginal;
-
     if (!link || link.indexOf('SEU_LINK') !== -1) {
-      abrirWhatsApp('Olá, quero assinar o plano ' + nome + ' do Obra Real' +
-        (destino ? ' (conta ' + destino + ')' : '') + '. Pode me ajudar?');
-      return;
+      return {
+        url: '',
+        fallbackWhatsapp: true,
+        planoBase: info.planoBase,
+        dados: info.dados,
+        destino: destino,
+        nome: info.nome
+      };
     }
 
     var separador = link.indexOf('?') >= 0 ? '&' : '?';
     var url = link + (destino ? separador + 'external_reference=' + encodeURIComponent(destino) : '');
-    window.open(url, '_blank');
+    return {
+      url: url,
+      fallbackWhatsapp: false,
+      planoBase: info.planoBase,
+      dados: info.dados,
+      destino: destino,
+      nome: info.nome
+    };
+  }
+  window.buildKiwifyCheckoutUrl = buildKiwifyCheckoutUrl;
+
+  /**
+   * Abre o checkout do plano escolhido, passando o tenantId como
+   * external_reference para o webhook identificar a conta.
+   * Quando não há conta/tenant autenticado (ex.: clique na landing), direciona
+   * primeiro para o cadastro/login preservando o plano escolhido, evitando
+   * pagamentos sem tenant (`pending_tenant`).
+   *
+   * @param {string} plano - start | pro | ilimitado (aceita aliases anuais/legados)
+   * @param {string} [tenantId] - conta de destino (o painel master informa explicitamente)
+   * @param {string} [linkKiwify] - URL de checkout vinda da API da Kiwify (opcional)
+   * @param {Object} [opcoes] - { sameTab?: boolean }
+   */
+  window.startKiwifyCheckoutFor = function startKiwifyCheckoutFor(plano, tenantId, linkKiwify, opcoes) {
+    var info = resolveCheckoutPlan(plano);
+    if (!info) {
+      console.warn('[Checkout] Plano desconhecido:', plano);
+      return;
+    }
+
+    var destino = tenantId || tenantIdAtual();
+    if (!destino) {
+      var loginUrl = 'login?mode=signup&plano=' + encodeURIComponent(info.planoBase) + '#signup';
+      window.location.href = loginUrl;
+      return;
+    }
+
+    var checkout = buildKiwifyCheckoutUrl(plano, destino, linkKiwify);
+    if (!checkout || checkout.fallbackWhatsapp || !checkout.url) {
+      abrirWhatsApp('Olá, quero assinar o plano ' + info.nome + ' do Obra Real' +
+        (destino ? ' (conta ' + destino + ')' : '') + '. Pode me ajudar?');
+      return;
+    }
+
+    if (opcoes && opcoes.sameTab) {
+      window.location.href = checkout.url;
+      return;
+    }
+    window.open(checkout.url, '_blank');
   };
 
   window.startKiwifyCheckout = function startKiwifyCheckout(plano) {

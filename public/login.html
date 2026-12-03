@@ -166,6 +166,9 @@
           <p id="form-subtitle" class="mt-2 text-slate-500 text-sm">Entre para acompanhar suas obras.</p>
         </div>
 
+        <!-- Plano selecionado na Landing (checkout guiado) -->
+        <div id="checkout-plan-banner" class="hidden mt-5 rounded-xl border border-safety-500/30 bg-orange-50 px-4 py-3 text-xs text-graphite-900 leading-relaxed"></div>
+
         <!-- Main Auth Form (Login & Cadastro) -->
         <form id="login-form" class="mt-8" onsubmit="event.preventDefault(); handleAuthAction();">
           <div class="space-y-4">
@@ -257,6 +260,7 @@
 <!-- Scripts Core de Autenticação, Onboarding de Slug e Regras de Negócio -->
 <script src="js/utils.module.js"></script>
 <script src="js/plan_features.js?v=20261202001"></script>
+<script src="js/plans.js?v=20261202001"></script>
 <script src="js/slug.js?v=20261124003"></script>
 <script defer src="js/data_core.js?v=20261129001"></script>
 <script defer src="js/auth_core.js?v=20261129001"></script>
@@ -265,9 +269,20 @@
   // CTAs "Testar grátis" da landing usam login#signup: abre o cadastro direto.
   (function () {
     function abrirSignupSeSolicitado() {
-      var modo = new URLSearchParams(window.location.search).get('mode');
+      var params = new URLSearchParams(window.location.search);
+      var modo = params.get('mode');
       if (window.location.hash === '#signup' || modo === 'signup') {
         switchTab('signup');
+      }
+
+      var planoParam = params.get('plano');
+      var info = planoParam && typeof window.resolveCheckoutPlan === 'function'
+        ? window.resolveCheckoutPlan(planoParam)
+        : null;
+      var banner = document.getElementById('checkout-plan-banner');
+      if (info && banner) {
+        banner.innerHTML = 'Plano escolhido: <b>' + info.dados.nome + ' (' + info.dados.preco + info.dados.periodo + ')</b>. Crie sua empresa ou faça login abaixo para seguir direto ao pagamento seguro com sua conta já vinculada.';
+        banner.classList.remove('hidden');
       }
     }
     if (document.readyState === 'loading') {

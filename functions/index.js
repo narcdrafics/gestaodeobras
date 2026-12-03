@@ -1,7 +1,7 @@
 // v2.1 - Percepção inteligente de nomes e respostas formatadas
 const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { onValueWritten } = require("firebase-functions/v2/database");
+const { onValueWritten, onValueCreated } = require("firebase-functions/v2/database");
 const { defineSecret } = require('firebase-functions/params');
 // firebase-admin v14 expõe as APIs de forma modular (getDatabase/getAuth).
 const { initializeApp } = require('firebase-admin/app');
@@ -16,7 +16,7 @@ const crypto = require('crypto');
 
 const { detectarEtapas } = require('./whatsapp/obra-etapas');
 const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH } = require('./whatsapp_auth');
-const { handleKiwifyWebhook } = require('./kiwify');
+const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
 const { atualizarBillingStatesJob } = require('./billing');
 const { hasFeature } = require('./plan_features');
 const { criarUsuarioTenant } = require('./usuarios');
@@ -926,6 +926,23 @@ exports.kiwifyWebhook = onRequest({
     secret: valorSegredo(KIWIFY_TOKEN),
     db: getDatabase()
   });
+});
+
+// Reconcilia compras da Kiwify recebidas antes da criação da empresa (`pending_tenant`).
+exports.reconciliarCompraPendente = onValueCreated("tenants/{tenantId}", async (event) => {
+  const tenantId = event.params.tenantId;
+  const tenant = event.data && event.data.val();
+  if (!tenant || tenantId === 'MASTER_SYSTEM' || !tenant.emailAdmin) return null;
+  try {
+    return await reconciliarPagamentosPendentes(getDatabase(), {
+      tenantId,
+      email: tenant.emailAdmin,
+      agora: Date.now()
+    });
+  } catch (err) {
+    console.error(`[Kiwify] Falha ao reconciliar compras pendentes para ${tenantId}:`, err);
+    return null;
+  }
 });
 
 // ==================== CRIAÇÃO DE USUÁRIO PELO PAINEL ADMIN ====================

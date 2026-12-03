@@ -212,9 +212,131 @@ async function reservarEvento(eventRef, { agora, payloadHash, tenantId, orderId,
   return { claimedAt: agora };
 }
 
+/** Normaliza o e-mail para uso como chave segura no Realtime Database. */
+function sanitizarEmail(email) {
+  return String(email || '').toLowerCase().trim().replace(/\./g, ',');
+}
+
+function extrairEmailComprador(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  return String(
+    (b.Customer && b.Customer.email) ||
+    (b.customer && b.customer.email) ||
+    b.email ||
+    ''
+  ).toLowerCase().trim();
+}
+
+/** Hash determinístico do payload de negócio (ignora order_status volátil entre entregas). */
+function calcularPayloadHash(body) {
+  const canonico = { ...(body || {}) };
+  delete canonico.order_status;
+  delete canonico.status;
+  return crypto.createHash('sha256')
+    .update(JSON.stringify(canonico))
+    .digest('hex');
+}
+
 /** Chave de nó segura para o Realtime Database. */
 function chaveSegura(valor) {
   return String(valor || 'unknown').replace(/[.#$[\]/]/g, '_').slice(0, 128);
+}
+
+/**
+ * Constrói os updates multi-path no tenant para qualquer evento Kiwify.
+ * Compartilhado entre o webhook em tempo real e a reconciliação pós-cadastro.
+ */
+async function construirUpdatesEventoTenant({ body, orderId, eventType, orderStatus, tenantId, agora, db }) {
+  const updates = {};
+  const chargeAmount = body.Commissions?.charge_amount ? (body.Commissions.charge_amount / 100) : (body.order_value || 0);
+  const paymentMethod = body.payment_method || 'kiwify';
+  let resultadoLog = 'Success: Evento processado';
+
+  const ultimoPagamento = {
+    orderId,
+    valor: chargeAmount,
+    data: agora,
+    metodo: paymentMethod,
+    origem: 'kiwify',
+    status: orderStatus,
+    eventType
+  };
+
+  // A. Pagamento Aprovado / Assinatura Renovada
+  if (orderStatus === 'paid' || eventType === 'order_approved' || eventType === 'subscription_renewed') {
+    const { plano, limites, planoVencimento } = mapProductToPlan(body, agora);
+
+    updates[`tenants/${tenantId}/plano`] = plano;
+    updates[`tenants/${tenantId}/status`] = 'ativo';
+    updates[`tenants/${tenantId}/billingState`] = 'ativo';
+    updates[`tenants/${tenantId}/billingStateMotivo`] = 'pagamento_aprovado';
+    updates[`tenants/${tenantId}/planoVencimento`] = planoVencimento;
+    updates[`tenants/${tenantId}/origemAtivacao`] = 'kiwify';
+    updates[`tenants/${tenantId}/ultimoPagamento`] = ultimoPagamento;
+    updates[`tenants/${tenantId}/config/limiteObras`] = limites.limiteObras;
+    updates[`tenants/${tenantId}/config/limiteUsuarios`] = limites.limiteUsuarios;
+    updates[`tenants/${tenantId}/config/limiteTrabalhadores`] = limites.limiteTrabalhadores;
+
+    // Remove qualquer flag de carência ou bloqueio anterior
+    updates[`tenants/${tenantId}/carenciaAte`] = null;
+    updates[`tenants/${tenantId}/motivoBloqueio`] = null;
+
+    resultadoLog = `Success: Ativado plano ${plano.toUpperCase()} para tenant ${tenantId}`;
+    console.log(`[Kiwify] Ativando tenant ${tenantId}: plano=${plano}, vencimento=${new Date(planoVencimento).toISOString()}`);
+  }
+  // B. Reembolso ou Chargeback (bloqueio imediato)
+  else if (orderStatus === 'refunded' || orderStatus === 'chargedback' || eventType === 'order_refunded' || eventType === 'chargeback') {
+    const motivo = eventType === 'chargeback' || orderStatus === 'chargedback' ? 'chargeback' : 'reembolso';
+    updates[`tenants/${tenantId}/status`] = 'bloqueado_pagamento';
+    updates[`tenants/${tenantId}/billingState`] = 'bloqueado';
+    updates[`tenants/${tenantId}/billingStateMotivo`] = motivo;
+    updates[`tenants/${tenantId}/motivoBloqueio`] = motivo;
+    updates[`tenants/${tenantId}/dataBloqueio`] = agora;
+    updates[`tenants/${tenantId}/ultimoPagamento`] = ultimoPagamento;
+
+    resultadoLog = `Success: Tenant ${tenantId} bloqueado por ${motivo}`;
+    console.warn(`[Kiwify] Tenant ${tenantId} bloqueado por ${eventType || orderStatus}`);
+  }
+  // C. Cancelamento de Assinatura (Carência até o fim do período já pago)
+  else if (eventType === 'subscription_canceled') {
+    const tenantSnap = await db.ref(`tenants/${tenantId}`).once('value');
+    const tenantData = tenantSnap.val() || {};
+    const vencimentoAtual = tenantData.planoVencimento || agora;
+
+    if (vencimentoAtual > agora) {
+      updates[`tenants/${tenantId}/cancelamentoAgendado`] = true;
+      updates[`tenants/${tenantId}/dataCancelamento`] = agora;
+      // Um chargeback/reembolso anterior não pode ser "desbloqueado" por um
+      // cancelamento agendado (evento fora de ordem).
+      if (tenantData.status !== 'bloqueado_pagamento' && tenantData.billingState !== 'bloqueado') {
+        updates[`tenants/${tenantId}/billingState`] = 'ativo';
+      }
+      resultadoLog = `Success: Cancelamento agendado para o fim do ciclo (Tenant ${tenantId})`;
+    } else {
+      updates[`tenants/${tenantId}/status`] = 'carencia';
+      updates[`tenants/${tenantId}/billingState`] = 'carencia';
+      updates[`tenants/${tenantId}/billingStateMotivo`] = 'cancelamento_em_carencia';
+      updates[`tenants/${tenantId}/carenciaAte`] = agora + (3 * 24 * 60 * 60 * 1000);
+      updates[`tenants/${tenantId}/cancelamentoAgendado`] = true;
+      resultadoLog = `Success: Tenant ${tenantId} em carência de 3 dias pós-cancelamento`;
+    }
+    updates[`tenants/${tenantId}/ultimoPagamento`] = ultimoPagamento;
+    console.log(`[Kiwify] Assinatura cancelada para tenant ${tenantId}.`);
+  }
+  // D. Atraso de Pagamento / Falha de Renovação (Carência da A2 - 5 dias de tolerância)
+  else if (eventType === 'subscription_late' || orderStatus === 'refused') {
+    updates[`tenants/${tenantId}/status`] = 'carencia';
+    updates[`tenants/${tenantId}/billingState`] = 'carencia';
+    updates[`tenants/${tenantId}/billingStateMotivo`] = 'atraso_em_carencia';
+    updates[`tenants/${tenantId}/carenciaAte`] = agora + (5 * 24 * 60 * 60 * 1000);
+    updates[`tenants/${tenantId}/avisoCarencia`] = 'Sua assinatura está com renovação pendente. Regularize o pagamento para evitar suspensão.';
+    updates[`tenants/${tenantId}/ultimoPagamento`] = ultimoPagamento;
+
+    resultadoLog = `Success: Tenant ${tenantId} colocado em carência de 5 dias (Atraso)`;
+    console.warn(`[Kiwify] Tenant ${tenantId} colocado em carência por atraso de pagamento.`);
+  }
+
+  return { updates, resultadoLog, chargeAmount, paymentMethod };
 }
 
 /**
@@ -291,14 +413,7 @@ async function handleKiwifyWebhook(req, res, { secret, db }) {
     const eventKey = chaveSegura(eventType);
     const eventRef = db.ref(`billing_events/${chaveSegura(orderId)}/${eventKey}`);
     const agora = Date.now();
-    // order_status é volátil entre entregas do MESMO evento (documentação
-    // Kiwify), então não entra no hash de conflito — só os dados de negócio.
-    const canonico = { ...body };
-    delete canonico.order_status;
-    delete canonico.status;
-    const payloadHash = crypto.createHash('sha256')
-      .update(JSON.stringify(canonico))
-      .digest('hex');
+    const payloadHash = calcularPayloadHash(body);
 
     const reserva = await reservarEvento(eventRef, {
       agora, payloadHash, tenantId, orderId, eventType, orderStatus
@@ -334,19 +449,39 @@ async function handleKiwifyWebhook(req, res, { secret, db }) {
       return res.status(200).json({ status: 'already_processed', orderId, eventKey });
     }
 
-    // 5. Sem tenant: a marca NÃO é terminal. Quando o comprador criar a conta,
-    //    uma nova entrega (ou o job) pode ativar normalmente a assinatura.
+    // 5. Sem tenant: a marca NÃO é terminal. Gravamos também no índice por
+    //    e-mail (`pending_billing_by_email`) para ativar automaticamente assim
+    //    que o comprador criar sua empresa.
     if (!tenantId) {
-      console.warn(`[Kiwify] Tenant não identificado para orderId: ${orderId}, email: ${body.Customer?.email}`);
+      const customerEmail = extrairEmailComprador(body);
+      const emailKey = sanitizarEmail(customerEmail);
+      const safeOrderKey = chaveSegura(orderId);
+      console.warn(`[Kiwify] Tenant não identificado para orderId: ${orderId}, email: ${customerEmail || 'N/A'}`);
       await eventRef.update({
         status: 'pending_tenant',
         tenantId: null,
-        customerEmail: body.Customer?.email || body.email || null,
+        customerEmail: customerEmail || null,
+        eventType,
+        orderStatus,
+        claimedAt: agora,
+        pendingBody: body,
         updatedAt: Date.now()
       });
+      if (emailKey) {
+        const pendingKey = `${safeOrderKey}_${eventKey}`;
+        await db.ref(`pending_billing_by_email/${emailKey}/${pendingKey}`).set({
+          orderId,
+          eventKey,
+          eventType,
+          orderStatus,
+          customerEmail,
+          claimedAt: agora,
+          body
+        });
+      }
       await recordWebhookDebug(db, {
         payload: body,
-        result: 'Aviso: Tenant não encontrado (Comprador sem conta ativa)',
+        result: 'Aviso: Tenant não encontrado (Aguardando criação de conta para ativação automática)',
         signatureValid: true,
         orderId, eventType, orderStatus,
         incluirPayload: false
@@ -356,94 +491,12 @@ async function handleKiwifyWebhook(req, res, { secret, db }) {
 
     // 6. Tratar eventos. `agora` é o carimbo persistido na reserva: retries e
     //    instâncias concorrentes produzem exatamente os mesmos relativos.
-    const updates = {};
-    const chargeAmount = body.Commissions?.charge_amount ? (body.Commissions.charge_amount / 100) : (body.order_value || 0);
-    const paymentMethod = body.payment_method || 'kiwify';
-    let resultadoLog = 'Success: Evento processado';
-
-    const ultimoPagamento = {
-      orderId,
-      valor: chargeAmount,
-      data: agora,
-      metodo: paymentMethod,
-      origem: 'kiwify',
-      status: orderStatus,
-      eventType
-    };
-
-    // A. Pagamento Aprovado / Assinatura Renovada
-    if (orderStatus === 'paid' || eventType === 'order_approved' || eventType === 'subscription_renewed') {
-      const { plano, limites, planoVencimento } = mapProductToPlan(body, agora);
-
-      updates[`tenants/${tenantId}/plano`] = plano;
-      updates[`tenants/${tenantId}/status`] = 'ativo';
-      updates[`tenants/${tenantId}/billingState`] = 'ativo';
-      updates[`tenants/${tenantId}/billingStateMotivo`] = 'pagamento_aprovado';
-      updates[`tenants/${tenantId}/planoVencimento`] = planoVencimento;
-      updates[`tenants/${tenantId}/origemAtivacao`] = 'kiwify';
-      updates[`tenants/${tenantId}/ultimoPagamento`] = ultimoPagamento;
-      updates[`tenants/${tenantId}/config/limiteObras`] = limites.limiteObras;
-      updates[`tenants/${tenantId}/config/limiteUsuarios`] = limites.limiteUsuarios;
-      updates[`tenants/${tenantId}/config/limiteTrabalhadores`] = limites.limiteTrabalhadores;
-
-      // Remove qualquer flag de carência ou bloqueio anterior
-      updates[`tenants/${tenantId}/carenciaAte`] = null;
-      updates[`tenants/${tenantId}/motivoBloqueio`] = null;
-
-      resultadoLog = `Success: Ativado plano ${plano.toUpperCase()} para tenant ${tenantId}`;
-      console.log(`[Kiwify] Ativando tenant ${tenantId}: plano=${plano}, vencimento=${new Date(planoVencimento).toISOString()}`);
-    }
-    // B. Reembolso ou Chargeback (bloqueio imediato)
-    else if (orderStatus === 'refunded' || orderStatus === 'chargedback' || eventType === 'order_refunded' || eventType === 'chargeback') {
-      const motivo = eventType === 'chargeback' || orderStatus === 'chargedback' ? 'chargeback' : 'reembolso';
-      updates[`tenants/${tenantId}/status`] = 'bloqueado_pagamento';
-      updates[`tenants/${tenantId}/billingState`] = 'bloqueado';
-      updates[`tenants/${tenantId}/billingStateMotivo`] = motivo;
-      updates[`tenants/${tenantId}/motivoBloqueio`] = motivo;
-      updates[`tenants/${tenantId}/dataBloqueio`] = agora;
-      updates[`tenants/${tenantId}/ultimoPagamento`] = ultimoPagamento;
-
-      resultadoLog = `Success: Tenant ${tenantId} bloqueado por ${motivo}`;
-      console.warn(`[Kiwify] Tenant ${tenantId} bloqueado por ${eventType || orderStatus}`);
-    }
-    // C. Cancelamento de Assinatura (Carência até o fim do período já pago)
-    else if (eventType === 'subscription_canceled') {
-      const tenantSnap = await db.ref(`tenants/${tenantId}`).once('value');
-      const tenantData = tenantSnap.val() || {};
-      const vencimentoAtual = tenantData.planoVencimento || agora;
-
-      if (vencimentoAtual > agora) {
-        updates[`tenants/${tenantId}/cancelamentoAgendado`] = true;
-        updates[`tenants/${tenantId}/dataCancelamento`] = agora;
-        // Um chargeback/reembolso anterior não pode ser "desbloqueado" por um
-        // cancelamento agendado (evento fora de ordem).
-        if (tenantData.status !== 'bloqueado_pagamento' && tenantData.billingState !== 'bloqueado') {
-          updates[`tenants/${tenantId}/billingState`] = 'ativo';
-        }
-        resultadoLog = `Success: Cancelamento agendado para o fim do ciclo (Tenant ${tenantId})`;
-      } else {
-        updates[`tenants/${tenantId}/status`] = 'carencia';
-        updates[`tenants/${tenantId}/billingState`] = 'carencia';
-        updates[`tenants/${tenantId}/billingStateMotivo`] = 'cancelamento_em_carencia';
-        updates[`tenants/${tenantId}/carenciaAte`] = agora + (3 * 24 * 60 * 60 * 1000);
-        updates[`tenants/${tenantId}/cancelamentoAgendado`] = true;
-        resultadoLog = `Success: Tenant ${tenantId} em carência de 3 dias pós-cancelamento`;
-      }
-      updates[`tenants/${tenantId}/ultimoPagamento`] = ultimoPagamento;
-      console.log(`[Kiwify] Assinatura cancelada para tenant ${tenantId}.`);
-    }
-    // D. Atraso de Pagamento / Falha de Renovação (Carência da A2 - 5 dias de tolerância)
-    else if (eventType === 'subscription_late' || orderStatus === 'refused') {
-      updates[`tenants/${tenantId}/status`] = 'carencia';
-      updates[`tenants/${tenantId}/billingState`] = 'carencia';
-      updates[`tenants/${tenantId}/billingStateMotivo`] = 'atraso_em_carencia';
-      updates[`tenants/${tenantId}/carenciaAte`] = agora + (5 * 24 * 60 * 60 * 1000);
-      updates[`tenants/${tenantId}/avisoCarencia`] = 'Sua assinatura está com renovação pendente. Regularize o pagamento para evitar suspensão.';
-      updates[`tenants/${tenantId}/ultimoPagamento`] = ultimoPagamento;
-
-      resultadoLog = `Success: Tenant ${tenantId} colocado em carência de 5 dias (Atraso)`;
-      console.warn(`[Kiwify] Tenant ${tenantId} colocado em carência por atraso de pagamento.`);
-    }
+    const {
+      updates,
+      resultadoLog,
+      chargeAmount,
+      paymentMethod
+    } = await construirUpdatesEventoTenant({ body, orderId, eventType, orderStatus, tenantId, agora, db });
 
     // 6. Grava atualizações do Tenant
     // 7. Efeitos no tenant + marca final na MESMA escrita multi-path. Se ela
@@ -492,9 +545,88 @@ async function handleKiwifyWebhook(req, res, { secret, db }) {
     });
   }
 
+  /**
+   * Reconcilia compras da Kiwify que chegaram antes da criação do tenant
+   * (`pending_tenant`), aplicando os eventos em ordem cronológica quando a conta é criada.
+   */
+  async function reconciliarPagamentosPendentes(db, { tenantId, email, agora = Date.now() }) {
+    const emailNorm = String(email || '').toLowerCase().trim();
+    const emailKey = sanitizarEmail(emailNorm);
+    if (!db || !tenantId || tenantId === 'MASTER_SYSTEM' || !emailKey) {
+      return { replayed: 0, tenantId: tenantId || null };
+    }
+
+    const pendingSnap = await db.ref(`pending_billing_by_email/${emailKey}`).once('value');
+    const pendingMap = pendingSnap.val();
+    if (!pendingMap || typeof pendingMap !== 'object') {
+      return { replayed: 0, tenantId };
+    }
+
+    const entradas = Object.entries(pendingMap)
+      .filter(([, item]) => item && typeof item === 'object')
+      .sort((a, b) => (Number(a[1].claimedAt) || 0) - (Number(b[1].claimedAt) || 0));
+
+    let replayed = 0;
+    for (const [pendingKey, item] of entradas) {
+      const orderId = String(item.orderId || 'SEM_ORDER_ID').trim();
+      const eventType = String(item.eventType || 'unknown').trim();
+      const eventKey = String(item.eventKey || chaveSegura(eventType));
+      const orderStatus = String(item.orderStatus || '').toLowerCase().trim();
+      const eventTs = Number(item.claimedAt) || agora;
+      const body = item.body && typeof item.body === 'object' ? item.body : {};
+      const payloadHash = calcularPayloadHash(body);
+
+      const {
+        updates,
+        resultadoLog,
+        chargeAmount,
+        paymentMethod
+      } = await construirUpdatesEventoTenant({
+        body,
+        orderId,
+        eventType,
+        orderStatus,
+        tenantId,
+        agora: eventTs,
+        db
+      });
+
+      updates[`billing_events/${chaveSegura(orderId)}/${eventKey}`] = {
+        orderId,
+        eventType,
+        orderStatus,
+        tenantId,
+        payloadHash,
+        claimedAt: eventTs,
+        processedAt: agora,
+        reconciledAt: agora,
+        status: 'success',
+        chargeAmount,
+        paymentMethod,
+        customerEmail: emailNorm
+      };
+      updates[`pending_billing_by_email/${emailKey}/${pendingKey}`] = null;
+
+      await db.ref().update(updates);
+      await recordWebhookDebug(db, {
+        payload: body,
+        result: `[Reconciliação] ${resultadoLog}`,
+        signatureValid: true,
+        orderId,
+        eventType,
+        orderStatus
+      });
+      replayed++;
+    }
+
+    return { replayed, tenantId };
+  }
+
   module.exports = {
     validateKiwifySignature,
     identifyTenant,
     mapProductToPlan,
-    handleKiwifyWebhook
+    handleKiwifyWebhook,
+    reconciliarPagamentosPendentes,
+    sanitizarEmail
   };

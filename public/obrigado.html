@@ -141,12 +141,16 @@
     <div class="thank-you-card">
         <div class="success-icon"><span class="material-symbols-outlined" style="font-size:34px;">check</span></div>
         <h1>Pagamento Aprovado!</h1>
-        <p>A sua assinatura do <strong>Obra Real PRO</strong> foi ativada com sucesso. Os limites da sua conta já foram destravados em nossos servidores.</p>
+        <p id="obrigado-desc">A sua assinatura do <strong>Obra Real</strong> foi confirmada. Os limites da sua conta são liberados automaticamente assim que o sistema identificar sua empresa.</p>
         
         <div class="receipt-box">
             <div class="receipt-row">
                 <span>Produto:</span>
-                <span style="color:var(--text)">Licença PRO Irrestrita</span>
+                <span id="obrigado-produto" style="color:var(--text)">Assinatura Obra Real</span>
+            </div>
+            <div class="receipt-row" id="obrigado-empresa-row" style="display:none;">
+                <span>Empresa:</span>
+                <span id="obrigado-empresa" style="color:var(--text)"></span>
             </div>
             <div class="receipt-row">
                 <span>Status da Conta:</span>
@@ -154,9 +158,87 @@
             </div>
         </div>
 
-        <a href="login" class="btn-access">Acessar Meu Painel Agora <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></a>
+        <a id="obrigado-cta-primary" href="login" class="btn-access">Acessar Meu Painel Agora <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></a>
+        <div id="obrigado-cta-secondary-wrap" style="margin-top:12px;">
+          <a href="login#signup" style="font-size:13px; color:var(--accent); text-decoration:none; font-weight:600;">Ainda não criou sua conta? Cadastre sua empresa usando o mesmo e-mail da compra &rarr;</a>
+        </div>
         <p style="font-size: 12px; margin-top: 24px; margin-bottom: 0; opacity: 0.5;">A nota fiscal e o recibo foram enviados para o seu e-mail de compra.</p>
     </div>
+
+    <script>
+      (function () {
+        var PLAN_LABELS = {
+          start: 'Obra Real Start (R$ 69,90/mês)',
+          pro: 'Obra Real Pro (R$ 105,90/mês)',
+          ilimitado: 'Obra Real Ilimitado (R$ 299,00/mês)'
+        };
+        var params = new URLSearchParams(window.location.search || '');
+        var planoParam = String(params.get('plano') || '').toLowerCase().trim();
+        var checkout = null;
+        try {
+          var bruto = localStorage.getItem('obra_last_checkout');
+          if (bruto) {
+            var parsed = JSON.parse(bruto);
+            if (parsed && (!parsed.ts || (Date.now() - Number(parsed.ts)) < 6 * 60 * 60 * 1000)) {
+              checkout = parsed;
+            }
+          }
+        } catch (e) { /* storage opcional */ }
+
+        var prodEl = document.getElementById('obrigado-produto');
+        var descEl = document.getElementById('obrigado-desc');
+        var empRow = document.getElementById('obrigado-empresa-row');
+        var empEl = document.getElementById('obrigado-empresa');
+        var ctaEl = document.getElementById('obrigado-cta-primary');
+        var secWrap = document.getElementById('obrigado-cta-secondary-wrap');
+
+        var planoEfetivo = (checkout && checkout.plano) || planoParam;
+        if (prodEl && planoEfetivo) {
+          prodEl.textContent = (checkout && checkout.nomePlano)
+            ? ('Obra Real ' + checkout.nomePlano + (checkout.preco ? ' (' + checkout.preco + ')' : ''))
+            : (PLAN_LABELS[planoEfetivo] || 'Assinatura Obra Real');
+        }
+
+        if (checkout && checkout.tenantId) {
+          var tenantClean = String(checkout.tenantId).replace(/[^a-z0-9-]/gi, '');
+          if (descEl) {
+            descEl.textContent = '';
+            descEl.appendChild(document.createTextNode('A sua assinatura do '));
+            var bPlano = document.createElement('strong');
+            bPlano.textContent = 'Obra Real' + (checkout.nomePlano ? ' ' + checkout.nomePlano : '');
+            descEl.appendChild(bPlano);
+            descEl.appendChild(document.createTextNode(' foi confirmada para a empresa '));
+            var bEmp = document.createElement('strong');
+            bEmp.textContent = tenantClean;
+            descEl.appendChild(bEmp);
+            descEl.appendChild(document.createTextNode('.'));
+          }
+          if (empRow && empEl) {
+            empEl.textContent = tenantClean + '.obrareal.com';
+            empRow.style.display = 'flex';
+          }
+          var urlSegura = checkout.loginUrl && (
+            /^(https:\/\/[a-z0-9-]+\.obrareal\.com\/|login)/i.test(checkout.loginUrl) ||
+            (window.location && window.location.origin && checkout.loginUrl.indexOf(window.location.origin + '/') === 0)
+          );
+          if (ctaEl && urlSegura) {
+            ctaEl.href = checkout.loginUrl;
+          }
+          if (secWrap) secWrap.style.display = 'none';
+        } else {
+          if (descEl) {
+            descEl.innerHTML = 'A sua assinatura do <strong>Obra Real</strong> foi confirmada. Se você ainda não criou sua empresa, use o <strong>mesmo e-mail da compra</strong> no cadastro para liberar o plano automaticamente.';
+          }
+        }
+
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({
+          event: 'purchase_confirmed',
+          plano: planoEfetivo || 'desconhecido',
+          tenant_id: (checkout && checkout.tenantId) || null
+        });
+      })();
+    </script>
 
 </body>
 </html>

@@ -425,6 +425,44 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
       return;
     }
 
+    // 4.0 Checkout pendente vindo da Landing Page (?plano=start|pro|ilimitado)
+    // Garante que a empresa já exista e envia external_reference=<tenantId> para a Kiwify.
+    const paramsAuth = new URLSearchParams(window.location.search || '');
+    const planoCheckout = (paramsAuth.get('plano') || '').trim();
+    if (
+      planoCheckout &&
+      userProfile.tenantId &&
+      userProfile.tenantId !== 'MASTER_SYSTEM' &&
+      typeof window.buildKiwifyCheckoutUrl === 'function'
+    ) {
+      const checkout = window.buildKiwifyCheckoutUrl(planoCheckout, userProfile.tenantId);
+      if (checkout && !checkout.fallbackWhatsapp && checkout.url) {
+        const destinoLogin = window.ObraSlug
+          ? window.ObraSlug.buildWelcomeUrl(userProfile.tenantId, email, window.location)
+          : 'login';
+        try {
+          localStorage.setItem('obra_last_checkout', JSON.stringify({
+            tenantId: userProfile.tenantId,
+            plano: checkout.planoBase,
+            nomePlano: checkout.dados.nome,
+            preco: checkout.dados.preco + checkout.dados.periodo,
+            email,
+            loginUrl: destinoLogin,
+            ts: Date.now()
+          }));
+        } catch (e) { /* storage opcional */ }
+
+        if (newTenantSlug && window.ObraSlug && window.ObraSlug.isCrossOrigin(newTenantSlug, window.location)) {
+          await firebase.auth().signOut();
+          sessionStorage.removeItem('gestaoUser');
+        } else {
+          sessionStorage.setItem('gestaoUser', JSON.stringify(userProfile));
+        }
+        window.location.href = checkout.url;
+        return;
+      }
+    }
+
     // 4.1 Empresa recém-criada em produção: o slug passa a ser o endereço (slug.obrareal.com).
     // Subdomínio é outra origem e a sessão do Firebase não acompanha, então o acesso continua
     // lá, no login do novo endereço, com o e-mail já preenchido.
