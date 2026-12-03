@@ -222,13 +222,17 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
     expect(opened[0].url).toBe('https://pay.kiwify.com.br/d0Gfv34?external_reference=silvaeng');
   });
 
-  it('login.html, auth_core.js e obrigado.html sustentam o checkout guiado', () => {
+  it('login.html, auth_core.js e obrigado.html sustentam o checkout guiado sem prender quem já tem login', () => {
     const loginHtml = read('public/login.html');
     const authCore = read('public/js/auth_core.js');
     const obrigadoHtml = read('public/obrigado.html');
 
     expect(loginHtml).toContain('js/plans.js');
     expect(loginHtml).toContain('id="checkout-plan-banner"');
+    expect(loginHtml).toContain("url.searchParams.delete('plano')");
+    expect(loginHtml).toContain("url.searchParams.delete('mode')");
+    expect(authCore).toContain('window.isSignupProcess === true');
+    expect(authCore).toContain('newTenantSlug');
     expect(authCore).toContain('buildKiwifyCheckoutUrl');
     expect(authCore).toContain('obra_last_checkout');
     expect(obrigadoHtml).toContain('obra_last_checkout');

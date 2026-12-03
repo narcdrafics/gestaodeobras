@@ -426,10 +426,13 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
     }
 
     // 4.0 Checkout pendente vindo da Landing Page (?plano=start|pro|ilimitado)
-    // Garante que a empresa já exista e envia external_reference=<tenantId> para a Kiwify.
+    // Só redireciona para a Kiwify quando o usuário acabou de criar a empresa
+    // no fluxo de cadastro; quem faz login em conta existente entra direto no painel.
     const paramsAuth = new URLSearchParams(window.location.search || '');
     const planoCheckout = (paramsAuth.get('plano') || '').trim();
     if (
+      window.isSignupProcess === true &&
+      newTenantSlug &&
       planoCheckout &&
       userProfile.tenantId &&
       userProfile.tenantId !== 'MASTER_SYSTEM' &&

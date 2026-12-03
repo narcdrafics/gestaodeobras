@@ -48,6 +48,21 @@
         subtitle.textContent = 'Entre para acompanhar suas obras.';
         switchContainer.innerHTML = 'Ainda não tem conta? <a onclick="switchTab(\'signup\')" class="font-semibold text-safety-500 hover:text-safety-600 cursor-pointer">Experimente Grátis</a>';
         if (headerSwitch) headerSwitch.innerHTML = 'Ainda não tem conta? <a onclick="switchTab(\'signup\')" class="font-semibold text-safety-500 hover:text-safety-600 cursor-pointer ml-1">Teste grátis</a>';
+
+        const banner = document.getElementById('checkout-plan-banner');
+        if (banner) banner.classList.add('hidden');
+
+        if (window.history && typeof window.history.replaceState === 'function') {
+          const url = new URL(window.location.href);
+          let alterou = false;
+          if (url.searchParams.has('mode')) { url.searchParams.delete('mode'); alterou = true; }
+          if (url.searchParams.has('plano')) { url.searchParams.delete('plano'); alterou = true; }
+          if (url.hash === '#signup') { url.hash = ''; alterou = true; }
+          if (alterou) {
+            const limpa = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + url.hash;
+            window.history.replaceState(null, '', limpa);
+          }
+        }
       } else {
         fieldName.style.display = 'block';
         btnAction.textContent = 'Criar Conta';
@@ -276,12 +291,12 @@
       }
 
       var planoParam = params.get('plano');
-      var info = planoParam && typeof window.resolveCheckoutPlan === 'function'
+      var info = (window.isSignupProcess && planoParam && typeof window.resolveCheckoutPlan === 'function')
         ? window.resolveCheckoutPlan(planoParam)
         : null;
       var banner = document.getElementById('checkout-plan-banner');
       if (info && banner) {
-        banner.innerHTML = 'Plano escolhido: <b>' + info.dados.nome + ' (' + info.dados.preco + info.dados.periodo + ')</b>. Crie sua empresa ou faça login abaixo para seguir direto ao pagamento seguro com sua conta já vinculada.';
+        banner.innerHTML = 'Plano escolhido: <b>' + info.dados.nome + ' (' + info.dados.preco + info.dados.periodo + ')</b>. Crie sua empresa abaixo para seguir direto ao pagamento seguro com sua conta já vinculada.';
         banner.classList.remove('hidden');
       }
     }
