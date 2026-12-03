@@ -338,7 +338,8 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
       }
 
       console.log('[AuthTrace] Novo usuário detectado no fluxo de cadastro. Solicitando o slug da empresa.');
-      const onboarding = await window.promptSlugOnboarding({ uid, email, name: Name });
+      const slugLanding = new URLSearchParams(window.location.search || '').get('slug') || '';
+      const onboarding = await window.promptSlugOnboarding({ uid, email, name: Name, slug: slugLanding });
       if (!onboarding) {
         // Usuário cancelou a escolha do slug: encerra a sessão, nada foi criado.
         await firebase.auth().signOut();

@@ -102,7 +102,16 @@
 
       const firstName = (ctx.name && ctx.name !== 'Sem Nome') ? ctx.name : '';
       nomeEl.value = S.cleanCompanyName(firstName ? `${firstName} Engenharia` : 'Minha Empresa');
-      slugEl.value = S.suggestSlug(nomeEl.value, ctx.email);
+      const rawSlugParam = ctx.slug || (typeof window !== 'undefined' && window.location
+        ? new URLSearchParams(window.location.search || '').get('slug')
+        : '');
+      const prefillSlug = rawSlugParam ? S.normalizeSlug(rawSlugParam) : '';
+      if (prefillSlug) {
+        slugEl.value = prefillSlug;
+        slugTouched = true;
+      } else {
+        slugEl.value = S.suggestSlug(nomeEl.value, ctx.email);
+      }
 
       function setStatus(kind, text) {
         statusEl.className = 'so-status ' + kind;

@@ -214,6 +214,20 @@ describe('tela de onboarding (promptSlugOnboarding)', () => {
     expect(db.calls.updates).toHaveLength(0);
   });
 
+  it('pré-preenche o slug quando vem da landing e preserva ao editar o nome', async () => {
+    const db = makeDb();
+    window.firebase = { database: () => db };
+    window.promptSlugOnboarding({ uid: 'u1', email: 'ana@x.com', name: 'Ana', slug: 'Minha Construtora!' });
+
+    const slugEl = document.getElementById('so-slug');
+    const nomeEl = document.getElementById('so-nome');
+    expect(slugEl.value).toBe('minhaconstrutora');
+    type(nomeEl, 'Outro Nome Ltda');
+    expect(slugEl.value).toBe('minhaconstrutora');
+    await wait(450);
+    expect(document.getElementById('so-create').disabled).toBe(false);
+  });
+
   it('nome da empresa digitado não vira HTML na tela', async () => {
     window.firebase = { database: () => makeDb() };
     window.promptSlugOnboarding({ uid: 'u1', email: 'ana@x.com', name: '<img src=x onerror=alert(1)>' });

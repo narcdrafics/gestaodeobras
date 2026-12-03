@@ -500,15 +500,15 @@
       </div>
 
       <!-- Quick Signup Box -->
-      <form id="trial-form" class="relative bg-white text-graphite-900 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-graphite-900/30" onsubmit="event.preventDefault(); window.location.href='login#signup';">
+      <form id="trial-form" class="relative bg-white text-graphite-900 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-graphite-900/30" onsubmit="event.preventDefault(); var cta = document.getElementById('trial-submit-btn'); window.location.href = (cta && cta.getAttribute('href')) || 'login#signup';">
         <label class="text-sm font-bold text-graphite-900 block" for="slug">Endereço da sua empresa</label>
         <div class="mt-2 flex items-stretch rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-safety-500/30 focus-within:border-safety-500 overflow-hidden">
-          <input id="slug" type="text" placeholder="minhaconstrutora" value="" class="flex-1 min-w-0 h-11 px-3 text-sm focus:outline-none">
+          <input id="slug" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="minhaconstrutora" value="" class="flex-1 min-w-0 h-11 px-3 text-sm focus:outline-none">
           <span class="px-3 flex items-center bg-slate-50 border-l border-slate-200 text-sm text-slate-500 font-medium">.obrareal.com</span>
         </div>
         <p id="slug-status" class="mt-2 text-xs text-slate-500 font-medium"><span class="material-symbols-outlined mr-1">info</span>Digite o nome desejado para o seu endereço</p>
 
-        <a href="login#signup" class="mt-6 w-full h-12 inline-flex items-center justify-center rounded-lg bg-graphite-900 hover:bg-graphite-800 text-white font-semibold shadow-md transition-all">
+        <a id="trial-submit-btn" href="login#signup" class="mt-6 w-full h-12 inline-flex items-center justify-center rounded-lg bg-graphite-900 hover:bg-graphite-800 text-white font-semibold shadow-md transition-all">
           Testar grátis por 30 dias <span class="material-symbols-outlined text-sm ml-2">arrow_forward</span>
         </a>
         <div class="mt-4 flex items-center gap-3 text-xs text-slate-400"><span class="flex-1 h-px bg-slate-200"></span>ou<span class="flex-1 h-px bg-slate-200"></span></div>
@@ -568,28 +568,51 @@
 </footer>
 
 <!-- Scripts Core -->
+<script src="js/slug.js?v=20261124003"></script>
 <script src="js/plan_features.js?v=20261202001"></script>
-<script src="js/plans.js?v=20261202001"></script>
+<script src="js/plans.js?v=20261203001"></script>
 <script>
 (function() {
   var slug = document.getElementById('slug');
   var status = document.getElementById('slug-status');
+  var cta = document.getElementById('trial-submit-btn');
+  var S = window.ObraSlug;
+
+  var ICONS = {
+    info: '<span class="material-symbols-outlined mr-1">info</span>',
+    cancel: '<span class="material-symbols-outlined mr-1">cancel</span>',
+    check_circle: '<span class="material-symbols-outlined mr-1">check_circle</span>'
+  };
+
+  function setStatus(cls, icon, text) {
+    status.className = 'mt-2 text-xs font-medium ' + cls;
+    status.innerHTML = ICONS[icon] || '';
+    status.appendChild(document.createTextNode(text));
+  }
+
   if (slug && status) {
     slug.addEventListener('input', function() {
-      var v = slug.value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+      var v = S ? S.normalizeSlug(slug.value) : slug.value.trim().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
       slug.value = v;
+
       if (!v) {
-        status.className = 'mt-2 text-xs text-slate-500 font-medium';
-        status.innerHTML = '<span class="material-symbols-outlined mr-1">info</span>Digite o endereço desejado';
-      } else if (v.length < 3) {
-        status.className = 'mt-2 text-xs text-red-500 font-medium';
-        status.innerHTML = '<span class="material-symbols-outlined mr-1">cancel</span>Mínimo de 3 caracteres';
-      } else if (['admin', 'app', 'www', 'suporte', 'painel'].includes(v)) {
-        status.className = 'mt-2 text-xs text-red-500 font-medium';
-        status.innerHTML = '<span class="material-symbols-outlined mr-1">cancel</span>Endereço reservado';
+        setStatus('text-slate-500', 'info', 'Digite o endereço desejado');
+        if (cta) cta.setAttribute('href', 'login#signup');
+        return;
+      }
+
+      var check = S ? S.validateSlug(v) : {
+        ok: v.length >= 3 && !['admin', 'app', 'www', 'suporte', 'painel'].includes(v),
+        slug: v,
+        error: v.length < 3 ? 'Use pelo menos 3 caracteres.' : 'Esse endereço é reservado. Escolha outro.'
+      };
+
+      if (!check.ok) {
+        setStatus('text-red-500', 'cancel', check.error);
+        if (cta) cta.setAttribute('href', 'login#signup');
       } else {
-        status.className = 'mt-2 text-xs text-emerald-600 font-medium';
-        status.innerHTML = '<span class="material-symbols-outlined mr-1">check_circle</span>' + v + '.obrareal.com disponível para registro';
+        setStatus('text-emerald-600', 'check_circle', check.slug + '.obrareal.com pronto para cadastro');
+        if (cta) cta.setAttribute('href', 'login?mode=signup&slug=' + encodeURIComponent(check.slug) + '#signup');
       }
     });
   }

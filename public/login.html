@@ -57,6 +57,7 @@
           let alterou = false;
           if (url.searchParams.has('mode')) { url.searchParams.delete('mode'); alterou = true; }
           if (url.searchParams.has('plano')) { url.searchParams.delete('plano'); alterou = true; }
+          if (url.searchParams.has('slug')) { url.searchParams.delete('slug'); alterou = true; }
           if (url.hash === '#signup') { url.hash = ''; alterou = true; }
           if (alterou) {
             const limpa = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + url.hash;
@@ -275,11 +276,11 @@
 <!-- Scripts Core de Autenticação, Onboarding de Slug e Regras de Negócio -->
 <script src="js/utils.module.js"></script>
 <script src="js/plan_features.js?v=20261202001"></script>
-<script src="js/plans.js?v=20261202001"></script>
+<script src="js/plans.js?v=20261203001"></script>
 <script src="js/slug.js?v=20261124003"></script>
 <script defer src="js/data_core.js?v=20261129001"></script>
 <script defer src="js/auth_core.js?v=20261129001"></script>
-<script defer src="js/slug_onboarding.js?v=20261124003"></script>
+<script defer src="js/slug_onboarding.js?v=20261203001"></script>
 <script>
   // CTAs "Testar grátis" da landing usam login#signup: abre o cadastro direto.
   (function () {
@@ -291,12 +292,28 @@
       }
 
       var planoParam = params.get('plano');
+      var slugParam = params.get('slug');
+      var slugLimpo = slugParam && window.ObraSlug ? window.ObraSlug.normalizeSlug(slugParam) : '';
       var info = (window.isSignupProcess && planoParam && typeof window.resolveCheckoutPlan === 'function')
         ? window.resolveCheckoutPlan(planoParam)
         : null;
       var banner = document.getElementById('checkout-plan-banner');
-      if (info && banner) {
-        banner.innerHTML = 'Plano escolhido: <b>' + info.dados.nome + ' (' + info.dados.preco + info.dados.periodo + ')</b>. Crie sua empresa abaixo para seguir direto ao pagamento seguro com sua conta já vinculada.';
+      if (banner && (info || (window.isSignupProcess && slugLimpo.length >= 3))) {
+        banner.textContent = '';
+        if (info) {
+          banner.appendChild(document.createTextNode('Plano escolhido: '));
+          var bPlano = document.createElement('b');
+          bPlano.textContent = info.dados.nome + ' (' + info.dados.preco + info.dados.periodo + ')';
+          banner.appendChild(bPlano);
+          banner.appendChild(document.createTextNode('. Crie sua empresa abaixo para seguir direto ao pagamento seguro com sua conta já vinculada.'));
+        }
+        if (window.isSignupProcess && slugLimpo.length >= 3) {
+          if (info) banner.appendChild(document.createElement('br'));
+          banner.appendChild(document.createTextNode('Endereço reservado para o cadastro: '));
+          var bSlug = document.createElement('b');
+          bSlug.textContent = slugLimpo + '.obrareal.com';
+          banner.appendChild(bSlug);
+        }
         banner.classList.remove('hidden');
       }
     }

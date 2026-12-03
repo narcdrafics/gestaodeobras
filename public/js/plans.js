@@ -142,8 +142,15 @@
 
     var destino = tenantId || tenantIdAtual();
     if (!destino) {
-      var loginUrl = 'login?mode=signup&plano=' + encodeURIComponent(info.planoBase) + '#signup';
-      window.location.href = loginUrl;
+      var loginUrl = 'login?mode=signup&plano=' + encodeURIComponent(info.planoBase);
+      try {
+        var slugInput = typeof document !== 'undefined' ? document.getElementById('slug') : null;
+        var slugVal = slugInput && slugInput.value ? String(slugInput.value).trim().toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+        if (slugVal.length >= 3) {
+          loginUrl += '&slug=' + encodeURIComponent(slugVal);
+        }
+      } catch (e) { /* ambiente sem DOM */ }
+      window.location.href = loginUrl + '#signup';
       return;
     }
 

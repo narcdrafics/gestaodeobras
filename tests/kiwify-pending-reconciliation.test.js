@@ -190,7 +190,7 @@ describe('Kiwify — reconciliação automática de compras pending_tenant', () 
 });
 
 describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
-  function carregarPlans({ tenantId = '' } = {}) {
+  function carregarPlans({ tenantId = '', slugInputValue = '' } = {}) {
     const opened = [];
     const location = { href: 'https://obrareal.com/' };
     const windowObj = {
@@ -199,6 +199,9 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
     };
     const sandbox = {
       window: windowObj,
+      document: slugInputValue
+        ? { getElementById: (id) => (id === 'slug' ? { value: slugInputValue } : null) }
+        : undefined,
       sessionStorage: {
         getItem: (k) => (k === 'gestaoUser' && tenantId ? JSON.stringify({ tenantId }) : null)
       },
@@ -215,6 +218,13 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
     expect(location.href).toBe('login?mode=signup&plano=pro#signup');
   });
 
+  it('sem sessão ativa e com #slug preenchido na landing, preserva ?plano= e &slug=', () => {
+    const { windowObj, location, opened } = carregarPlans({ tenantId: '', slugInputValue: 'Silva Eng' });
+    windowObj.startKiwifyCheckout('pro');
+    expect(opened).toHaveLength(0);
+    expect(location.href).toBe('login?mode=signup&plano=pro&slug=silvaeng#signup');
+  });
+
   it('com tenant autenticado na sessão, abre checkout da Kiwify com external_reference', () => {
     const { windowObj, opened } = carregarPlans({ tenantId: 'silvaeng' });
     windowObj.startKiwifyCheckout('pro');
@@ -226,16 +236,31 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
     const loginHtml = read('public/login.html');
     const authCore = read('public/js/auth_core.js');
     const obrigadoHtml = read('public/obrigado.html');
+    const landingHtml = read('public/index.html');
+    const appCore = read('public/js/app_core.js');
 
     expect(loginHtml).toContain('js/plans.js');
     expect(loginHtml).toContain('id="checkout-plan-banner"');
     expect(loginHtml).toContain("url.searchParams.delete('plano')");
     expect(loginHtml).toContain("url.searchParams.delete('mode')");
+    expect(loginHtml).toContain("url.searchParams.delete('slug')");
     expect(authCore).toContain('window.isSignupProcess === true');
     expect(authCore).toContain('newTenantSlug');
     expect(authCore).toContain('buildKiwifyCheckoutUrl');
     expect(authCore).toContain('obra_last_checkout');
+    expect(authCore).toContain('slug: slugLanding');
     expect(obrigadoHtml).toContain('obra_last_checkout');
     expect(obrigadoHtml).toContain('mesmo e-mail da compra');
+    expect(landingHtml).toContain('js/slug.js');
+    expect(landingHtml).toContain('id="trial-submit-btn"');
+    expect(landingHtml).toContain('login?mode=signup&slug=');
+
+    const trialBannerFn = appCore.slice(
+      appCore.indexOf('function renderTrialBanner('),
+      appCore.indexOf('function renderSlugTrialBanner(')
+    );
+    expect(trialBannerFn).toContain("startKiwifyCheckout('pro')");
+    expect(trialBannerFn).toContain("openModal('modal-upgrade')");
+    expect(trialBannerFn).not.toContain('openWhatsApp');
   });
 });

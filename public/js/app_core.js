@@ -774,7 +774,10 @@ function renderTrialBanner(daysLeft) {
   const msg = daysLeft <= 1 ? 'últimas 24 horas' : `${daysLeft} dias restantes`;
   banner.innerHTML = `
     <span>⏳ <b>${msg}</b> no seu teste grátis. Assine agora e nunca perca seus dados.</span>
-    <button class="btn-pay" onclick="openWhatsApp('Olá, quero assinar o plano Pro do Obra Real!')">Assinar Pro <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></button>
+    <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn-pay" onclick="if(typeof startKiwifyCheckout==='function'){startKiwifyCheckout('pro')}else{showPage('admin')}">Assinar Pro <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></button>
+      <button type="button" onclick="openModal('modal-upgrade')" style="background:transparent;border:1px solid currentColor;color:inherit;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">Ver planos</button>
+    </div>
   `;
 }
 
