@@ -77,6 +77,10 @@ describe('redesign UX das páginas restantes', () => {
     for (const id of ['pres-kpi', 'pres-quadro-semanal', 'pres-tbody', 'pres-totais', 'pres-empreitada', 'pres-pgto-pendentes']) {
       expect(html, id).toContain(`id="${id}"`);
     }
+    expect(css).toContain('.presenca-page .presence-board thead th { position: sticky;');
+    expect(css).toContain('.presenca-page .presence-board tbody tr:nth-child(even)');
+    expect(css).toContain('.presenca-page #pres-kpi .kpi-card:last-child');
+    expect(css).toContain('.presenca-page .table-toolbar .toolbar-actions');
   });
 
   it('orçamento preserva filtro por obra, busca e colunas', () => {

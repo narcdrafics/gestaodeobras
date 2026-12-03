@@ -21,8 +21,10 @@
         <select id="pres-obra-filtro" class="form-control" onchange="renderQuadroSemanal()" aria-label="Filtrar quadro por obra">
           <option value="">Todas as obras</option>
         </select>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="changeWeek(-1)">Semana Anterior</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="changeWeek(1)">Próxima Semana</button>
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="changeWeek(-1)">Semana Anterior</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="changeWeek(1)">Próxima Semana</button>
+        </div>
         <button type="button" class="btn btn-primary btn-sm" onclick="prepareLotePgto('semana')">Fechamento Semana</button>
       </div>
     </div>

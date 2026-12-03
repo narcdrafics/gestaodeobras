@@ -2440,6 +2440,7 @@ function renderQuadroSemanal() {
             </div>
           </th>
         `).join('')}
+        <th class="worker-total">Total</th>
       </tr>
     </thead>
     <tbody>`;
@@ -2451,6 +2452,8 @@ function renderQuadroSemanal() {
         <small style="color:var(--text3)">${w.funcao || '—'}</small>
       </td>`;
 
+    let workedDays = 0;
+    let workedValue = 0;
     days.forEach(d => {
       const pIdx = (DB.presenca || []).findIndex(record =>
         record && record.data === d.date && (!obraFiltro || record.obra === obraFiltro) &&
@@ -2477,7 +2480,12 @@ function renderQuadroSemanal() {
           <div class="pres-icon ${iconClass}">${icon}</div>
         </div>
       </td>`;
+      if (p && (p.presenca === 'Presente' || p.presenca === 'Meio período')) {
+        workedDays += 1;
+        workedValue += Number(p.total) || 0;
+      }
     });
+    html += `<td class="worker-total">${workedDays}d · ${fmt(workedValue)}</td>`;
     html += `</tr>`;
   });
 

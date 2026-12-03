@@ -1885,34 +1885,64 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .presenca-page .presence-board { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 600px; }
 .presenca-page .presence-board th, .presenca-page .presence-board td { border-bottom: 1px solid var(--ux-line); border-right: 1px solid var(--ux-line); padding: 8px 4px; text-align: center; vertical-align: middle; }
 .presenca-page .presence-board th { border-top: 1px solid var(--ux-line); background: #F8FAFC; color: var(--ux-muted); font-size: 10px; }
+.presenca-page .presence-board thead th { position: sticky; top: 0; z-index: 4; }
 .presenca-page .presence-board th:first-child, .presenca-page .presence-board td:first-child { border-left: 1px solid var(--ux-line); }
 .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info {
-  text-align: left; position: sticky; left: 0; background: #fff; z-index: 2; min-width: 140px; max-width: 200px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 2px solid var(--ux-safety);
+  text-align: left; position: sticky; left: 0; background: #fff; z-index: 2;
+  min-width: 160px; max-width: 220px; width: 160px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--ux-line);
 }
-.presenca-page .presence-board th.worker-info { background: #F8FAFC; z-index: 3; }
-.presenca-page .day-header { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.presenca-page .day-name { font-weight: 800; font-size: 10px; text-transform: uppercase; }
-.presenca-page .day-date { font-size: 10px; color: var(--ux-muted); }
-.presenca-page .presence-cell { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; cursor: pointer; border-radius: 6px; transition: background .15s; }
-.presenca-page .presence-cell:hover { background: #F1F5F9; box-shadow: inset 0 0 0 1px var(--ux-safety); }
-.presenca-page .pres-icon { font-size: 20px; line-height: 1; }
-.presenca-page .pres-icon.none { opacity: .25; font-size: 12px; }
+.presenca-page .presence-board th.worker-info { background: #F8FAFC; position: sticky; top: 0; left: 0; z-index: 5; }
+.presenca-page .presence-board th.worker-total, .presenca-page .presence-board td.worker-total { text-align: center; background: #F8FAFC; font-weight: 800; }
+.presenca-page .presence-board tbody tr:nth-child(even) { background: #F8FAFC; }
+.presenca-page .presence-board tbody tr:hover { background: #F1F5F9; }
+.presenca-page .presence-board tbody tr:hover td, .presenca-page .presence-board tbody tr:hover th { background: #F1F5F9; }
+.presenca-page .presence-board tbody tr:nth-child(even) td { background: #F8FAFC; }
+.presenca-page .presence-board .day-header { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.presenca-page .presence-board .day-name { font-weight: 800; font-size: 10px; text-transform: uppercase; }
+.presenca-page .presence-board .day-date { font-size: 10px; color: var(--ux-muted); }
+.presenca-page .presence-board .presence-cell { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; cursor: pointer; border-radius: 6px; transition: background .15s; }
+.presenca-page .presence-board .presence-cell:hover { background: #F1F5F9; box-shadow: inset 0 0 0 1px var(--ux-safety); }
+.presenca-page .presence-board .pres-icon { font-size: 20px; line-height: 1; }
+.presenca-page .presence-board .pres-icon.none { opacity: .25; font-size: 12px; }
 .presenca-page #pres-totais, .presenca-page #pres-empreitada, .presenca-page #pres-pgto-pendentes { padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .presenca-page .pres-fechamento { background: #fff; border: 1px solid var(--ux-line); border-radius: 10px; padding: 12px; font-size: 12px; }
+.presenca-page .table-toolbar .toolbar-actions { display: flex; gap: 8px; }
 
 /* Responsivo */
 @media (max-width: 1024px) {
   .ux-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #med-kpis, .presenca-page #pres-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .presenca-page #pres-kpi .kpi-card:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 768px) {
+  /* A matriz semanal de presença NÃO vira cards: continua como tabela,
+     com a coluna do trabalhador sticky e os dias rolando horizontalmente. */
+  .presenca-page .presence-board { display: table; width: 100%; min-width: 0; }
+  .presenca-page .presence-board thead { display: table-header-group; }
+  .presenca-page .presence-board tbody { display: table-row-group; }
+  .presenca-page .presence-board tr { display: table-row; }
+  .presenca-page .presence-board th, .presenca-page .presence-board td { display: table-cell; width: auto; min-width: 0; padding: 8px 2px; }
+  .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info { min-width: 120px; width: 120px; max-width: 140px; font-size: 12px; }
 }
 @media (max-width: 720px) {
   .ux-light-page { padding: 18px 14px 32px; }
+  .ux-light-page.presenca-page { padding: 18px 14px 92px; }
   .ux-heading h1 { font-size: 25px; }
   .ux-input, .ux-select { width: 100%; min-width: 0; }
-  .ux-kpis, #med-kpis, .presenca-page #pres-kpi { grid-template-columns: 1fr; }
+  .ux-kpis, #med-kpis, .presenca-page #pres-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .presenca-page #pres-kpi .kpi-card:last-child { grid-column: 1 / -1; }
   .presenca-page .presence-board th, .presenca-page .presence-board td { padding: 8px 2px; }
-  .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info { min-width: 110px; font-size: 12px; }
+  .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info { min-width: 120px; font-size: 12px; }
+  .presenca-page .table-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .presenca-page .table-toolbar .toolbar-right { flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
+  .presenca-page .table-toolbar .toolbar-right .form-control { width: 100%; }
+  .presenca-page .table-toolbar .toolbar-right .search-input { width: 100%; }
+  .presenca-page .table-toolbar .toolbar-right .toolbar-actions { display: flex; gap: 8px; }
+  .presenca-page .table-toolbar .toolbar-right .toolbar-actions .btn { flex: 1 1 auto; min-width: 0; }
+  .presenca-page .table-toolbar .toolbar-right > .btn { width: 100%; }
+  .presenca-page .presence-board .presence-cell { min-height: 36px; }
+  .presenca-page .presence-board .presence-cell .pres-icon { font-size: 22px; }
 }
 
 /* ==================== Obra Detalhe (design UX Pilot) ==================== */

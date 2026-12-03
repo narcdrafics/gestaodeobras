@@ -267,6 +267,7 @@ describe('validação de escrita no escopo', () => {
     const quadroPresenca = slice('function renderQuadroSemanal()', 'function openPresenceModal(');
     expect(quadroAlmocos).toContain('window.trabNaObra(w, a.obra)');
     expect(quadroPresenca).toContain('window.trabNaObra(w, record.obra)');
+    expect(quadroPresenca).toContain('worker-total');
   });
 
   it('saveTrabalhador normaliza e valida as obras vinculadas', () => {
