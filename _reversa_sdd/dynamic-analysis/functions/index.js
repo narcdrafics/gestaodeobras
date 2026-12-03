@@ -6,7 +6,7 @@ const { defineSecret } = require('firebase-functions/params');
 // firebase-admin v14 expõe as APIs de forma modular (getDatabase/getAuth).
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { getDatabase, ServerValue } = require('firebase-admin/database');
+const { getDatabase } = require('firebase-admin/database');
 const axios = require('axios');
 const { OpenAI } = require('openai');
 const fs = require('fs');
@@ -15,7 +15,7 @@ const os = require('os');
 const crypto = require('crypto');
 
 const { detectarEtapas } = require('./whatsapp/obra-etapas');
-const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO } = require('./whatsapp_auth');
+const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH } = require('./whatsapp_auth');
 const { handleKiwifyWebhook } = require('./kiwify');
 const { atualizarBillingStatesJob } = require('./billing');
 const { hasFeature } = require('./plan_features');
@@ -64,6 +64,37 @@ function formatarDataBR(isoStr) {
   const partes = isoStr.split('-');
   if (partes.length !== 3) return isoStr;
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
+}
+
+/** Extensão do arquivo temporário a partir do mime_type informado pela Meta. */
+function extensaoAudioPorMime(mime) {
+  const tipo = String(mime || '').toLowerCase();
+  if (tipo.includes('mpeg') || tipo.includes('mp3')) return 'mp3';
+  if (tipo.includes('mp4') || tipo.includes('m4a') || tipo.includes('aac')) return 'm4a';
+  if (tipo.includes('wav')) return 'wav';
+  if (tipo.includes('webm')) return 'webm';
+  return 'ogg';
+}
+
+/**
+ * A API de mídia da Meta é um endpoint de metadados: `GET /<media-id>` devolve
+ * `{ url, mime_type }`; só então a URL devolvida é baixada. A URL de download
+ * (lookaside.fbsbx.com) também é validada para não seguir um host arbitrário.
+ */
+async function resolverUrlAudio(audioUrl, token) {
+  const parsed = new URL(String(audioUrl || ''));
+  if (parsed.hostname !== DOMINIO_GRAPH) {
+    return { url: audioUrl, contentType: '' };
+  }
+  const metadados = await axios.get(audioUrl, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    timeout: 20000
+  });
+  const url = metadados.data && metadados.data.url;
+  const contentType = (metadados.data && metadados.data.mime_type) || '';
+  if (!url) throw new Error('Metadados de mídia sem URL de download.');
+  if (!urlAudioPermitida(url)) throw new Error('URL de mídia fora dos domínios permitidos.');
+  return { url, contentType };
 }
 
 function parseDataFromText(texto) {
@@ -149,14 +180,16 @@ exports.whatsappWebhook = onRequest({
 
 /**
  * Processa uma mensagem JÁ autorizada por whatsapp_auth.js.
- * `contexto.tenantId`/`contexto.user` vêm da resolução estrita feita no handler;
- * nada aqui decide permissão (Admin SDK ignoraria as rules de qualquer forma).
+ * `tenantId`/`user` vêm da resolução estrita feita no handler; nada aqui decide
+ * permissão (o Admin SDK ignoraria as rules de qualquer forma).
  */
-async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
-  console.log(`📡 Mensagem de ${From}: ${textoTarefa}`);
-  if (!From) return;
+async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, responder: responderInjetado } = {}) {
+  let textoTarefa = texto;
+  const responder = typeof responderInjetado === 'function' ? responderInjetado : responderWhatsApp;
 
-  const { tenantId, user = {} } = contexto;
+  console.log(`📡 Mensagem de ${from}: ${textoTarefa}`);
+  if (!from) return;
+
   if (!tenantId) {
     console.warn('[WhatsApp] processarMensagem chamado sem tenant autorizado.');
     return;
@@ -164,7 +197,7 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
 
   try {
     const db = getDatabase();
-    const phoneId = String(From).replace(/\D/g, '');
+    const phoneId = String(from).replace(/\D/g, '');
 
     if (audioUrl) {
       // Defesa em profundidade: o handler já validou a origem da URL.
@@ -174,15 +207,18 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
       }
       console.log('🎙️ Baixando áudio...');
       const openai = new OpenAI({ apiKey: valorSegredo(OPENAI_KEY) });
-      const response = await axios.get(audioUrl, {
+      const token = valorSegredo(META_ACCESS_TOKEN);
+      const { url: urlDownload, contentType } = await resolverUrlAudio(audioUrl, token);
+      const response = await axios.get(urlDownload, {
         responseType: 'arraybuffer',
         maxContentLength: LIMITE_AUDIO,
         maxBodyLength: LIMITE_AUDIO,
-        timeout: 20000
+        timeout: 20000,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined
       });
       const bytes = Buffer.from(response.data);
       if (bytes.length > LIMITE_AUDIO) throw new Error('Áudio excede o limite permitido.');
-      const tempFilePath = path.join(os.tmpdir(), `audio-${crypto.randomUUID()}.ogg`);
+      const tempFilePath = path.join(os.tmpdir(), `audio-${crypto.randomUUID()}.${extensaoAudioPorMime(contentType)}`);
       try {
         fs.writeFileSync(tempFilePath, bytes);
         const transcription = await openai.audio.transcriptions.create({ file: fs.createReadStream(tempFilePath), model: "whisper-1", language: "pt" });
@@ -203,7 +239,11 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
 
     if (isTextoCurto) {
       const matchTarefa = txt.replace(/^(TAREFA| TAREFAS?)\s*-?\s*/i, '').trim();
-      const matchPonto = txt.replace(/^(PONTO|PRESENÇA|ENTRADA|SAÍDA|FALTA)\s*/i, '').trim();
+      const matchPonto = txt
+        .replace(/^(PONTO|PRESENÇA|ENTRADA|SAÍDA|FALTA)\s*/i, '')
+        .replace(/\b(presente|falta|sa[ií]da|entrada|meio\s*per[ií]odo)\b/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
 
       if (txt.match(/^TAREFA\b/i) && !txtUpper.includes('LISTA')) {
         const isObra = matchTarefa.includes(' - ') ? matchTarefa.split(' - ')[0].trim() : null;
@@ -213,7 +253,18 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
         usarGPT = false;
       } else if (txtUpper.match(/^PONTO\s/i) || txtUpper.match(/^PRESEN/i)) {
         const presenca = txtUpper.includes('SAÍTA') || txtUpper.includes('SAÍDA') ? 'Saída' : txtUpper.includes('FALTA') ? 'Falta' : 'Presente';
-        dados = { intencao: 'lancar_ponto', ponto: { trabalhadores: [matchPonto || 'Equipe'], presenca, obra_nome: null } };
+        // Sintaxe: PONTO <Obra> - <nome> [e <nome>] [Presente|Falta|Saída]
+        let obraNome = null;
+        let nomesTexto = matchPonto;
+        if (matchPonto.includes(' - ')) {
+          const partes = matchPonto.split(' - ');
+          obraNome = partes[0].trim();
+          nomesTexto = partes.slice(1).join(' - ').trim();
+        }
+        const nomes = nomesTexto
+          ? nomesTexto.split(/\s*,\s*|\s+e\s+/i).map(n => n.trim()).filter(Boolean)
+          : ['Equipe'];
+        dados = { intencao: 'lancar_ponto', ponto: { trabalhadores: nomes, presenca, obra_nome: obraNome } };
         usarGPT = false;
       } else if (txtUpper === 'OI' || txtUpper === 'OLA' || txtUpper.match(/^BOM DIA/i)) {
         dados = { intencao: 'consultar' };
@@ -275,7 +326,6 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
 
     const buscarObra = async () => {
       const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome;
-      if (!nomeOuId || nomeOuId === 'nao_informada') return null;
 
       const obrasSnap = await db.ref(`tenants/${tenantId}/obras`).once('value');
       console.log(`🔍 DB path: tenants/${tenantId}/obras`);
@@ -286,6 +336,11 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
       const listaAtivas = listaObras.filter(o => o && (
         ['ativa', 'em andamento', 'planejada', 'execucao'].includes(norm(o.status))
       ));
+
+      // Sem obra na mensagem: assume a única obra ativa; com várias, pede o nome.
+      if (!nomeOuId || nomeOuId === 'nao_informada') {
+        return listaAtivas.length === 1 ? listaAtivas[0] : null;
+      }
 
       console.log(`🔍 Debug busca obra: "${nomeOuId}" | Total: ${listaObras.length} | Ativas: ${listaAtivas.length}`);
       console.log(`🔍 Obras ativas:`, listaAtivas.map(o => ({ nome: o.nome, cod: o.cod, status: o.status })));
@@ -311,7 +366,12 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
 
     if (dados.intencao === 'criar_tarefa') {
       const obraMatch = await buscarObra();
-      if (!obraMatch) { await responderWhatsApp(phoneId, `Obra "${dados.tarefa?.obra_nome}" não encontrada.`); return; }
+      if (!obraMatch) {
+        const alvo = dados.tarefa?.obra_nome;
+        const motivo = alvo ? `Obra "${alvo}" não encontrada.` : 'Não identifiquei a obra.';
+        await responder(phoneId, `${motivo}\nEnvie: TAREFA <Obra> - <descrição>`);
+        return;
+      }
       const tarefasRef = db.ref(`tenants/${tenantId}/tarefas`);
       const snapshot = await tarefasRef.once('value');
       let lista = Array.isArray(snapshot.val()) ? snapshot.val() : Object.values(snapshot.val() || {});
@@ -322,14 +382,17 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
         cod: novoCod,
         obra: obraMatch.cod || obraMatch._id,
         desc: dados.tarefa.titulo,
-        etapa: melhorEtapa?.etapa || null,
-        etapaCodigo: melhorEtapa?.codigo || null,
-        frente: melhorEtapa?.frente || null,
-        prioridade: melhorEtapa?.prioridade || 'Média',
+        etapa: melhorEtapa?.etapa || '',
+        etapaCodigo: melhorEtapa?.codigo || '',
+        frente: melhorEtapa?.frente || '',
+        prior: melhorEtapa?.prioridade || 'Média',
         resp: 'Equipe',
         status: 'Pendente',
+        criacao: dataHojeBR,
+        prazo: '',
+        conclusao: '',
+        perc: 0,
         criadoPor: user?.nome || 'WhatsApp',
-        criadoEm: ServerValue.TIMESTAMP,
         origem: 'WhatsApp'
       };
       lista.push(tarefaData);
@@ -337,11 +400,16 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
 
       const etapaInfo = melhorEtapa ? `\n📂 ${melhorEtapa.etapa} | 🔨 ${melhorEtapa.frente} | ${melhorEtapa.prioridade}` : '';
       const msgSucesso = `🎯 *Tarefa Registrada!* \n\n📋 *O que:* ${dados.tarefa.titulo}\n🏗️ *Obra:* ${obraMatch.nome.trim()}${etapaInfo}\n\nJá está no painel! ✅`;
-      await responderWhatsApp(phoneId, msgSucesso);
+      await responder(phoneId, msgSucesso);
 
     } else if (dados.intencao === 'lancar_ponto') {
       const obraMatch = await buscarObra();
-      if (!obraMatch) { await responderWhatsApp(phoneId, `Obra "${dados.ponto?.obra_nome}" não identificada.`); return; }
+      if (!obraMatch) {
+        const alvo = dados.ponto?.obra_nome;
+        const motivo = alvo ? `Obra "${alvo}" não identificada.` : 'Não identifiquei a obra.';
+        await responder(phoneId, `${motivo}\nEnvie: PONTO <Obra> - <nome> Presente`);
+        return;
+      }
 
       const trabSnap = await db.ref(`tenants/${tenantId}/trabalhadores`).once('value');
       const trabalhadores = trabSnap.val() || [];
@@ -393,14 +461,33 @@ async function processarMensagem(From, textoTarefa, audioUrl, contexto = {}) {
         });
       }
       const dataFmt = formatarDataBR(dataLanc);
-      await responderWhatsApp(phoneId, `📋 Presença — ${dataFmt}:\n${resultados.join('\n')}`);
+      await responder(phoneId, `📋 Presença — ${dataFmt}:\n${resultados.join('\n')}`);
+    } else if (dados.intencao === 'consultar_ponto') {
+      const presencaSnap = await db.ref(`tenants/${tenantId}/presenca`).once('value');
+      const registros = presencaSnap.val() || [];
+      const lista = Array.isArray(registros) ? registros : Object.values(registros);
+      const doDia = lista.filter(r => r && r.data === dataHojeBR);
+      const dataFmt = formatarDataBR(dataHojeBR);
+      const msg = doDia.length
+        ? `📋 *Presença hoje (${dataFmt})*\n` + doDia.map(r =>
+            `• ${r.nome || '—'} — ${r.presenca || 'Presente'}${r.obra ? ` (${r.obra})` : ''}`).join('\n')
+        : `📋 Nenhuma presença lançada hoje (${dataFmt}).`;
+      await responder(phoneId, msg);
     } else if (dados.intencao === 'consultar') {
-      await processarConsultaGeral(phoneId, tenantId, user);
+      await processarConsultaGeral(phoneId, tenantId, user, responder);
     }
   } catch (err) {
     console.error('Erro:', err);
-    await responderWhatsApp(From, 'Erro no servidor.');
+    await responder(from, 'Erro no servidor.');
   }
+}
+
+/** A Graph API exige o número no formato E.164, sem o `+`. */
+function telefoneE164(valor) {
+  let digitos = String(valor == null ? '' : valor).replace(/\D/g, '');
+  if (!digitos) return '';
+  if (digitos.length === 10 || digitos.length === 11) digitos = '55' + digitos;
+  return digitos;
 }
 
 async function responderWhatsApp(para, msg) {
@@ -417,13 +504,19 @@ async function responderWhatsApp(para, msg) {
     return;
   }
 
+  const destino = telefoneE164(para);
+  if (!destino) {
+    console.warn('⚠️ Destino de WhatsApp inválido:', para);
+    return;
+  }
+
   let payload = null;
   try {
     const cleanPhoneId = phoneNumberId.trim();
     const url = `https://graph.facebook.com/v20.0/${cleanPhoneId}/messages`;
     payload = {
       messaging_product: "whatsapp",
-      to: para.trim(),
+      to: destino,
       type: "text",
       text: { body: msg }
     };
@@ -475,21 +568,26 @@ exports.dailyReport = onSchedule({
 
       console.log(`📊 Gerando relatório para tenant: ${tenantId} (${tenant.nome || 'Sem nome'})`);
 
-      const [pontoSnap, tarefasSnap] = await Promise.all([
+      const [presencaSnap, pontoSnap, tarefasSnap] = await Promise.all([
+        db.ref(`tenants/${tenantId}/presenca`).once('value'),
+        // Formato legado: mantido como fallback para instalações antigas.
         db.ref(`tenants/${tenantId}/ponto/${hoje}`).once('value'),
         db.ref(`tenants/${tenantId}/tarefas`).once('value')
       ]);
 
-      const ponto = Object.values(pontoSnap.val() || {});
+      let ponto = Object.values(presencaSnap.val() || {}).filter(p => p && p.data === hoje);
+      if (ponto.length === 0) ponto = Object.values(pontoSnap.val() || {});
       const tarefas = Object.values(tarefasSnap.val() || {});
 
-      const presentes = ponto.filter(p => p.entrada && !p.falta).length;
-      const ausentes = ponto.filter(p => p.falta).length;
+      const presentes = ponto.filter(p => !p.falta &&
+        (/presente|meio/i.test(p.presenca || '') || (!p.presenca && p.entrada))).length;
+      const ausentes = ponto.filter(p => p.falta === true || /falta/i.test(p.presenca || '')).length;
       const totalPessoal = ponto.length;
 
-      const concluidasHoje = tarefas.filter(t => t.status === 'Concluída' && t.concluidaEm?.startsWith(hoje)).length;
+      const concluidasHoje = tarefas.filter(t => t.status === 'Concluída' &&
+        (t.conclusao === hoje || String(t.concluidaEm || '').startsWith(hoje))).length;
       const pendentes = tarefas.filter(t => t.status === 'Pendente').length;
-      const atrasadas = tarefas.filter(t => t.status === 'Pendente' && t.prazo < hoje).length;
+      const atrasadas = tarefas.filter(t => t.status === 'Pendente' && t.prazo && t.prazo < hoje).length;
 
       const msg = `📊 *Relatório Diário — ${tenant.nome || 'Obra Real'}*\n` +
         `📅 Data: ${formatarDataBR(hoje)}\n\n` +
@@ -512,7 +610,7 @@ exports.dailyReport = onSchedule({
 });
 
 
-async function processarConsultaGeral(para, tenantId, user) {
+async function processarConsultaGeral(para, tenantId, user, responder = responderWhatsApp) {
   const db = getDatabase();
   const hoje = getHojeBR();
 
@@ -534,7 +632,7 @@ async function processarConsultaGeral(para, tenantId, user) {
 
   const msg = `👋 *Olá!* ${user?.nome || ''}\n\n📅 *${hoje}*\n\n🏗️ *${nomeObra}*\n\n👷 *Presentes:* ${presentes}\n❌ *Faltas:* ${faltantes}\n📋 *Tarefas abertas:* ${tarefasPendentes}\n\nUse:\n• *TAREFA* - listar tarefas\n• *PONTO* - lancar ponto\n• *MENU* - ver opcoes`;
 
-  await responderWhatsApp(para, msg);
+  await responder(para, msg);
 }
 
 

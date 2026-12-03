@@ -20,7 +20,11 @@
 
 const crypto = require('crypto');
 
+const { hasFeature, normalizarPlano } = require('./plan_features');
+
 const DOMINIO_GRAPH = 'graph.facebook.com';
+// Host para onde a Meta redireciona o download da mídia após os metadados.
+const DOMINIO_MIDIA = 'lookaside.fbsbx.com';
 const LIMITE_AUDIO = 8 * 1024 * 1024; // 8 MB: suficiente para áudio de 2 min.
 
 /** Comparação em tempo constante, com hash prévio para esconder o tamanho. */
@@ -53,6 +57,48 @@ function normalizarTelefone(valor) {
 }
 
 /**
+ * Variantes de um celular brasileiro. Dependendo do cadastro na operadora e do
+ * WhatsApp, o MESMO número chega com ou sem o nono dígito (ex.: 98 8498-6360 e
+ * 98 98498-6360). Comparar as duas formas evita bloquear quem cadastrou certo.
+ * Só gera a variante quando o assinante parece celular (começa em 6-9), para
+ * não confundir telefone fixo com número móvel.
+ */
+function variantesTelefone(valor) {
+  const numero = normalizarTelefone(valor);
+  if (!numero) return [];
+  const variantes = [numero];
+  const assinante = numero.slice(2);
+  if (numero.length === 10 && /^[6-9]/.test(assinante)) {
+    variantes.push(numero.slice(0, 2) + '9' + assinante);
+  } else if (numero.length === 11 && assinante.charAt(0) === '9' && /^[6-9]/.test(assinante.slice(1))) {
+    // Só remove o nono dígito quando o resultado continua parecendo celular.
+    // Sem isso, um fixo 98 3333-4444 casaria com o celular 98 93333-4444.
+    variantes.push(numero.slice(0, 2) + assinante.slice(1));
+  }
+  return variantes;
+}
+
+/**
+ * Normaliza `telefonesPermitidos`, que o painel grava em formatos variados:
+ * array, string separada por vírgula/ponto-e-vírgula/quebra de linha, ou um
+ * único número formatado. Sem isso, "11999999999, 11888888888" virava um
+ * número de 22 dígitos e nunca casava com ninguém.
+ */
+function normalizarListaTelefones(valor) {
+  if (valor == null) return [];
+  const itens = (Array.isArray(valor) ? valor : [valor]).flat(Infinity);
+  const numeros = [];
+  for (const item of itens) {
+    if (item == null) continue;
+    for (const parte of String(item).split(/[,;\n]+/)) {
+      const numero = normalizarTelefone(parte);
+      if (numero) numeros.push(numero);
+    }
+  }
+  return numeros;
+}
+
+/**
  * Confere se o payload veio da WABA e do número configurados no servidor.
  * Valores não configurados são ignorados (compatibilidade com instalações
  * antigas), mas valores configurados são obrigatórios e exatos.
@@ -74,12 +120,12 @@ function extrairMensagem(body) {
       const value = mudanca && mudanca.value;
       const msg = value && Array.isArray(value.messages) ? value.messages[0] : null;
       if (!msg || !msg.from) continue;
-      const audio = Array.isArray(msg.audio) ? msg.audio[0] : null;
+      const audio = Array.isArray(msg.audio) ? msg.audio[0] : (msg.audio || null);
       return {
         from: String(msg.from),
         msgId: msg.id ? String(msg.id) : '',
         texto: (msg.text && msg.text.body) || (msg.button && msg.button.text) || '',
-        audioUrl: audio && audio.id ? `https://${DOMINIO_GRAPH}/${encodeURIComponent(audio.id)}` : null,
+        audioUrl: audio && audio.id ? `https://${DOMINIO_GRAPH}/v20.0/${encodeURIComponent(audio.id)}` : null,
         entryId: entry.id,
         value
       };
@@ -88,12 +134,13 @@ function extrairMensagem(body) {
   return null;
 }
 
-/** URL de mídia precisa ser o domínio da Graph API — nunca um host arbitrário. */
+/** URL de mídia precisa estar nos domínios da Meta — nunca um host arbitrário. */
 function urlAudioPermitida(url) {
   try {
     const parsed = new URL(String(url || ''));
+    const host = parsed.hostname;
     return parsed.protocol === 'https:' &&
-      (parsed.hostname === DOMINIO_GRAPH || parsed.hostname.endsWith('.fbcdn.net'));
+      (host === DOMINIO_GRAPH || host === DOMINIO_MIDIA || host.endsWith('.fbcdn.net'));
   } catch (_) {
     return false;
   }
@@ -105,8 +152,8 @@ function urlAudioPermitida(url) {
  * diferentes é ambiguidade e deve ser rejeitada — nunca escolher o primeiro.
  */
 async function autorizarRemetente(db, { from }) {
-  const chave = normalizarTelefone(from);
-  if (!chave) return { ok: false, motivo: 'telefone_invalido' };
+  const chaves = new Set(variantesTelefone(from));
+  if (!chaves.size) return { ok: false, motivo: 'telefone_invalido' };
 
   const usersSnap = await db.ref('users').once('value');
   const users = usersSnap.val() || {};
@@ -114,8 +161,11 @@ async function autorizarRemetente(db, { from }) {
   for (const email in users) {
     const u = users[email];
     if (!u || !u.tenantId) continue;
-    const ids = [u.whatsappId, u.telefone].map(normalizarTelefone).filter(Boolean);
-    if (ids.includes(chave)) candidatos.push({ tenantId: String(u.tenantId), user: u });
+    const ids = [u.whatsappId, u.telefone]
+      .reduce((todos, bruto) => todos.concat(variantesTelefone(bruto)), []);
+    if (ids.some((id) => chaves.has(id))) {
+      candidatos.push({ tenantId: String(u.tenantId), user: u });
+    }
   }
   if (candidatos.length > 0) {
     const tenants = new Set(candidatos.map((c) => c.tenantId));
@@ -128,8 +178,9 @@ async function autorizarRemetente(db, { from }) {
   const permitidos = [];
   for (const [tid, tenant] of Object.entries(tenants)) {
     const bruto = tenant && tenant.config && tenant.config.telefonesPermitidos;
-    const lista = bruto == null ? [] : [bruto].flat();
-    if (lista.some((t) => normalizarTelefone(t) === chave)) permitidos.push(String(tid));
+    const encontrado = normalizarListaTelefones(bruto)
+      .some((numero) => variantesTelefone(numero).some((v) => chaves.has(v)));
+    if (encontrado) permitidos.push(String(tid));
   }
   if (permitidos.length === 1) {
     return { ok: true, tenantId: permitidos[0], user: null, origem: 'telefonesPermitidos' };
@@ -151,6 +202,32 @@ function verificarEstado(user, tenant) {
     return { ok: false, motivo: 'usuario_inativo' };
   }
   return { ok: true };
+}
+
+/** O trial venceu e o tenant ainda não fez upgrade. */
+function trialEncerrado(tenant) {
+  if (!tenant || normalizarPlano(tenant.plano) !== 'free_trial') return false;
+  const expiracao = Number(tenant.trialExpiracao);
+  return expiracao > 0 && Date.now() >= expiracao;
+}
+
+/**
+ * Registra a última mensagem recebida por número, para o painel do cliente
+ * conseguir testar o cadastro ("envie OI e verifique o recebimento").
+ * Falhas aqui nunca podem derrubar o webhook.
+ */
+async function registrarAtividade(db, tenantId, telefone, status, extra = {}) {
+  const numero = normalizarTelefone(telefone);
+  if (!db || !tenantId || !numero) return;
+  try {
+    await db.ref(`whatsapp_atividade/${tenantId}/${numero}`).update({
+      ultimaMensagemEm: Date.now(),
+      ultimoStatus: String(status || '').slice(0, 40),
+      ...extra
+    });
+  } catch (err) {
+    console.warn('[WhatsApp] Falha ao registrar atividade:', err && (err.message || err));
+  }
 }
 
 function chaveDedup(msgId) {
@@ -205,9 +282,23 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
   }
 
   const mensagem = extrairMensagem(req.body);
-  if (!mensagem) return res.status(404).send('Not Found');
+  if (!mensagem) {
+    // Callbacks de status (entregue/lido) não têm `messages`: responder 200
+    // evita que a Meta fique reenviando um evento que não é para o bot.
+    if (req.body && req.body.object === 'whatsapp_business_account') {
+      return res.status(200).send('EVENT_IGNORED');
+    }
+    return res.status(404).send('Not Found');
+  }
   if (!validarOrigem(mensagem.entryId, mensagem.value, { wabaId, phoneNumberId })) {
-    console.warn('[WhatsApp] Origem (WABA/phone_number_id) não confere.');
+    // IDs de WABA/número são identificadores públicos de configuração (não são
+    // tokens): logá-los permite corrigir a config sem adivinhar qual está errada.
+    const recebido = mensagem.value && mensagem.value.metadata && mensagem.value.metadata.phone_number_id;
+    console.warn(
+      `[WhatsApp] Origem não confere. ` +
+      `recebido{waba:${mensagem.entryId || '-'}, telefone:${recebido || '-'}} ` +
+      `esperado{waba:${wabaId || '(livre)'}, telefone:${phoneNumberId || '(livre)'}}`
+    );
     return res.status(403).send('Origin not allowed');
   }
 
@@ -218,17 +309,19 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
   }
 
   let respondido = false;
+  let autorizacao = null;
   try {
-    const autorizacao = await autorizarRemetente(db, { from: mensagem.from });
+    autorizacao = await autorizarRemetente(db, { from: mensagem.from });
     if (!autorizacao.ok) {
       console.warn(`[WhatsApp] Remetente não autorizado: ${autorizacao.motivo}`);
       if (typeof responder === 'function') {
-        await responder(normalizarTelefone(mensagem.from) || mensagem.from,
-          'Número não autorizado. Fale com o administrador.');
+        await responder(mensagem.from, 'Número não autorizado. Fale com o administrador.');
         respondido = true;
       }
       await concluirMensagem(reserva.ref, 'rejected');
-      return res.status(403).send('Forbidden');
+      // 200: já respondemos e a rejeição é permanente; 4xx faria a Meta reenviar
+      // o mesmo evento por dias, repetindo a mensagem de bloqueio.
+      return res.status(200).send('UNAUTHORIZED');
     }
 
     const tenantSnap = await db.ref(`tenants/${autorizacao.tenantId}`).once('value');
@@ -236,18 +329,60 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
     const estado = verificarEstado(autorizacao.user, tenant);
     if (!estado.ok) {
       console.warn(`[WhatsApp] Tenant/usuário bloqueado: ${estado.motivo} (${autorizacao.tenantId})`);
+      await registrarAtividade(db, autorizacao.tenantId, mensagem.from, estado.motivo, {
+        origem: autorizacao.origem
+      });
+      if (typeof responder === 'function') {
+        const texto = estado.motivo === 'usuario_inativo'
+          ? 'Seu usuário está bloqueado para usar o WhatsApp. Fale com o administrador.'
+          : 'A automação no WhatsApp está suspensa porque o plano ou o período de teste da empresa não está ativo. Fale com o administrador para regularizar.';
+        await responder(mensagem.from, texto);
+        respondido = true;
+      }
       await concluirMensagem(reserva.ref, 'rejected');
-      return res.status(403).send('Forbidden');
+      // Rejeição permanente: 200 evita reenvios da Meta por dias.
+      return res.status(200).send('TENANT_BLOCKED');
+    }
+
+    // Automação no WhatsApp é recurso dos planos Pro e superiores. No teste
+    // grátis ela funciona como prévia e é suspensa ao vencer o trial.
+    if (!hasFeature('whatsapp.automacao', tenant.plano, tenant)) {
+      const venceu = trialEncerrado(tenant);
+      console.warn(
+        `[WhatsApp] Plano sem automação: ${tenant.plano || 'sem_plano'}` +
+        `${venceu ? ' (trial encerrado)' : ''} (${autorizacao.tenantId})`
+      );
+      await registrarAtividade(
+        db, autorizacao.tenantId, mensagem.from, venceu ? 'trial_encerrado' : 'plano_bloqueado',
+        { origem: autorizacao.origem }
+      );
+      if (typeof responder === 'function') {
+        await responder(
+          mensagem.from,
+          venceu
+            ? 'Seu período de teste terminou. A automação no WhatsApp é exclusiva dos planos Pro e superiores. Faça upgrade para continuar usando o bot.'
+            : 'A automação no WhatsApp está disponível nos planos Pro e superiores. Fale com o administrador para fazer upgrade.'
+        );
+        respondido = true;
+      }
+      await concluirMensagem(reserva.ref, 'rejected');
+      return res.status(200).send(venceu ? 'TRIAL_EXPIRED' : 'PLAN_NOT_ALLOWED');
     }
 
     if (mensagem.audioUrl && !urlAudioPermitida(mensagem.audioUrl)) {
       console.warn('[WhatsApp] URL de áudio rejeitada (host não permitido).');
+      await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'audio_invalido', {
+        origem: autorizacao.origem
+      });
       await concluirMensagem(reserva.ref, 'rejected');
       return res.status(400).send('Invalid audio URL');
     }
 
     // ACK somente depois de processar: falha devolve 5xx para a Meta reenviar
     // (a reserva é liberada no catch, então o retry não cai em DUPLICATE).
+    await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'recebida', {
+      origem: autorizacao.origem
+    });
     await processar({
       from: mensagem.from,
       texto: mensagem.texto,
@@ -255,16 +390,23 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
       tenantId: autorizacao.tenantId,
       user: autorizacao.user || {}
     });
+    await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'processada', {
+      origem: autorizacao.origem
+    });
     await concluirMensagem(reserva.ref, 'done');
     return res.status(200).send('OK');
   } catch (err) {
     console.error('[WhatsApp] Erro no processamento:', err);
+    if (autorizacao && autorizacao.ok) {
+      await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'erro', {
+        origem: autorizacao.origem
+      });
+    }
     if (reserva.ref && typeof reserva.ref.remove === 'function') {
       try { await reserva.ref.remove(); } catch (_) { /* reserva expira por TTL */ }
     }
     if (!respondido && typeof responder === 'function') {
-      await responder(normalizarTelefone(mensagem.from) || mensagem.from, 'Erro no servidor.')
-        .catch(() => {});
+      await responder(mensagem.from, 'Erro no servidor.').catch(() => {});
     }
     return res.status(500).send('Internal error');
   }
@@ -275,11 +417,15 @@ module.exports = {
   validarVerifyToken,
   validarAssinatura,
   normalizarTelefone,
+  variantesTelefone,
+  normalizarListaTelefones,
   validarOrigem,
   extrairMensagem,
   urlAudioPermitida,
   autorizarRemetente,
   verificarEstado,
+  trialEncerrado,
+  registrarAtividade,
   chaveDedup,
   reservarMensagem,
   handleWhatsappWebhook,

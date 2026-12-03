@@ -7,6 +7,7 @@
 const { EMAIL_MESTRA, chaveEmail, emailNormalizado, normalizarRole } = require('./claims');
 const { validarCorpo, hashIp, consumirCota } = require('./abuso');
 const { ACOES_DESTRUTIVAS, contextoRequisicao, registrar, reservarOperacao, liberarOperacao } = require('./auditoria');
+const { acoesWhatsapp } = require('./whatsapp_config');
 
 const ROLES_TENANT = new Set(['admin', 'rh', 'engenheiro', 'encarregado', 'comprador', 'pendente']);
 const ROLES_MASTER = new Set([...ROLES_TENANT, 'super_admin', 'desativado', 'bloqueado']);
@@ -347,7 +348,9 @@ async function acaoRemoverUsuario({ db, auth }, dados, chamador) {
 
 const ACOES = {
   definir_cargo: acaoDefinirCargo,
-  remover_usuario: acaoRemoverUsuario
+  remover_usuario: acaoRemoverUsuario,
+  // Cadastro self-service dos números de WhatsApp (mesma autenticação admin).
+  ...acoesWhatsapp
 };
 
 async function handleCargoRequest(req, res, options) {
@@ -368,7 +371,10 @@ async function handleCargoRequest(req, res, options) {
     await consumirCota(options.db, `cargo:uid:${chamador.uid}`, 60, 60 * 1000);
 
     acao = String(dados.acao || '').slice(0, 64);
-    alvo = String(dados.email || dados.uid || '').slice(0, 300);
+    alvo = String(
+      dados.email || dados.uid || dados.telefone ||
+      (Array.isArray(dados.telefones) ? dados.telefones.join(',') : '') || ''
+    ).slice(0, 300);
     if (!Object.prototype.hasOwnProperty.call(ACOES, acao)) {
       throw erro(400, 'acao_invalida', 'Ação não reconhecida.');
     }
