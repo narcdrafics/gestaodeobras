@@ -241,6 +241,53 @@ describe('WhatsApp — autorização de tenant', () => {
     expect(outro.ok).toBe(false);
   });
 
+  it('casa o nono dígito do celular nos dois sentidos', async () => {
+    // Cadastro com 9 dígitos (98 98498-6360), Meta entrega sem (98 8498-6360).
+    const cadastroComNove = criarDb({
+      users: {},
+      tenants: {
+        epsilon: {
+          status: 'ativo',
+          billingState: 'ativo',
+          config: { telefonesPermitidos: ['98984986360'] }
+        }
+      }
+    });
+    const semNove = await autorizarRemetente(cadastroComNove, { from: '559884986360' });
+    expect(semNove.ok).toBe(true);
+    expect(semNove.tenantId).toBe('epsilon');
+
+    // Cadastro sem 9 dígitos (98 8498-6360), Meta entrega com (98 98498-6360).
+    const cadastroSemNove = criarDb({
+      users: {},
+      tenants: {
+        zeta: {
+          status: 'ativo',
+          billingState: 'ativo',
+          config: { telefonesPermitidos: ['9884986360'] }
+        }
+      }
+    });
+    const comNove = await autorizarRemetente(cadastroSemNove, { from: '5598984986360' });
+    expect(comNove.ok).toBe(true);
+    expect(comNove.tenantId).toBe('zeta');
+  });
+
+  it('não confunde telefone fixo com a variante de celular', async () => {
+    const fixo = criarDb({
+      users: {},
+      tenants: {
+        eta: {
+          status: 'ativo',
+          billingState: 'ativo',
+          config: { telefonesPermitidos: ['9833334444'] }
+        }
+      }
+    });
+    const celularDiferente = await autorizarRemetente(fixo, { from: '5598933334444' });
+    expect(celularDiferente.ok).toBe(false);
+  });
+
   it('bloqueia tenant e usuário inativos/bloqueados', () => {
     const dono = { status: 'inativo' };
     const tenant = { status: 'ativo', billingState: 'ativo' };

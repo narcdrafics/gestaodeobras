@@ -16,6 +16,7 @@
 
 const {
   normalizarTelefone,
+  variantesTelefone,
   normalizarListaTelefones,
   verificarEstado,
   trialEncerrado
@@ -43,6 +44,18 @@ function formatarTelefone(numero) {
 
 function e164(numero) {
   return `55${String(numero || '').replace(/\D/g, '')}`;
+}
+
+/**
+ * Compara dois números tolerando a variação do nono dígito do celular. É o que
+ * evita o falso "não cadastrado" quando a operadora entrega 98 8498-6360 e o
+ * painel guardou 98 98498-6360 (ou vice-versa).
+ */
+function mesmoNumero(a, b) {
+  const variantesA = variantesTelefone(a);
+  if (!variantesA.length) return false;
+  const variantesB = new Set(variantesTelefone(b));
+  return variantesA.some((numero) => variantesB.has(numero));
 }
 
 function lerTelefones(tenant) {
@@ -101,7 +114,7 @@ function statusDoPlano(tenant) {
   };
 }
 
-/** Mapa número normalizado -> usuários que o declaram (qualquer tenant). */
+/** Mapa número normalizado (e variante do 9º dígito) -> usuários. */
 async function mapaUsuarios(db) {
   const snap = await db.ref('users').once('value');
   const users = (snap && typeof snap.val === 'function' ? snap.val() : null) || {};
@@ -109,15 +122,15 @@ async function mapaUsuarios(db) {
   for (const [email, user] of Object.entries(users)) {
     if (!user || !user.tenantId) continue;
     for (const bruto of [user.whatsappId, user.telefone]) {
-      const numero = normalizarTelefone(bruto);
-      if (!numero) continue;
-      if (!mapa.has(numero)) mapa.set(numero, []);
-      mapa.get(numero).push({
-        tenantId: String(user.tenantId),
-        email,
-        nome: user.nome || user.name || '',
-        status: user.status || 'ativo'
-      });
+      for (const numero of variantesTelefone(bruto)) {
+        if (!mapa.has(numero)) mapa.set(numero, []);
+        mapa.get(numero).push({
+          tenantId: String(user.tenantId),
+          email,
+          nome: user.nome || user.name || '',
+          status: user.status || 'ativo'
+        });
+      }
     }
   }
   return mapa;
@@ -135,7 +148,7 @@ function conflitoDoNumero(numero, tenantId, usuarios, tenants) {
   }
   for (const [outroId, outro] of Object.entries(tenants || {})) {
     if (outroId === tenantId) continue;
-    if (lerTelefones(outro).includes(numero)) {
+    if (lerTelefones(outro).some((salvo) => mesmoNumero(salvo, numero))) {
       return { tipo: 'allowlist', tenantId: outroId };
     }
   }
@@ -164,7 +177,7 @@ function normalizarEntrada(entrada) {
         if (invalidos.length < 10) invalidos.push(bruto.slice(0, 40));
         continue;
       }
-      if (!numeros.includes(numero)) numeros.push(numero);
+      if (!numeros.some((existente) => mesmoNumero(existente, numero))) numeros.push(numero);
     }
   }
   return { numeros, invalidos };
@@ -276,8 +289,17 @@ async function acaoTestar({ db }, dados, chamador) {
   const { usuarios, tenants } = await carregarMapas(db);
   const atividade = {};
   for (const numero of alvos) {
-    const snap = await db.ref(`whatsapp_atividade/${tenantId}/${numero}`).once('value');
-    atividade[numero] = snap && typeof snap.val === 'function' ? snap.val() : null;
+    // A atividade é gravada com o número exatamente como chegou da Meta; pode
+    // estar na variante sem o nono dígito. Consulta todas e usa a mais recente.
+    let registro = null;
+    for (const variante of variantesTelefone(numero)) {
+      const snap = await db.ref(`whatsapp_atividade/${tenantId}/${variante}`).once('value');
+      const valor = snap && typeof snap.val === 'function' ? snap.val() : null;
+      if (valor && (!registro || Number(valor.ultimaMensagemEm) > Number(registro.ultimaMensagemEm))) {
+        registro = valor;
+      }
+    }
+    atividade[numero] = registro;
   }
 
   const plano = statusDoPlano(tenant);
@@ -285,7 +307,7 @@ async function acaoTestar({ db }, dados, chamador) {
     const usuariosDoNumero = usuarios.get(numero) || [];
     const usuarioMesmoTenant = usuariosDoNumero.find((u) => u.tenantId === tenantId) || null;
     const conflito = conflitoDoNumero(numero, tenantId, usuarios, tenants);
-    const cadastrado = salvos.includes(numero);
+    const cadastrado = salvos.some((salvo) => mesmoNumero(salvo, numero));
     const autorizado = !conflito && (cadastrado || !!usuarioMesmoTenant);
     const contaPermite = verificarEstado(
       usuarioMesmoTenant ? { status: usuarioMesmoTenant.status } : null,

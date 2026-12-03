@@ -201,6 +201,37 @@ describe('WhatsApp — cadastro de números', () => {
     });
   });
 
+  it('reconhece o cadastro quando o nono dígito diverge', async () => {
+    const db = criarDb(estadoBase());
+    db.dados.tenants.alpha.config.telefonesPermitidos = ['98984986360'];
+    // A Meta entrega o mesmo celular sem o nono dígito.
+    db.dados.whatsapp_atividade = {
+      alpha: {
+        9884986360: { ultimaMensagemEm: AGORA, ultimoStatus: 'processada' }
+      }
+    };
+
+    const dados = await acoesWhatsapp.whatsapp_testar(
+      { db }, { telefone: '559884986360' }, CHAMADOR
+    );
+    expect(dados.resultados[0]).toMatchObject({
+      cadastrado: true,
+      autorizado: true,
+      pronto: true,
+      ultimaMensagemEm: AGORA,
+      ultimoStatus: 'processada'
+    });
+  });
+
+  it('não grava o mesmo celular duas vezes com e sem o nono dígito', async () => {
+    const db = criarDb(estadoBase());
+    const dados = await acoesWhatsapp.whatsapp_salvar(
+      { db }, { telefones: ['98984986360', '559884986360'] }, CHAMADOR
+    );
+    expect(dados.telefones).toHaveLength(1);
+    expect(db.dados.tenants.alpha.config.telefonesPermitidos).toHaveLength(1);
+  });
+
   it('aponta número não cadastrado quando o teste é feito antes de salvar', async () => {
     const db = criarDb(estadoBase());
 

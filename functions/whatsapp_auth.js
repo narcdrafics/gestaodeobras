@@ -57,6 +57,28 @@ function normalizarTelefone(valor) {
 }
 
 /**
+ * Variantes de um celular brasileiro. Dependendo do cadastro na operadora e do
+ * WhatsApp, o MESMO número chega com ou sem o nono dígito (ex.: 98 8498-6360 e
+ * 98 98498-6360). Comparar as duas formas evita bloquear quem cadastrou certo.
+ * Só gera a variante quando o assinante parece celular (começa em 6-9), para
+ * não confundir telefone fixo com número móvel.
+ */
+function variantesTelefone(valor) {
+  const numero = normalizarTelefone(valor);
+  if (!numero) return [];
+  const variantes = [numero];
+  const assinante = numero.slice(2);
+  if (numero.length === 10 && /^[6-9]/.test(assinante)) {
+    variantes.push(numero.slice(0, 2) + '9' + assinante);
+  } else if (numero.length === 11 && assinante.charAt(0) === '9' && /^[6-9]/.test(assinante.slice(1))) {
+    // Só remove o nono dígito quando o resultado continua parecendo celular.
+    // Sem isso, um fixo 98 3333-4444 casaria com o celular 98 93333-4444.
+    variantes.push(numero.slice(0, 2) + assinante.slice(1));
+  }
+  return variantes;
+}
+
+/**
  * Normaliza `telefonesPermitidos`, que o painel grava em formatos variados:
  * array, string separada por vírgula/ponto-e-vírgula/quebra de linha, ou um
  * único número formatado. Sem isso, "11999999999, 11888888888" virava um
@@ -130,8 +152,8 @@ function urlAudioPermitida(url) {
  * diferentes é ambiguidade e deve ser rejeitada — nunca escolher o primeiro.
  */
 async function autorizarRemetente(db, { from }) {
-  const chave = normalizarTelefone(from);
-  if (!chave) return { ok: false, motivo: 'telefone_invalido' };
+  const chaves = new Set(variantesTelefone(from));
+  if (!chaves.size) return { ok: false, motivo: 'telefone_invalido' };
 
   const usersSnap = await db.ref('users').once('value');
   const users = usersSnap.val() || {};
@@ -139,8 +161,11 @@ async function autorizarRemetente(db, { from }) {
   for (const email in users) {
     const u = users[email];
     if (!u || !u.tenantId) continue;
-    const ids = [u.whatsappId, u.telefone].map(normalizarTelefone).filter(Boolean);
-    if (ids.includes(chave)) candidatos.push({ tenantId: String(u.tenantId), user: u });
+    const ids = [u.whatsappId, u.telefone]
+      .reduce((todos, bruto) => todos.concat(variantesTelefone(bruto)), []);
+    if (ids.some((id) => chaves.has(id))) {
+      candidatos.push({ tenantId: String(u.tenantId), user: u });
+    }
   }
   if (candidatos.length > 0) {
     const tenants = new Set(candidatos.map((c) => c.tenantId));
@@ -153,7 +178,9 @@ async function autorizarRemetente(db, { from }) {
   const permitidos = [];
   for (const [tid, tenant] of Object.entries(tenants)) {
     const bruto = tenant && tenant.config && tenant.config.telefonesPermitidos;
-    if (normalizarListaTelefones(bruto).includes(chave)) permitidos.push(String(tid));
+    const encontrado = normalizarListaTelefones(bruto)
+      .some((numero) => variantesTelefone(numero).some((v) => chaves.has(v)));
+    if (encontrado) permitidos.push(String(tid));
   }
   if (permitidos.length === 1) {
     return { ok: true, tenantId: permitidos[0], user: null, origem: 'telefonesPermitidos' };
@@ -390,6 +417,7 @@ module.exports = {
   validarVerifyToken,
   validarAssinatura,
   normalizarTelefone,
+  variantesTelefone,
   normalizarListaTelefones,
   validarOrigem,
   extrairMensagem,
