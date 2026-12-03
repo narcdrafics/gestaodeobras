@@ -3335,6 +3335,103 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   #lote-custom-dates .btn { margin-top: 0 !important; }
 }
 
+/* Fechamento de folha (lote): no celular as linhas viram cards compactos,
+   sem rolagem horizontal, e as datas ficam em um resumo expansível. */
+.lote-datas summary {
+  list-style: none; cursor: pointer; color: var(--accent);
+  white-space: nowrap; font-weight: 600;
+}
+.lote-datas summary::-webkit-details-marker { display: none; }
+.lote-datas summary::before { content: "▸ "; }
+.lote-datas[open] summary::before { content: "▾ "; }
+.lote-datas-list {
+  margin-top: 3px; font-size: 11px; line-height: 1.5; color: var(--text2);
+}
+.lote-trab-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.lote-funcao { white-space: nowrap; }
+.lote-dias-badge { white-space: nowrap; }
+
+@media (max-width: 768px) {
+  .lote-table-wrap {
+    max-height: none !important; overflow: visible !important;
+    border: 0; background: transparent;
+  }
+  .lote-table-wrap table,
+  .lote-table-wrap tbody { display: block; width: 100%; }
+  .lote-table-wrap table {
+    min-width: 0; margin: 0; border-collapse: separate; border-spacing: 0;
+  }
+  .lote-table-wrap thead { display: none; }
+
+  .lote-table-wrap tbody tr.lote-row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check nome nome valor"
+      "check nome nome acoes"
+      "check obra diarias forma";
+    align-items: center;
+    gap: 2px 10px;
+    width: 100%; box-sizing: border-box;
+    margin: 0 0 10px; padding: 12px;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 12px; overflow: visible;
+  }
+  .lote-table-wrap tbody tr:not(.lote-row) {
+    display: block; width: 100%; box-sizing: border-box;
+    margin: 0; padding: 0; background: var(--bg2);
+    border: 1px solid var(--border); border-radius: 12px;
+  }
+  .lote-table-wrap tbody td,
+  .lote-table-wrap tbody td:last-child {
+    display: block; width: auto; min-height: 0; box-sizing: border-box;
+    padding: 0; border: 0; background: transparent; position: static;
+    text-align: left; word-break: normal;
+  }
+  .lote-table-wrap tbody tr:not(.lote-row) td {
+    display: block; width: 100%; padding: 20px 12px; text-align: center;
+  }
+  .lote-table-wrap tbody td::before,
+  .lote-table-wrap tbody td:last-child::before {
+    content: none !important; display: none !important;
+  }
+
+  .lote-table-wrap td[data-label="Selecionar"] {
+    grid-area: check; align-self: start; padding-top: 2px;
+  }
+  .lote-table-wrap td[data-label="Trabalhador"] {
+    grid-area: nome; min-width: 0;
+  }
+  .lote-table-wrap td[data-label="Valor Devido"] {
+    grid-area: valor; justify-self: end; white-space: nowrap; font-size: 15px;
+  }
+  .lote-table-wrap td[data-label="Ações"] {
+    grid-area: acoes; justify-self: end; align-self: end;
+  }
+  .lote-table-wrap td[data-label="Obra"] {
+    grid-area: obra; min-width: 0; font-size: 11px; color: var(--text3);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lote-table-wrap td[data-label="Qtd. Diárias"] {
+    grid-area: diarias; justify-self: start; font-size: 11px;
+  }
+  .lote-table-wrap td[data-label="Forma"] {
+    grid-area: forma; justify-self: end; font-size: 11px;
+    color: var(--text3); white-space: nowrap;
+  }
+
+  .lote-trab-top { gap: 0 5px; }
+  .lote-nome { font-size: 13px; }
+  .lote-trab-meta {
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 0 6px; margin-top: 2px; font-size: 11px; color: var(--text2);
+  }
+  .lote-codigo { color: var(--text3); white-space: nowrap; }
+  .lote-folgas { margin-top: 2px; font-size: 11px; }
+  .lote-dias-badge { font-size: 10px; padding: 2px 7px; }
+  .lote-col-acoes .btn { padding: 4px 8px; font-size: 11px; white-space: nowrap; }
+}
+
 /* Trabalhadores no celular: a tabela tem 8 colunas e min-width de 900px,
    então deve rolar na horizontal. As regras globais de "cards" para
    .table-wrap transformavam cada linha em um card de 900px, com rótulos

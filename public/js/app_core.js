@@ -7891,19 +7891,27 @@ window.renderLoteTbody = function () {
   }
 
   tbody.innerHTML = window.lotePendentes.map((item, i) => {
-    const datasUnicas = [...new Set(item.datas)].slice(0, 3).join(', ');
-    const maisDias = item.datas.length > 3 ? ` +${item.datas.length - 3}` : '';
-    const descontados = item.descontados?.length ? `<br><small style="color:var(--orange)"><span class="material-symbols-outlined md-16" style="vertical-align:middle;">pause_circle</span> Folgas/feriados: ${item.descontados.join(', ')}</small>` : '';
+    const datas = [...new Set(item.datas)];
+    const datasTxt = datas.length ? datas.join(', ') : 'Sem datas registradas';
+    const descontados = item.descontados?.length ? `<div class="lote-folgas"><small style="color:var(--orange)"><span class="material-symbols-outlined md-16" style="vertical-align:middle;">pause_circle</span> Folgas/feriados: ${item.descontados.join(', ')}</small></div>` : '';
     const obraNome = nomeObra(item.obra);
-    const codigo = item.cod ? `Cód. ${escLote(item.cod)} · ` : '';
-    return `<tr>
-    <td style="text-align:center"><input type="checkbox" class="ck-lote-item" value="${i}" onchange="updateLoteTotal()" style="transform:scale(1.2)"></td>
-    <td><b>${escLote(item.nome || 'Desconhecido')}</b> <small style="color:var(--text3)">(${escLote(item.funcao || 'Sem função')})</small><br><small style="color:var(--text2)">${codigo}${datasUnicas}${maisDias}${descontados}</small></td>
-    <td>${escLote(obraNome)}</td>
-    <td style="text-align:center"><span class="badge badge-gray">${item.diarias}</span><br><small style="color:var(--text3)">dias</small></td>
-    <td style="text-align:right">Dinheiro/Pix</td>
-    <td style="text-align:right; font-weight:bold; color:var(--red)">${fmt(item.valor)}</td>
-    <td style="text-align:center">
+    const codigo = item.cod ? `Cód. ${escLote(item.cod)}` : '';
+    // `funcao` pode vir com espaço no fim do cadastro ("Pedreiro "); o trim
+    // evita o parêntese descolado na tela.
+    const funcao = String(item.funcao || 'Sem função').trim();
+    const rotuloDiarias = `${item.diarias} ${item.diarias === 1 ? 'dia' : 'dias'}`;
+    return `<tr class="lote-row">
+    <td data-label="Selecionar" class="lote-col-check" style="text-align:center"><input type="checkbox" class="ck-lote-item" value="${i}" onchange="updateLoteTotal()" style="transform:scale(1.2)"></td>
+    <td data-label="Trabalhador" class="lote-trabalhador">
+      <div class="lote-trab-top"><b class="lote-nome">${escLote(item.nome || 'Desconhecido')}</b> <small class="lote-funcao" style="color:var(--text3)">(${escLote(funcao)})</small></div>
+      <div class="lote-trab-meta">${codigo ? `<span class="lote-codigo">${codigo}</span>` : ''}<details class="lote-datas"><summary>${rotuloDiarias} • Ver datas</summary><div class="lote-datas-list">${escLote(datasTxt)}</div></details></div>
+      ${descontados}
+    </td>
+    <td data-label="Obra" class="lote-col-obra">${escLote(obraNome)}</td>
+    <td data-label="Qtd. Diárias" class="lote-col-diarias" style="text-align:center"><span class="badge badge-gray lote-dias-badge">${rotuloDiarias}</span></td>
+    <td data-label="Forma" class="lote-col-forma" style="text-align:right">Dinheiro/Pix</td>
+    <td data-label="Valor Devido" class="lote-col-valor" style="text-align:right; font-weight:bold; color:var(--red)">${fmt(item.valor)}</td>
+    <td data-label="Ações" class="lote-col-acoes" style="text-align:center">
       <button class="btn btn-success btn-sm" data-feature="pix.folha" onclick="initiatePixPayment('lote', ${i})" title="Pagar via PIX" aria-label="Pagar via PIX" style="background:var(--green); border-color:var(--green);"><span class="material-symbols-outlined md-16">payments</span> Pagar</button>
     </td>
   </tr>`;

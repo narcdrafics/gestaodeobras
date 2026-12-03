@@ -122,4 +122,37 @@ describe('fechamento em lote por obra', () => {
     expect(modal).toContain('onchange="changeLoteObra()"');
     expect(modal).toContain('<th>Obra</th>');
   });
+
+  it('vira cards compactos no celular, sem rolagem horizontal', () => {
+    const css = read('public/css/app.css');
+    expect(modal).toContain('class="table-wrap lote-table-wrap"');
+    for (const trecho of [
+      '.lote-table-wrap thead { display: none; }',
+      'grid-template-areas:',
+      '.lote-dias-badge { white-space: nowrap; }'
+    ]) {
+      expect(css, trecho).toContain(trecho);
+    }
+  });
+
+  it('colapsa as datas em um resumo e limpa o espaço do cargo', async () => {
+    const DB = {
+      obras: [{ cod: 'OB1', nome: 'Obra Um' }],
+      presenca: [{
+        data: '2026-11-25', obra: 'OB1', trab: 'TR002', nome: 'Valdenir',
+        funcao: 'Ajudante ', total: 70, pgtoStatus: 'Pendente'
+      }]
+    };
+    const { win, els } = carregar(DB);
+    await win.prepareLotePgto('todas');
+    win.renderLoteTbody();
+
+    const html = els['lote-tbody'].innerHTML;
+    expect(html).toContain('class="lote-row"');
+    expect(html).toContain('<details class="lote-datas">');
+    expect(html).toContain('1 dia • Ver datas');
+    expect(html).toContain('lote-dias-badge');
+    expect(html).toContain('(Ajudante)');
+    expect(html).not.toContain('(Ajudante )');
+  });
 });
