@@ -81,6 +81,32 @@ describe('HOJE — shell do UX Pilot com escopo próprio', () => {
     expect(css).toContain('.hj-presenca-resumo {');
   });
 
+  it('diferencia o resumo de presença da tabela detalhada', () => {
+    expect(html).toContain('<h2>Resumo de presença</h2>');
+    expect((html.match(/<h2>Presença por obra<\/h2>/g) || [])).toHaveLength(1);
+  });
+
+  it('reserva espaço para o WhatsApp e centraliza estados vazios no celular', () => {
+    expect(css).toContain('.app-shell-ux .ux-light-page.hoje-page { padding-bottom: 96px; }');
+    expect(css).toContain('.table-wrap td[colspan] {');
+    expect(css).toContain('.table-wrap td[colspan]::before { content: none; display: none; }');
+    // O botão flutuante é global: todas as páginas ganham a folga inferior.
+    expect(css).toContain('.app-shell-ux .main { padding: 16px 12px 96px; }');
+  });
+
+  it('remove a largura mínima de desktop das tabelas que viram cards', () => {
+    const bloco = css.slice(css.indexOf('Tabelas que viram cards no celular'));
+    for (const seletor of [
+      '.hoje-page .table-wrap table',
+      '.tarefas-page .tar-table-wrap table',
+      '.movestoque-page .mv-table-wrap table',
+      '.master-page .table-wrap table'
+    ]) {
+      expect(bloco).toContain(seletor);
+    }
+    expect(bloco).toContain('min-width: 0;');
+  });
+
   it('mantém todos os IDs contratuais e os handlers de data', () => {
     for (const trecho of [
       'id="hoje-data"', 'id="hoje-date-picker"', 'id="kpi-grid"', 'id="alerts-grid"',

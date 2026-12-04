@@ -94,13 +94,22 @@ describe('dashboard — shell do UX Pilot com escopo próprio', () => {
     }
   });
 
-  it('mantém o espaço do rótulo nos cards mobile (sem sobrepor o valor)', () => {
-    // O padding base das telas claras usa :where() para ter especificidade
-    // baixa; assim o padding dos cards (.table-wrap td, 45% à esquerda)
-    // vence e o rótulo não cai em cima do valor.
-    expect(css).toContain(':where(.ux-light-page) tbody td { padding: 11px 14px; }');
-    expect(css).not.toMatch(/\.ux-light-page tbody td\s*\{\s*padding:\s*11px 14px/);
-    expect(css).toContain('.table-wrap td { padding: 14px 16px 14px 45%;');
+  it('alinha rótulo e valor nos cards mobile usando flex estático', () => {
+    // O rótulo (::before) não usa mais position:absolute. No Chrome mobile o
+    // pseudo-elemento absoluto alternava com o valor durante o scroll; agora
+    // cada célula é uma linha flex com o rótulo à esquerda e o valor à direita.
+    expect(css).toContain('.table-wrap td {\n    display: flex; flex-wrap: wrap; align-items: baseline;');
+    const blocoRotulo = css.slice(
+      css.indexOf('.table-wrap td::before'),
+      css.indexOf('.table-wrap td::before') + 420
+    );
+    expect(blocoRotulo).toContain('content: attr(data-label);');
+    expect(blocoRotulo).toContain('position: static;');
+    expect(blocoRotulo).toContain('flex: 0 0 38%;');
+    expect(blocoRotulo).not.toContain('position: absolute;');
+    // Células sem rótulo (ou antes do autoBind preencher) não reservam a
+    // coluna da esquerda nem mostram um pseudo-elemento vazio.
+    expect(css).toContain('.table-wrap td:not([data-label])::before { content: none; display: none; }');
   });
 });
 

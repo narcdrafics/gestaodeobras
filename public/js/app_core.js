@@ -644,7 +644,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261202001';
+const HTML_CACHE_VERSION = '20261204001';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3414,9 +3414,11 @@ function renderCompras() {
   const head = document.getElementById('compras-head');
   if (head) head.innerHTML = colunas.map(col => `<th>${col.titulo}</th>`).join('');
 
+  // Os data-labels alimentam os cards do celular: sem eles a célula mostra o
+  // valor sem dizer a que coluna pertence.
   tbody.innerHTML = DB.compras.length
-    ? DB.compras.map((c, i) => `<tr>${colunas.map(col => `<td>${col.celula(c, i)}</td>`).join('')}</tr>`).join('')
-    : `<tr><td colspan="${colunas.length}">${uiEmptyState('Nenhuma Compra', 'Crie um pedido de material novo para acompanhar as entregas.', 'shopping_cart', 'Nova Compra', "openModal('modal-compra')")}</td></tr>`;
+    ? DB.compras.map((c, i) => `<tr>${colunas.map(col => `<td data-label="${col.titulo}">${col.celula(c, i)}</td>`).join('')}</tr>`).join('')
+    : uiEmptyState('Nenhuma Compra', 'Crie um pedido de material novo para acompanhar as entregas.', 'shopping_cart', 'Nova Compra', "openModal('modal-compra')");
 }
 
 /** Abre a galeria já filtrada pela obra da compra (evidência de recebimento). */
@@ -5726,6 +5728,8 @@ async function renderSuperAdmin() {
             </td>
         </tr>`;
     }).join('');
+    // Alimenta os cards do celular com o nome de cada coluna.
+    if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
 
     if (tbodyUsers) {
       // Ordena usuários pelo nome ou e-mail
@@ -5769,6 +5773,7 @@ async function renderSuperAdmin() {
                 </td>
             </tr>`;
       }).join('');
+      if (window.autoBindTableLabels) window.autoBindTableLabels(tbodyUsers);
     }
 
     // Observa empresas novas (auto-cadastro) para aparecerem aqui sem recarregar
@@ -5842,6 +5847,7 @@ async function renderWebhookLogs() {
 
     if (items.length === 0) {
       tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; opacity:0.6;">Nenhum evento registrado ainda. Quando a Kiwify enviar um teste ou venda, ele aparecerá aqui automaticamente.</td></tr>';
+      if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
       return;
     }
 
@@ -5878,10 +5884,12 @@ async function renderWebhookLogs() {
         <td style="color:${resColor}; font-weight:500;">${result}</td>
       </tr>`;
     }).join('');
+    if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
 
   } catch (e) {
     console.error('Erro ao listar logs:', e);
     tbody.innerHTML = '<tr><td colspan="5" style="color:var(--red);padding:16px;">Falha ao carregar logs: ' + _escMaster(e.message || e) + '</td></tr>';
+    if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
   }
 }
 window.renderWebhookLogs = renderWebhookLogs;
@@ -6092,6 +6100,7 @@ async function loadAdminAudit() {
     itens.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     if (!itens.length) {
       tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;opacity:0.7;">Nenhuma ação registrada.</td></tr>';
+      if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
       return;
     }
     tbody.innerHTML = itens.map(item => `<tr style="font-size:12px;">
@@ -6103,9 +6112,11 @@ async function loadAdminAudit() {
         ${item.sucesso ? 'Sucesso' : 'Falha'}${item.detalhes ? ' · ' + _escMaster(item.detalhes) : ''}
       </td>
     </tr>`).join('');
+    if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
   } catch (err) {
     console.error('Erro ao carregar auditoria:', err);
     tbody.innerHTML = `<tr><td colspan="5" style="color:var(--orange,#f59e0b);padding:16px;">Auditoria indisponível: ${_escMaster(err.message || err)}. Verifique se as regras do Realtime Database foram implantadas.</td></tr>`;
+    if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
   }
 }
 
@@ -6280,10 +6291,12 @@ async function renderMasterUsers() {
       </td>
     </tr>
   `).join('');
+    if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
 
   } catch (e) {
     console.error('Erro ao renderizar mestres:', e);
     tbody.innerHTML = '<tr><td colspan="3">Sem permissão para listar mestres.</td></tr>';
+    if (window.autoBindTableLabels) window.autoBindTableLabels(tbody);
   }
 }
 
