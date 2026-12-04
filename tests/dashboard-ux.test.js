@@ -93,6 +93,15 @@ describe('dashboard — shell do UX Pilot com escopo próprio', () => {
       expect(html, trecho).not.toContain(trecho);
     }
   });
+
+  it('mantém o espaço do rótulo nos cards mobile (sem sobrepor o valor)', () => {
+    // O padding base das telas claras usa :where() para ter especificidade
+    // baixa; assim o padding dos cards (.table-wrap td, 45% à esquerda)
+    // vence e o rótulo não cai em cima do valor.
+    expect(css).toContain(':where(.ux-light-page) tbody td { padding: 11px 14px; }');
+    expect(css).not.toMatch(/\.ux-light-page tbody td\s*\{\s*padding:\s*11px 14px/);
+    expect(css).toContain('.table-wrap td { padding: 14px 16px 14px 45%;');
+  });
 });
 
 describe('dashboard — renderização com dados reais', () => {

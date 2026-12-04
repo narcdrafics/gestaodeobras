@@ -1834,7 +1834,11 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .ux-light-page .table-toolbar { background: #fff; border-bottom: 1px solid var(--ux-line); padding: 14px 18px; border-radius: 12px 12px 0 0; }
 .ux-light-page .table-toolbar h3 { margin: 0; font-size: 14px; font-weight: 800; color: var(--ux-ink); }
 .ux-light-page thead th { background: #F8FAFC; color: var(--ux-muted); font-size: 10px; font-weight: 800; letter-spacing: .07em; border-bottom: 1px solid var(--ux-line); padding: 11px 14px; }
-.ux-light-page tbody td { padding: 11px 14px; font-size: 12px; color: var(--ux-ink-800); }
+.ux-light-page tbody td { font-size: 12px; color: var(--ux-ink-800); }
+/* Padding com especificidade baixa de propósito: no celular as tabelas viram
+   cartões e o padding do card (`.table-wrap td`, com folga à esquerda para o
+   rótulo) precisa vencer esta regra — senão o rótulo cai sobre o valor. */
+:where(.ux-light-page) tbody td { padding: 11px 14px; }
 .ux-light-page tbody tr:hover { background: #F8FAFC; }
 .ux-light-page tbody tr.is-alert { background: #FFFBEB; }
 .ux-light-page .badge { border-radius: 6px; font-size: 10px; letter-spacing: .04em; }
@@ -2569,10 +2573,11 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .dashboard-page .table-wrap { border: 0; border-radius: 0 0 14px 14px; overflow-x: visible; }
 .dashboard-page table { min-width: 900px; }
 .dashboard-page thead th { white-space: nowrap; }
-/* No celular a tabela vira cartões empilhados: rótulo à esquerda, valor alinhado à esquerda. */
+/* No celular a tabela vira cartões empilhados: rótulo à esquerda e valor
+   empurrado para a direita (o padding-left de 45% dos cards abre o espaço). */
 @media (max-width: 768px) {
   .dashboard-page .table-wrap table { min-width: 0; }
-  .dashboard-page .table-wrap td { text-align: left; }
+  .dashboard-page .table-wrap td { text-align: right; }
   .dashboard-page .table-wrap td:last-child { justify-content: flex-end; }
 }
 .db-work-code {
