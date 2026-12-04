@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   buildMedicaoResumo,
   medicaoQuantidadeAnterior,
@@ -172,5 +174,17 @@ describe('aprovação de medição', () => {
     const laje = r.servicos.find(s => s.desc === 'Laje');
     expect(laje.qacum).toBe(50); // pagamento não altera o avanço
     expect(r.totais.fisico).toBeCloseTo(58.33, 2);
+  });
+});
+
+describe('modal de medição — pagamento parcial', () => {
+  it('exibe status e valor pago para pagamento parcial (toggleParcial md)', () => {
+    const modal = fs.readFileSync(path.resolve(import.meta.dirname, '../public/modals/modal-medicao.html'), 'utf8');
+    expect(modal).toContain('id="md-pgto-status"');
+    expect(modal).toContain("onchange=\"toggleParcial('md')\"");
+    expect(modal).toContain('id="md-parcial-grp"');
+    expect(modal).toContain('id="md-valpago"');
+    expect(modal).toContain('id="md-parcial-msg"');
+    expect(modal).toContain('<h4>3. Pagamento</h4>');
   });
 });

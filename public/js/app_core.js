@@ -8566,6 +8566,11 @@ async function saveMedicao() {
   const aprovacao = window.normalizeAprovacao
     ? window.normalizeAprovacao(anterior.aprovacao || 'Pendente')
     : (anterior.aprovacao || 'Pendente');
+  const statusPgto = val('md-pgto-status') || anterior.pgtoStatus || 'Pendente';
+  let valPago = num('md-valpago');
+  const vtotalMed = (qreal * vunit) > 0 ? (qreal * vunit) : Number(anterior.vtotal || 0);
+  if (statusPgto === 'Pago') valPago = vtotalMed > 0 ? vtotalMed : Number(anterior.valpago || 0);
+  else if (statusPgto === 'Pendente' || statusPgto === 'Atrasado') valPago = 0;
   const photos = Array.isArray(window._medicaoPhotos) ? window._medicaoPhotos.filter(Boolean) : [];
 
   // Campos de pagamento não são mais digitados na medição. Os valores antigos
@@ -8587,6 +8592,8 @@ async function saveMedicao() {
     aprovacao,
     aprovadoPor: anterior.aprovadoPor || '',
     aprovadoEm: anterior.aprovadoEm || '',
+    pgtoStatus: statusPgto,
+    valpago: valPago,
     photos,
     photoUrl: photos[0] || '',
     obs: val('md-obs')
@@ -8658,6 +8665,9 @@ async function editMedicao(idx) {
     set('md-vunit', m.vunit || 0);
   }
   updateMedicaoAnterior();
+  set('md-pgto-status', m.pgtoStatus || 'Pendente');
+  set('md-valpago', m.valpago || '');
+  if (typeof window.toggleParcial === 'function') window.toggleParcial('md');
 
   window._medicaoPhotos = Array.isArray(m.photos) ? m.photos.filter(Boolean) : (m.photoUrl ? [m.photoUrl] : []);
   renderMedicaoPhotoPreview();
