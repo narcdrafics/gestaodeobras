@@ -221,4 +221,38 @@ describe('buildFinanceEntries: valor realizado x valor previsto', () => {
     expect(all).toHaveLength(1);
     expect(all[0].valorRealizado).toBe(100);
   });
+
+  it('limita o valor pago no lançamento parcial ao total e calcula falta a pagar', () => {
+    const fin = [
+      { obra: 'OB1', data: '2026-11-12', tipo: 'Empreiteiro', desc: 'Terceirizada', real: 400, prev: 400, status: 'Parcial', valpago: 500 }
+    ];
+    const { all, kpis } = buildFinanceEntries(fin, [], [], []);
+    expect(all).toHaveLength(1);
+    expect(all[0].status).toBe('Parcial');
+    expect(all[0].jaPago).toBe(400); // excedente informado acima do total é limitado
+    expect(all[0].pendente).toBe(0);
+    expect(kpis.pago).toBe(400);
+    expect(kpis.aPagar).toBe(0);
+  });
+});
+
+describe('buildObraReport: pagamentos parciais de empreiteiro', () => {
+  it('mostra falta a pagar no relatório quando o empreiteiro paga parcialmente', () => {
+    const db = baseDB();
+    db.financeiro.push({
+      data: '2026-11-12', obra: 'OB1', etapa: 'Acabamento', tipo: 'Empreiteiro',
+      desc: 'Terceirizada parcial', real: 400, prev: 400, status: 'Parcial', valpago: 150
+    });
+
+    const r = buildObraReport(db, 'OB1', { hoje: HOJE });
+    const entrada = r.entradas.find(e => e.desc === 'Terceirizada parcial');
+    expect(entrada).toBeTruthy();
+    expect(entrada.status).toBe('Parcial');
+    expect(entrada.reportPago).toBe(150);
+    expect(entrada.reportAPagar).toBe(250);
+    expect(r.resumo.totalRealizado).toBe(3800);
+    expect(r.resumo.totalPago).toBe(2000);
+    expect(r.resumo.totalAPagar).toBe(1800);
+    expect(r.resumo.totalPago + r.resumo.totalAPagar).toBe(r.resumo.totalRealizado);
+  });
 });

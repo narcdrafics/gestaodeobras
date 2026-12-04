@@ -505,7 +505,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     const valorPrevisto = isDesconto ? -Math.abs(prevRaw) : prevRaw;
     const status = normalizePgtoStatus(f.status || f.pgtoStatus);
     const valpagoRaw = parseMoney(f.valpago);
-    const jaPago = status === 'Pago' ? valor : (status === 'Parcial' ? valpagoRaw : 0);
+    const jaPago = status === 'Pago' ? valor : (status === 'Parcial' ? Math.min(valpagoRaw, valor) : 0);
     const pendente = isDesconto ? 0 : (status === 'Pago' ? 0 : Math.max(0, valor - jaPago));
 
     entries.push({
