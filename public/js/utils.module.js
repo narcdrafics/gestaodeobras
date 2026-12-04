@@ -127,9 +127,16 @@ const normalizeText = (v) => String(v == null ? '' : v)
 const parseMoney = (v) => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   if (v == null || v === '') return 0;
-  const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
+  let s = String(v).replace(/\s/g, '').replace(/^R\$/i, '');
+  // Formato pt-BR ("1.234,56"): remove os pontos de milhar e troca a
+  // vírgula decimal por ponto. Sem vírgula ("1234.56"), mantém como está.
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(s);
+  // Arredonda para centavos: evita que 1.2345600128173828 vaze para a tela.
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 };
+
+window.parseMoney = parseMoney;
 
 const normalizePgtoStatus = (status) => {
   const s = normalizeText(status);
