@@ -128,6 +128,7 @@ describe('dashboard — renderização com dados reais', () => {
       expect(img.getAttribute('onclick')).toBe('openLightbox(this.dataset.photo)');
     }
     expect(document.getElementById('evidence-summary').textContent).toContain('Obra Real Beta');
+    expect(document.getElementById('evidence-summary').textContent).toContain('2 fotos');
   });
 
   it('mostra eventos e alertas de estoque do banco da sessão', () => {
@@ -135,6 +136,8 @@ describe('dashboard — renderização com dados reais', () => {
     const feed = document.getElementById('db-activity-feed').textContent;
     expect(feed).toContain('Concretar laje');
     expect(feed).toContain('Areia média');
+    expect(feed).toContain('Presença registrada: Ana em Obra Real Beta');
+    expect(feed).toContain('às 8,0h');
 
     const estoque = document.getElementById('db-stock-alerts').textContent;
     expect(estoque).toContain('Cimento CP-II');

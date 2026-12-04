@@ -236,9 +236,18 @@ window.renderDashboard = window.renderDashboard || function () {
       .join('');
   }
 
+  // Alertas (do mais grave ao menos grave; o overflow fica recolhido no accordion).
+  const MAX_ALERTAS = 8;
+  const alertasTarefa = alertas.filter(a => a.tipo.startsWith('TAREFA'));
+  const demais = alertas.filter(a => !a.tipo.startsWith('TAREFA'));
+  const combinados = [...alertasTarefa, ...demais];
+  const visiveis = combinados.slice(0, MAX_ALERTAS);
+  const ocultos = combinados.slice(MAX_ALERTAS);
+  const alertaCard = (a) => `<div class="alert-card ${a.prior}"><div class="alert-body"><h4>${esc(a.tipo)}</h4><p><b>${esc(a.obra)}</b> — ${esc(a.desc)}</p></div></div>`;
+
   const subtitleEl = document.getElementById('dash-subtitle');
   if (subtitleEl) {
-    subtitleEl.textContent = `${kpis.obrasAtivas} obra(s) ativa(s) · ${resumoTarefas.atrasadas} tarefa(s) atrasada(s) · ${alertas.length} alerta(s) hoje.`;
+    subtitleEl.textContent = `${kpis.obrasAtivas} obra(s) ativa(s) · ${resumoTarefas.atrasadas} tarefa(s) atrasada(s) · ${visiveis.length} alerta(s) hoje.`;
   }
 
   // KPIs
@@ -332,17 +341,16 @@ window.renderDashboard = window.renderDashboard || function () {
     }
   }
 
-  // Alertas (do mais grave ao menos grave; os demais viram "+ N alertas").
-  // Tarefas têm slots reservados: custo/compra não podem empurrá-las para fora.
-  const MAX_ALERTAS = 8;
+  // Alertas (agora já computadas acima; o overflow fica recolhido no accordion).
   const alertsGrid = document.getElementById('alerts-grid');
   if (alertsGrid) {
-    const alertasTarefa = alertas.filter(a => a.tipo.startsWith('TAREFA'));
-    const demais = alertas.filter(a => !a.tipo.startsWith('TAREFA'));
-    const visiveis = [...alertasTarefa, ...demais].slice(0, MAX_ALERTAS);
     alertsGrid.innerHTML = visiveis.length
-      ? visiveis.map(a => `<div class="alert-card ${a.prior}"><div class="alert-body"><h4>${a.tipo}</h4><p><b>${esc(a.obra)}</b> — ${esc(a.desc)}</p></div></div>`).join('')
-      + (alertas.length > visiveis.length ? `<div class="db-alert-mais">+ ${alertas.length - visiveis.length} alertas</div>` : '')
+      ? visiveis.map(alertaCard).join('')
+        + (ocultos.length ? `
+          <details class="db-alert-accordion">
+            <summary class="db-alert-toggle">+ Ver ${ocultos.length} alerta(s) <span class="db-alert-toggle-count">${ocultos.length}</span></summary>
+            <div class="db-alerts-extra">${ocultos.map(alertaCard).join('')}</div>
+          </details>` : '')
       : '<div class="db-empty db-empty-inline">Nenhuma pendência hoje.</div>';
   }
 
@@ -512,7 +520,7 @@ window.renderDashboard = window.renderDashboard || function () {
     const linhasFotos = [...porObra.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
     const maiorFotos = Math.max(1, ...linhasFotos.map(([, n]) => n));
     evidenceSummary.innerHTML = `
-      <div class="db-evidence-summary-head"><b>Registros por obra</b><span>${fotos.length} foto(s)</span></div>
+      <div class="db-evidence-summary-head"><b>Registros por obra</b><span>${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}</span></div>
       ${linhasFotos.length
         ? linhasFotos.map(([cod, n]) => `
           <div class="db-evidence-row">
@@ -527,25 +535,33 @@ window.renderDashboard = window.renderDashboard || function () {
   const feed = document.getElementById('db-activity-feed');
   if (feed) {
     const eventos = [];
+    const nomeTrab = (cod) => ((DB.trabalhadores || []).find(t => t && String(t.cod) === String(cod)) || {}).nome || cod || '—';
     (DB.presenca || []).filter(p => p && p.data === hoje && p.presenca === 'Presente')
-      .forEach(p => eventos.push({ sigla: 'PR', texto: `Presença registrada: ${esc(nomeObra(p.obra))}`, detalhe: 'Hoje' }));
+      .forEach(p => {
+        const horas = ((parseFloat(p.hnorm) || 0) + (parseFloat(p.hextra) || 0)).toFixed(1);
+        eventos.push({
+          sigla: 'PR',
+          texto: `Presença registrada: ${nomeTrab(p.trab)} em ${nomeObra(p.obra)}`,
+          detalhe: `Obra · às ${horas.replace('.', ',')}h · Hoje`
+        });
+      });
     (DB.tarefas || []).filter(t => t && String(t.conclusao || '') === hoje)
-      .forEach(t => eventos.push({ sigla: 'OK', texto: `Tarefa concluída: ${esc(t.desc || 'Tarefa')}`, detalhe: nomeObra(t.obra) }));
+      .forEach(t => eventos.push({ sigla: 'OK', texto: `Tarefa concluída: ${t.desc || 'Tarefa'}`, detalhe: nomeObra(t.obra) }));
     (DB.tarefas || []).filter(t => t && t.status !== 'Concluída' && t.prazo && t.prazo <= hoje)
       .slice(0, 2)
-      .forEach(t => eventos.push({ sigla: 'TF', texto: `Tarefa pendente: ${esc(t.desc || 'Tarefa')}`, detalhe: `${nomeObra(t.obra)} · ${esc(fmtDate(t.prazo))}` }));
+      .forEach(t => eventos.push({ sigla: 'TF', texto: `Tarefa pendente: ${t.desc || 'Tarefa'}`, detalhe: `${nomeObra(t.obra)} · ${esc(fmtDate(t.prazo))}` }));
     (DB.medicao || []).slice(-2).reverse()
-      .forEach(m => eventos.push({ sigla: 'MD', texto: `Medição: ${esc(m.etapa || m.desc || 'Serviço')}`, detalhe: `${nomeObra(m.obra)} · ${esc(fmtDate(m.semana || m.data))}` }));
+      .forEach(m => eventos.push({ sigla: 'MD', texto: `Medição: ${m.etapa || m.desc || 'Serviço'}`, detalhe: `${nomeObra(m.obra)} · ${esc(fmtDate(m.semana || m.data))}` }));
     if (podeCompras) {
       (DB.compras || []).filter(c => c && c.status === 'Aguardando').slice(0, 2)
-        .forEach(c => eventos.push({ sigla: 'CP', texto: `Compra aguardando: ${esc(c.mat || 'Material')}`, detalhe: nomeObra(c.obra) }));
+        .forEach(c => eventos.push({ sigla: 'CP', texto: `Compra aguardando: ${c.mat || 'Material'}`, detalhe: nomeObra(c.obra) }));
     }
 
     feed.innerHTML = eventos.length
       ? eventos.slice(0, 5).map(e => `
         <li class="db-feed-item">
           <span class="db-feed-avatar">${esc(e.sigla)}</span>
-          <div><p>${e.texto}</p><small>${esc(e.detalhe)}</small></div>
+          <div><p>${esc(e.texto)}</p><small>${esc(e.detalhe)}</small></div>
         </li>`).join('')
       : '<li class="db-empty db-empty-inline">Nenhum evento registrado hoje.</li>';
   }
@@ -555,10 +571,10 @@ window.renderDashboard = window.renderDashboard || function () {
   if (stockList) {
     const criticos = (DB.estoque || []).map(e => {
       const saldo = typeof window.calcSaldo === 'function' ? window.calcSaldo(e) : num(e.entrada) - num(e.saida);
-      const minimo = num(e.min);
+      const minimo = parseFloat(e.min) || 0;
       const status = typeof window.estoqueStatus === 'function'
         ? window.estoqueStatus(e)
-        : (saldo <= 0 ? 'SEM ESTOQUE' : saldo <= minimo ? 'CRÍTICO' : saldo <= minimo * 1.5 ? 'BAIXO' : 'NORMAL');
+        : (saldo <= 0 ? 'SEM ESTOQUE' : minimo > 0 && saldo <= minimo ? 'CRÍTICO' : saldo <= minimo * 1.5 ? 'BAIXO' : 'NORMAL');
       return { item: e, saldo, minimo, status };
     }).filter(x => x.status === 'SEM ESTOQUE' || x.status === 'CRÍTICO' || x.status === 'BAIXO')
       .sort((a, b) => (a.saldo / Math.max(1, a.minimo)) - (b.saldo / Math.max(1, b.minimo)))
@@ -571,7 +587,7 @@ window.renderDashboard = window.renderDashboard || function () {
           <div class="db-stock-row ${classe}">
             <div class="db-stock-row-head"><span>${esc(x.item.mat || x.item.cod || 'Material')}</span><b>${x.saldo} ${esc(x.item.unid || '')}</b></div>
             <div class="db-stock-bar"><i style="width:${pctWidth((x.saldo / Math.max(1, x.minimo)) * 100)}"></i></div>
-            <small>Mínimo: ${x.minimo} · ${esc(nomeObra(x.item.obra))} · ${esc(x.status)}</small>
+            <small>${x.minimo > 0 ? `Mínimo: ${x.minimo}` : 'Sem mínimo'} · ${esc(nomeObra(x.item.obra))} · ${esc(x.status)}</small>
           </div>`;
       }).join('')
       : '<div class="db-empty db-empty-inline">Nenhum item abaixo do mínimo.</div>';
@@ -1552,7 +1568,7 @@ function renderObraDetalhe() {
   const recentes = fotos.slice(0, 8);
   safeSetInner('od-evidencias', `
     <div class="od-card-head">
-      <div><h2>Evidências recentes</h2><p>${fotos.length} foto(s) registrada(s) na obra</p></div>
+      <div><h2>Evidências recentes</h2><p>${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'} registrada${fotos.length === 1 ? '' : 's'} na obra</p></div>
       <button type="button" class="od-link" data-cod="${escObra(cod)}" onclick="irParaObraNaTela('fotos', 'fotos-obra-filter', this.dataset.cod, 'renderFotos')">Galeria <span class="material-symbols-outlined">arrow_forward</span></button>
     </div>
     ${recentes.length ? `<div class="od-fotos-grade">${recentes.map(f => `<figure>

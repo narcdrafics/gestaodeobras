@@ -159,6 +159,19 @@ describe('calcAlertas', () => {
     expect(a.find(x => x.tipo === 'CUSTO PERTO DO LIMITE').prior).toBe('medio');
     expect(tipos(a)).not.toContain('CUSTO ACIMA DO ORÇAMENTO');
   });
+
+  it('agrupa as obras sem presença em um único alerta com contagem', () => {
+    const db = JSON.parse(JSON.stringify(DB));
+    db.obras.push({ cod: 'T9', nome: 'Obra Nova', status: 'Em andamento', orc: 0, mestre: 'Ana' });
+    db.obras.push({ cod: 'T8', nome: 'Obra Antiga', status: 'Em andamento', orc: 0, mestre: 'Beto' });
+    const a = alertasDe(db);
+    const semPresenca = a.filter(x => x.tipo === 'SEM PRESENÇA HOJE');
+    // Galpão (T3) + as duas novas viraram um único alerta com contagem.
+    expect(semPresenca).toHaveLength(1);
+    expect(semPresenca[0].obra).toBe('3 obra(s)');
+    expect(semPresenca[0].desc).toContain('3 obra(s) sem presença hoje');
+    expect(semPresenca[0].desc).toContain('Galpão');
+  });
 });
 
 describe('renderDashboard (código real do app_core.js sobre o dashboard.html)', () => {
@@ -205,6 +218,12 @@ describe('renderDashboard (código real do app_core.js sobre o dashboard.html)',
     document.getElementById('dash-show-done').checked = true;
     window.renderDashboard();
     expect(rows()).toHaveLength(3);
+  });
+
+  it('recolhe alertas em excesso num accordion com ação de abrir lista', () => {
+    expect(appSrc).toContain('db-alert-accordion');
+    expect(appSrc).toContain('db-alerts-extra');
+    expect(appSrc).toContain('db-alert-toggle');
   });
 
   it('obra sem mestre ganha botão "Atribuir" (e mestre logado não)', () => {

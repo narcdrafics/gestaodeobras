@@ -1019,11 +1019,11 @@ const PRIORIDADE_ALERTA = { alto: 0, medio: 1, baixo: 2 };
  * `role` (opcional): mestre não acessa compras/financeiro, então não recebe esses alertas.
  */
 const calcAlertas = (db, hoje, linhas, role, modulos) => {
-  const alertas = [];
+  const crudos = [];
   const obras = db.obras || [];
   const nomeObra = (cod) => (obras.find(o => o.cod === cod) || {}).nome || cod || 'Geral';
   const ativas = obras.filter(o => o.status === 'Em andamento');
-  const add = (tipo, obra, desc, prior) => alertas.push({ tipo, obra, desc, prior });
+  const add = (tipo, obra, desc, prior) => crudos.push({ tipo, obra, desc, prior });
 
   // Atrasadas são agrupadas num único alerta de prioridade alta: com muitas
   // tarefas, uma entrada por tarefa empurrava o alerta para fora do topo.
@@ -1064,7 +1064,36 @@ const calcAlertas = (db, hoje, linhas, role, modulos) => {
 
   ativas.filter(o => !o.mestre).forEach(o => add('OBRA SEM MESTRE', o.nome, 'Atribua um mestre responsável.', 'baixo'));
 
-  return alertas.sort((a, b) => PRIORIDADE_ALERTA[a.prior] - PRIORIDADE_ALERTA[b.prior]);
+  // Alertas repetidos do mesmo tipo viram uma única entrada com contagem
+  // (ex.: N obras sem presença hoje vira um card "4 obra(s) sem presença hoje").
+  // Alertas de custo são por obra: cada uma fica como está.
+  const grupos = new Map();
+  crudos.forEach(a => {
+    const chave = `${a.tipo}|${a.prior}`;
+    if (!grupos.has(chave)) grupos.set(chave, { tipo: a.tipo, prior: a.prior, itens: [a] });
+    else grupos.get(chave).itens.push(a);
+  });
+  const alertas = [...grupos.values()].map(g => {
+    const itens = g.itens;
+    const primeiro = itens[0];
+    const count = itens.length;
+    if (count === 1 || g.tipo.startsWith('CUSTO')) {
+      return { tipo: g.tipo, prior: g.prior, obra: primeiro.obra, desc: primeiro.desc };
+    }
+    const nomes = [...new Set(itens.map(i => i.obra).filter(o => o && o !== 'Geral'))];
+    const exemplos = nomes.slice(0, 3).join(', ');
+    const resto = nomes.length > 3 ? ` e ${nomes.length - 3} outros` : '';
+    const descPorTipo = {
+      'SEM PRESENÇA HOJE': `${count} obra(s) sem presença hoje${nomes.length ? `: ${exemplos}${resto}.` : '.'}`,
+      'OBRA SEM MESTRE': `${count} obra(s) sem mestre responsável${nomes.length ? `: ${exemplos}${resto}.` : '.'}`,
+      'COMPRA PENDENTE': `${count} compra(s) pendente(s)${itens.some(i => i.desc) ? `: ${[...new Set(itens.map(i => i.desc).filter(Boolean))].slice(0, 3).join(', ')}${itens.length > 3 ? '…' : ''}` : '.'}`,
+      'TAREFA HOJE': `${count} tarefa(s) com prazo hoje: ${itens.map(i => i.desc).join(', ')}.`
+    };
+    const rotulo = g.tipo === 'TAREFA HOJE' ? 'tarefa(s)' : 'obra(s)';
+    return { tipo: g.tipo, prior: g.prior, obra: `${count} ${rotulo}`, desc: descPorTipo[g.tipo] || `${count} ocorrência(s) de ${g.tipo}: ${itens.map(i => i.desc).join(', ')}.` };
+  }).sort((a, b) => PRIORIDADE_ALERTA[a.prior] - PRIORIDADE_ALERTA[b.prior]);
+
+  return alertas;
 };
 
 /**
@@ -1480,9 +1509,13 @@ window.calcSaldo = calcSaldo;
 
 const estoqueStatus = function(item) {
   const saldo = window.calcSaldo(item);
+  const minimo = parseFloat(item.min) || 0;
+  // Mínimo <= 0 significa "sem mínimo cadastrado": só existe alerta de falta
+  // real quando o saldo esgota o estoque (saldo <= 0).
   if (saldo <= 0) return 'SEM ESTOQUE';
-  if (saldo <= item.min) return 'CRÍTICO';
-  if (saldo <= item.min * 1.5) return 'BAIXO';
+  if (minimo <= 0) return 'NORMAL';
+  if (saldo <= minimo) return 'CRÍTICO';
+  if (saldo <= minimo * 1.5) return 'BAIXO';
   return 'NORMAL';
 };
 

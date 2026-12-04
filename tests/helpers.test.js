@@ -31,6 +31,16 @@ describe('Cálculos de Estoque', () => {
     const item = { entrada: 22, saida: 10, min: 10 }; // saldo 12 (<= 15)
     expect(estoqueStatus(item)).toBe('BAIXO');
   });
+
+  it('não marca CRÍTICO quando o mínimo cadastrado é zero (sem mínimo)', () => {
+    const item = { entrada: 5, saida: 0, min: 0 }; // saldo 5, sem mínimo configurado
+    expect(estoqueStatus(item)).toBe('NORMAL');
+  });
+
+  it('mantém SEM ESTOQUE quando o saldo esgota o estoque, mesmo sem mínimo', () => {
+    const item = { entrada: 5, saida: 5, min: 0 }; // saldo 0
+    expect(estoqueStatus(item)).toBe('SEM ESTOQUE');
+  });
 });
 
 describe('Lógica de Presença', () => {

@@ -2511,6 +2511,21 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .dashboard-page .alert-body p { font-size: 12px; color: var(--ux-ink-800); }
 .dashboard-page .alert-body p b { color: var(--ux-ink); }
 .db-alert-mais { padding: 10px 14px; font-size: 11px; color: var(--ux-muted); }
+.db-alert-accordion { grid-column: 1 / -1; margin: 0; }
+.db-alert-toggle {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  padding: 6px 0 2px; margin: 0; font: 700 12px 'Inter', sans-serif; color: var(--ux-safety-dark);
+  user-select: none; outline: none;
+}
+.db-alert-toggle::-webkit-details-marker { display: none; }
+.db-alert-toggle::before { content: '▸'; transition: transform .15s ease; }
+.db-alert-accordion[open] .db-alert-toggle::before { transform: rotate(90deg); }
+.db-alert-toggle-count {
+  background: #F1F5F9; color: var(--ux-ink-800); border-radius: 999px;
+  min-width: 20px; height: 20px; padding: 0 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800;
+}
 
 /* Grids e gráficos */
 .db-grid { display: grid; gap: 16px; margin-bottom: 16px; }
@@ -2551,9 +2566,15 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .db-cost-row:nth-child(4) .db-cost-fill { background: #FCD34D; }
 
 /* Tabela de obras */
-.dashboard-page .table-wrap { border: 0; border-radius: 0 0 14px 14px; }
+.dashboard-page .table-wrap { border: 0; border-radius: 0 0 14px 14px; overflow-x: visible; }
 .dashboard-page table { min-width: 900px; }
 .dashboard-page thead th { white-space: nowrap; }
+/* No celular a tabela vira cartões empilhados: rótulo à esquerda, valor alinhado à esquerda. */
+@media (max-width: 768px) {
+  .dashboard-page .table-wrap table { min-width: 0; }
+  .dashboard-page .table-wrap td { text-align: left; }
+  .dashboard-page .table-wrap td:last-child { justify-content: flex-end; }
+}
 .db-work-code {
   display: block; margin-top: 3px; font: 600 10px var(--font-mono);
   color: var(--ux-muted); text-transform: uppercase;
@@ -2607,7 +2628,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .db-evidence-caption b { display: block; font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-evidence-caption small { display: block; font-size: 10px; color: var(--ux-muted); margin-top: 2px; }
 .db-evidence-summary { padding: 14px 20px 20px; }
-.db-evidence-summary-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; margin-bottom: 12px; }
+.db-alerts-extra { border-top: 1px dashed var(--ux-line); margin-top: 8px; padding-top: 10px; display: grid; gap: 10px; }
+.db-evidence-summary-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; font-size: 12px; margin-bottom: 12px; }
 .db-evidence-summary-head b { font-weight: 800; }
 .db-evidence-summary-head span { color: var(--ux-muted); font-size: 11px; }
 .db-evidence-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; align-items: center; font-size: 11px; margin-top: 9px; }
