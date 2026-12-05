@@ -130,13 +130,50 @@ const parseMoney = (v) => {
   let s = String(v).replace(/\s/g, '').replace(/^R\$/i, '');
   // Formato pt-BR ("1.234,56"): remove os pontos de milhar e troca a
   // vírgula decimal por ponto. Sem vírgula ("1234.56"), mantém como está.
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  if (s.includes(',')) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    // "2.020" / "1.234.567": ponto de milhar sem vírgula (não é decimal).
+    s = s.replace(/\./g, '');
+  }
   const n = parseFloat(s);
   // Arredonda para centavos: evita que 1.2345600128173828 vaze para a tela.
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 };
 
 window.parseMoney = parseMoney;
+
+/**
+ * Formata um valor monetário no padrão pt-BR (1.234,56).
+ * Usado nos campos de dinheiro e nos totais calculados em tela.
+ */
+const formatMoneyBR = (v) => {
+  const n = parseMoney(v);
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+window.formatMoneyBR = formatMoneyBR;
+
+/**
+ * Regra única de presença usada por formulário, gravação e financeiro.
+ * - Falta: 0.
+ * - Meio período: metade da diária, sem extra.
+ * - Presente: diária proporcional às horas normais (8h = diária cheia),
+ *   mais hora extra a 1,5× o valor-hora. Informal nunca recebe extra.
+ */
+const calcularTotalPresenca = (diaria, presenca, hnorm, hextra, vinculo) => {
+  const d = parseMoney(diaria);
+  const p = normalizeText(presenca);
+  if (!(d > 0) || p === 'falta') return 0;
+  if (p === 'meio periodo' || p === 'meio-periodo') return Math.round((d / 2) * 100) / 100;
+
+  const h = parseMoney(hnorm);
+  if (!(h > 0)) return 0;
+  const base = d * (Math.min(h, 8) / 8);
+  const extraHoras = normalizeText(vinculo) === 'informal' ? 0 : Math.max(0, parseMoney(hextra));
+  const extra = extraHoras * (d / 8) * 1.5;
+  return Math.round((base + extra) * 100) / 100;
+};
+window.calcularTotalPresenca = calcularTotalPresenca;
 
 const normalizePgtoStatus = (status) => {
   const s = normalizeText(status);
@@ -452,10 +489,11 @@ const getPresencaCusto = (p) => {
   if (!(diariaGravada > 0)) return 0;
   if (presenca === 'meio periodo' || presenca === 'meio-periodo') return diariaGravada / 2;
 
+  // Registro legado sem status/horas: preserva o valor cheio da diária.
   const hnorm = parseMoney(p.hnorm);
-  const hextra = parseMoney(p.hextra);
-  const valorHora = hnorm > 0 ? diariaGravada / hnorm : 0;
-  return hnorm > 0 ? diariaGravada + (hextra * valorHora * 1.5) : diariaGravada;
+  if (!p.presenca && !(hnorm > 0)) return diariaGravada;
+
+  return calcularTotalPresenca(diariaGravada, p.presenca, p.hnorm, p.hextra, p.vinculo);
 };
 
 function buildFinanceDateFilter(options = {}) {

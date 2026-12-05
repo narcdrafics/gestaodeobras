@@ -56,7 +56,7 @@
     el.innerHTML = `
       <div class="so-card">
         <h2 id="so-title">Escolha o endereço da sua empresa</h2>
-        <p class="so-sub">Esse será o link de acesso da sua equipe. No teste grátis de 30 dias você pode mudar o endereço; para mantê-lo depois, assine o plano Pro.</p>
+        <p class="so-sub">Esse será o link de acesso da sua equipe. No teste grátis de 30 dias você pode mudar o endereço; para mantê-lo depois, assine o plano Pro. No novo endereço, você entra novamente com o mesmo e-mail e senha.</p>
         <div class="so-field">
           <label for="so-nome">Nome da empresa</label>
           <input id="so-nome" type="text" maxlength="80" autocomplete="organization">
@@ -232,7 +232,8 @@
     const email = params.get('email') || '';
     const banner = document.createElement('div');
     banner.className = 'so-welcome';
-    banner.textContent = 'Empresa criada! Entre com ' + (email || 'o mesmo e-mail do cadastro') + ' para abrir o seu painel.';
+    banner.textContent = 'Empresa criada! 1. Anote o endereço: ' + (window.location.host || 'seu endereço')
+      + '. 2. Entre novamente com ' + (email || 'o mesmo e-mail do cadastro') + ' para abrir o seu painel.';
     injectStyle();
     form.parentNode.insertBefore(banner, form);
 

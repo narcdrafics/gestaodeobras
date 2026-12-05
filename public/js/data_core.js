@@ -1153,6 +1153,7 @@ window.toggleMenu = function() {
   
   if (window.innerWidth <= 768) {
     sidebar.classList.toggle('open');
+    document.body.classList.toggle('sidebar-open', sidebar.classList.contains('open'));
   } else {
     sidebar.classList.toggle('collapsed');
   }
