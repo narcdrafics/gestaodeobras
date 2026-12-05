@@ -24,8 +24,18 @@
         <select id="almoco-obra-filtro" class="form-control" onchange="renderQuadroAlmocos()" aria-label="Filtrar por obra">
           <option value="">Todas as obras</option>
         </select>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="changeAlmocoWeek(-1)">Semana Anterior</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="changeAlmocoWeek(1)">Próxima Semana</button>
+        <div class="alm-week-nav" role="group" aria-label="Navegação da semana">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="changeAlmocoWeek(-1)">Semana Anterior</button>
+          <span id="almoco-semana-label" class="alm-week-label" aria-live="polite">—</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="changeAlmocoWeek(1)">Próxima Semana</button>
+        </div>
+        <select id="almoco-dia-lote" class="form-control" aria-label="Dia para marcar todos"></select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="marcarTodosDiaAlmoco()" title="Lançar almoço para todos os trabalhadores ativos no dia selecionado">
+          <span class="material-symbols-outlined md-16">done_all</span> Marcar todos do dia
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="repetirSemanaAnteriorAlmocos()" title="Copiar os lançamentos da semana anterior para esta semana">
+          <span class="material-symbols-outlined md-16">content_copy</span> Repetir semana anterior
+        </button>
         <button type="button" class="btn btn-primary btn-sm" onclick="fecharSemanaAlmocos()">Fechamento Semana</button>
       </div>
     </div>

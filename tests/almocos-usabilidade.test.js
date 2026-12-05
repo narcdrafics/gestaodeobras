@@ -158,6 +158,39 @@ describe('almocos — quadro semanal', () => {
     expect(els['al-empreiteiro'].value).toBe('João');
     expect(els['al-obra'].value).toBe('OB1');
   });
+
+  it('exibe função + vínculo no lugar de "Própria" e destaca a coluna de hoje', () => {
+    const DB = dbBase();
+    DB.trabalhadores[0].funcao = 'Pedreiro';
+    DB.trabalhadores[0].equipe = 'Própria';
+    DB.trabalhadores[0].vinculo = 'CLT';
+    const { win, els } = carregarModulo(DB);
+    const dia = win.getAlmocoWeekDates()[0].date;
+    DB.almocos.push({ data: dia, obra: 'OB1', empreiteiro: 'João', qtd: 2, vunit: 20, vtotal: 40 });
+    win.renderQuadroAlmocos();
+    const html = els['almoco-quadro-semanal'].innerHTML;
+    expect(html).toContain('Pedreiro');
+    expect(html).toContain('worker-tag');
+    expect(html).toContain('CLT');
+    expect(html).not.toContain('Própria');
+    expect(html).toContain('is-today');
+  });
+
+  it('soma total por trabalhador, total do dia e total da semana', () => {
+    const DB = dbBase();
+    const { win, els } = carregarModulo(DB);
+    const dias = win.getAlmocoWeekDates();
+    DB.almocos.push(
+      { data: dias[0].date, obra: 'OB1', empreiteiro: 'João', qtd: 2, vunit: 20, vtotal: 40 },
+      { data: dias[1].date, obra: 'OB1', empreiteiro: 'João', qtd: 1, vunit: 20, vtotal: 20 },
+      { data: dias[1].date, obra: 'OB1', empreiteiro: 'Maria', qtd: 3, vunit: 20, vtotal: 60 }
+    );
+    win.renderQuadroAlmocos();
+    const html = els['almoco-quadro-semanal'].innerHTML;
+    expect(html).toContain('Total do dia');
+    expect(html).toContain('grand-total">6<small>ref.</small>');
+    expect(html).toContain('day-total');
+  });
 });
 
 describe('almocos — lista, filtros e fechamentos', () => {
@@ -246,5 +279,60 @@ describe('almocos — lista, filtros e fechamentos', () => {
 
     const cancelado = carregarModulo(dbBase(), {}, { confirmar: false });
     expect(cancelado.persistDB).not.toHaveBeenCalled();
+  });
+});
+
+describe('almocos — ações em lote do quadro', () => {
+  const isoLocal = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  it('marca todos do dia só para quem ainda não tem lançamento', async () => {
+    const DB = dbBase();
+    const { win, persistDB } = carregarModulo(DB);
+    const hoje = isoLocal(new Date());
+    DB.almocos.push({ data: hoje, obra: 'OB1', empreiteiro: 'João', qtd: 1, vunit: 25, vtotal: 25 });
+
+    await win.marcarTodosDiaAlmoco();
+
+    expect(DB.almocos).toHaveLength(2);
+    const novo = DB.almocos[1];
+    expect(novo.empreiteiro).toBe('Maria');
+    expect(novo.data).toBe(hoje);
+    expect(novo.qtd).toBe(1);
+    expect(novo.vunit).toBe(25);
+    expect(novo.pgtoStatus).toBe('Pendente');
+    expect(persistDB).toHaveBeenCalled();
+  });
+
+  it('não duplica quem já foi marcado em uma segunda chamada', async () => {
+    const DB = dbBase();
+    const { win } = carregarModulo(DB);
+    await win.marcarTodosDiaAlmoco();
+    const total = DB.almocos.length;
+    await win.marcarTodosDiaAlmoco();
+    expect(DB.almocos.length).toBe(total);
+  });
+
+  it('repete a semana anterior sem sobrescrever lançamentos existentes', async () => {
+    const DB = dbBase();
+    const { win, persistDB } = carregarModulo(DB);
+    const dias = win.getAlmocoWeekDates();
+    const anterior = new Date(dias[0].date + 'T00:00:00');
+    anterior.setDate(anterior.getDate() - 7);
+    const isoAnterior = isoLocal(anterior);
+    DB.almocos.push(
+      { data: isoAnterior, obra: 'OB1', empreiteiro: 'João', qtd: 2, vunit: 20, vtotal: 40, pgtoStatus: 'Pago' },
+      { data: isoAnterior, obra: 'OB1', empreiteiro: 'Maria', qtd: 2, vunit: 20, vtotal: 40, pgtoStatus: 'Pago' },
+      { data: dias[0].date, obra: 'OB1', empreiteiro: 'João', qtd: 1, vunit: 20, vtotal: 20 }
+    );
+
+    await win.repetirSemanaAnteriorAlmocos();
+
+    expect(DB.almocos).toHaveLength(4);
+    const copiado = DB.almocos[3];
+    expect(copiado.empreiteiro).toBe('Maria');
+    expect(copiado.data).toBe(dias[0].date);
+    expect(copiado.qtd).toBe(2);
+    expect(copiado.pgtoStatus).toBe('Pendente');
+    expect(persistDB).toHaveBeenCalled();
   });
 });

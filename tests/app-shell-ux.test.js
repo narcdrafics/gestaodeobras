@@ -44,9 +44,9 @@ describe('shell autenticado — redesign UX Pilot', () => {
   });
 
   it('mantém cache-busting consistente entre HTML e carregamento de páginas', () => {
-    expect(appJs).toContain("const HTML_CACHE_VERSION = '20261202001';");
-    expect(appHtml).toContain('css/app.css?v=20261203002');
-    expect(appHtml).toContain('js/app_core.js?v=20261202001');
+    expect(appJs).toContain("const HTML_CACHE_VERSION = '20261204001';");
+    expect(appHtml).toContain('css/app.css?v=20261204001');
+    expect(appHtml).toContain('js/app_core.js?v=20261204001');
     expect(read('public/login.html')).toContain('js/data_core.js?v=20261129001');
     expect(read('public/admin-login.html')).toContain('js/data_core.js?v=20261129001');
   });

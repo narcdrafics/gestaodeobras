@@ -15,7 +15,8 @@ const os = require('os');
 const crypto = require('crypto');
 
 const { detectarEtapas } = require('./whatsapp/obra-etapas');
-const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH } = require('./whatsapp_auth');
+const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado } = require('./whatsapp_auth');
+const { getStorage } = require('firebase-admin/storage');
 const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
 const { atualizarBillingStatesJob } = require('./billing');
 const { hasFeature } = require('./plan_features');
@@ -156,6 +157,35 @@ function melhorMatch(termo, lista, getFn, threshold = 0.4) {
   return best;
 }
 
+// ==================== WHATSAPP: GATE DE ESCRITA (PORTÃO DE APROVAÇÃO) ====================
+// Modo de contorno do portão de aprovações (ADR-005): antes de gravar tarefa ou
+// presença o servidor revalida estado do tenant, módulo ativo e escopo da obra.
+// Escrita sem autoridade decisora é recusada antes de atingir o Admin SDK
+// (que ignora as rules do cliente e aplicaria qualquer payload).
+const ROLES_AUTORIZADOS_WA = new Set(['admin', 'super_admin', 'engenheiro', 'rh']);
+
+async function podeRegistrarEscrita(db, tenantId, user = {}, obraCod) {
+  const tenant = (await db.ref(`tenants/${tenantId}`).once('value')).val() || {};
+  const autorizacao = verificarEstado(user, tenant);
+  if (!autorizacao.ok) return autorizacao;
+
+  const modulo = hasFeature('whatsapp.automacao', tenant.plano, tenant);
+  if (!modulo) return { ok: false, motivo: 'modulo_inativo' };
+
+  const papel = String(user?.papelRole || user?.role || '').toLowerCase();
+  const autorizado = ROLES_AUTORIZADOS_WA.has(papel) || (papel === 'rh' && tenant?.config?.aprovacoes === true);
+  if (!autorizado) return { ok: false, motivo: 'sem_autoridade' };
+
+  if (obraCod) {
+    const permitidas = new Set((user?.obrasPermitidas || []).map(String));
+    if (user?.acessoObras === 'especificas' && permitidas.size > 0 && !permitidas.has(String(obraCod))) {
+      return { ok: false, motivo: 'obra_fora_do_escopo' };
+    }
+  }
+
+  return { ok: true, tenantId };
+}
+
 exports.whatsappWebhook = onRequest({
   secrets: [OPENAI_KEY, META_ACCESS_TOKEN, META_PHONE_NUMBER_ID, META_VERIFY_TOKEN, META_APP_SECRET, META_WABA_ID],
   // A Meta chama o webhook server-to-server: CORS aberto só ampliava a superfície.
@@ -221,6 +251,13 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const tempFilePath = path.join(os.tmpdir(), `audio-${crypto.randomUUID()}.${extensaoAudioPorMime(contentType)}`);
       try {
         fs.writeFileSync(tempFilePath, bytes);
+        // Upload para o Storage do Firebase: a URL de mídia da Meta expira e não
+        // deve ser a fonte usada para transcrição/armazenamento.
+        const bucket = getStorage().bucket();
+        const nomeAudio = `audios/${crypto.randomUUID()}.ogg`;
+        await bucket.file(nomeAudio).save(bytes, { metadata: { contentType } });
+        const urlAudioStorage = await bucket.file(nomeAudio).getDownloadURL();
+        try { await db.ref(`tenants/${tenantId}/tarefas_pendentes/${from}/audioUrl`).set(urlAudioStorage); } catch (_) { /* best effort */ }
         const transcription = await openai.audio.transcriptions.create({ file: fs.createReadStream(tempFilePath), model: "whisper-1", language: "pt" });
         textoTarefa = transcription.text;
         console.log(`📝 Transcrito: "${textoTarefa}"`);
@@ -372,6 +409,13 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         await responder(phoneId, `${motivo}\nEnvie: TAREFA <Obra> - <descrição>`);
         return;
       }
+      const gateEscrita = await podeRegistrarEscrita(db, tenantId, user, obraMatch?.cod);
+      if (!gateEscrita.ok) {
+        await responder(phoneId, gateEscrita.motivo === 'obra_fora_do_escopo'
+          ? '⚠️ A ação foi bloqueada: a obra informada está fora do seu escopo de acesso.'
+          : '⚠️ A ação foi bloqueada pelo segurança do bot. Fale com o administrador.');
+        return;
+      }
       const tarefasRef = db.ref(`tenants/${tenantId}/tarefas`);
       const snapshot = await tarefasRef.once('value');
       let lista = Array.isArray(snapshot.val()) ? snapshot.val() : Object.values(snapshot.val() || {});
@@ -408,6 +452,13 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         const alvo = dados.ponto?.obra_nome;
         const motivo = alvo ? `Obra "${alvo}" não identificada.` : 'Não identifiquei a obra.';
         await responder(phoneId, `${motivo}\nEnvie: PONTO <Obra> - <nome> Presente`);
+        return;
+      }
+      const gateEscrita = await podeRegistrarEscrita(db, tenantId, user, obraMatch?.cod);
+      if (!gateEscrita.ok) {
+        await responder(phoneId, gateEscrita.motivo === 'obra_fora_do_escopo'
+          ? '⚠️ A ação foi bloqueada: a obra informada está fora do seu escopo de acesso.'
+          : '⚠️ A ação foi bloqueada pelo segurança do bot. Fale com o administrador.');
         return;
       }
 
@@ -490,7 +541,7 @@ function telefoneE164(valor) {
   return digitos;
 }
 
-async function responderWhatsApp(para, msg) {
+async function responderWhatsApp(para, msg, { tipo = 'text', templateName = 'relatorio_diario' } = {}) {
   const accessToken = META_ACCESS_TOKEN.value();
   const phoneNumberId = META_PHONE_NUMBER_ID.value();
 
@@ -514,12 +565,22 @@ async function responderWhatsApp(para, msg) {
   try {
     const cleanPhoneId = phoneNumberId.trim();
     const url = `https://graph.facebook.com/v20.0/${cleanPhoneId}/messages`;
-    payload = {
-      messaging_product: "whatsapp",
-      to: destino,
-      type: "text",
-      text: { body: msg }
-    };
+    // Janela de 24h da Meta: respostas proativas (ex.: relatório diário) só são
+    // entregues via Template previamente aprovado quando saiu a janela de conversa.
+    payload = tipo === 'template'
+      ? {
+          messaging_product: "whatsapp",
+          to: destino,
+          type: "template",
+          template: { name: templateName, language: { code: "pt_BR" } },
+          components: [{ type: "body", parameters: [{ type: "text", text: msg }] }]
+        }
+      : {
+          messaging_product: "whatsapp",
+          to: destino,
+          type: "text",
+          text: { body: msg }
+        };
 
     console.log(`📤 Enviando para ${para} via ${cleanPhoneId}...`);
 
@@ -601,7 +662,15 @@ exports.dailyReport = onSchedule({
         `🔴 Em atraso: ${atrasadas}\n\n` +
         `Para detalhes, responda *MENU*.`;
 
-      await responderWhatsApp(tenant.adminPhone, msg);
+      // Janela de 24h da Meta: relatório proativo fora da janela exige Template.
+      const ultimaMsgAdminSnap = await db.ref(`whatsapp_atividade/${tenantId}/${telefoneE164(tenant.adminPhone)}`).once('value');
+      const ultimaMsgEm = Number(ultimaMsgAdminSnap.val()?.ultimaMensagemEm || 0);
+      const foraJanela = ultimaMsgEm > 0 && (Date.now() - ultimaMsgEm) > 24 * 60 * 60 * 1000;
+
+      await responderWhatsApp(tenant.adminPhone, msg, {
+        tipo: foraJanela ? 'template' : 'text',
+        templateName: 'relatorio_diario'
+      });
     }
     console.log('✅ Relatórios diários enviados com sucesso.');
   } catch (error) {

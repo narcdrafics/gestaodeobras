@@ -644,7 +644,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261202001';
+const HTML_CACHE_VERSION = '20261204001';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -1974,6 +1974,35 @@ function getAlmocoWeekDates() {
 }
 window.getAlmocoWeekDates = getAlmocoWeekDates;
 
+const ALMOCO_MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** Data de hoje no fuso local, no mesmo formato YYYY-MM-DD do quadro. */
+function almocoHojeIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/** Rótulo do período exibido: "30 nov – 06 dez 2026". */
+function almocoWeekLabel(dias) {
+  const partes = (iso) => String(iso || '').split('-').map(Number);
+  const rotulo = (iso) => {
+    const [ano, mes, dia] = partes(iso);
+    if (!ano || !mes || !dia) return iso;
+    return `${String(dia).padStart(2, '0')} ${ALMOCO_MESES_ABREV[mes - 1]}`;
+  };
+  const a = partes(dias[0].date);
+  const b = partes(dias[6].date);
+  return `${rotulo(dias[0].date)} – ${rotulo(dias[6].date)} ${b[0] || a[0] || ''}`.trim();
+}
+
+/** Soma dias a uma data ISO sem depender de fuso horário. */
+function almocoAddDias(iso, quantidade) {
+  const [ano, mes, dia] = String(iso || '').split('-').map(Number);
+  if (!ano || !mes || !dia) return iso;
+  const d = new Date(ano, mes - 1, dia + quantidade);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 function changeAlmocoWeek(offset) {
   currentAlmocoWeekOffset += offset;
   renderQuadroAlmocos();
@@ -2002,6 +2031,23 @@ function renderQuadroAlmocos() {
   if (!container) return;
 
   const dias = getAlmocoWeekDates();
+  const hojeIso = almocoHojeIso();
+  const rotuloSemana = document.getElementById('almoco-semana-label');
+  if (rotuloSemana) {
+    rotuloSemana.textContent = almocoWeekLabel(dias);
+    if (rotuloSemana.classList && typeof rotuloSemana.classList.toggle === 'function') {
+      rotuloSemana.classList.toggle('is-current', currentAlmocoWeekOffset === 0);
+    }
+  }
+  const diaSelect = document.getElementById('almoco-dia-lote');
+  if (diaSelect) {
+    const selecionado = diaSelect.value;
+    diaSelect.innerHTML = dias.map(d => `<option value="${d.date}">${d.name} ${d.display}</option>`).join('');
+    diaSelect.value = dias.some(d => d.date === selecionado)
+      ? selecionado
+      : ((dias.find(d => d.date === hojeIso) || dias[0]).date);
+  }
+
   if (typeof popularFiltroObra === 'function') popularFiltroObra('almoco-obra-filtro');
   const obraFiltro = typeof obraFiltroTela === 'function' ? obraFiltroTela('almoco-obra-filtro') : '';
   const candidatos = (typeof trabalhadoresDaObraTela === 'function'
@@ -2017,12 +2063,24 @@ function renderQuadroAlmocos() {
 
   let html = `<table class="almoco-board">
     <thead><tr><th class="worker-info">Empreiteiro / Trabalhador</th>
-      ${dias.map(d => `<th><div class="day-header"><span class="day-name">${d.name}</span><span class="day-date">${d.display}</span></div></th>`).join('')}
+      ${dias.map(d => `<th class="${d.date === hojeIso ? 'is-today' : ''}"><div class="day-header"><span class="day-name">${d.name}</span><span class="day-date">${d.display}</span></div></th>`).join('')}
+      <th class="worker-total">Total</th>
     </tr></thead><tbody>`;
 
+  const totaisDia = dias.map(() => 0);
+  let totalSemana = 0;
+
   trabalhadores.forEach(w => {
-    html += `<tr><td class="worker-info"><b>${escHtml(w.nome)}</b><br><small style="color:var(--text3)">${escHtml(w.equipe || w.funcao || '—')}</small></td>`;
-    dias.forEach(d => {
+    const funcao = String(w.funcao || '').trim();
+    const equipe = String(w.equipe || '').trim();
+    const vinculo = String(w.vinculo || '').trim();
+    const equipeExtra = equipe && equipe !== 'Própria' && equipe !== funcao ? equipe : '';
+    const descricao = funcao || 'Sem função';
+    const tag = vinculo || equipeExtra;
+    html += `<tr><td class="worker-info"><b class="worker-name">${escHtml(w.nome)}</b>
+      <span class="worker-meta"><small class="worker-funcao">${escHtml(descricao)}${equipeExtra && vinculo ? ` · ${escHtml(equipeExtra)}` : ''}</small>${tag ? `<span class="worker-tag">${escHtml(tag)}</span>` : ''}</span></td>`;
+    let totalTrabalhador = 0;
+    dias.forEach((d, di) => {
       const idx = (DB.almocos || []).findIndex(a => a && a.data === d.date &&
         (!obraFiltro || a.obra === obraFiltro) && obraNoEscopoAtual(a.obra) &&
         (typeof window.trabNaObra !== 'function' || window.trabNaObra(w, a.obra)) && (
@@ -2030,7 +2088,7 @@ function renderQuadroAlmocos() {
       ));
       const a = idx >= 0 ? DB.almocos[idx] : null;
       let icone = '<span class="material-symbols-outlined md-16">more_horiz</span>';
-      let titulo = 'Sem registro';
+      let titulo = 'Sem registro — clique para lançar';
       let classe = 'none';
       if (a) {
         if (a.pgtoStatus === 'Pago') {
@@ -2042,15 +2100,22 @@ function renderQuadroAlmocos() {
           titulo = `Lançado — ${a.qtd} ref. (${a.pgtoStatus || 'Pendente'})`;
           classe = 'lancado';
         }
+        const qtd = Number(a.qtd) || 0;
+        totalTrabalhador += qtd;
+        totaisDia[di] += qtd;
+        totalSemana += qtd;
       }
-      html += `<td><div class="almoco-cell" title="${titulo}" onclick="openAlmocoModal(${almocoJsString(w.cod)}, '${d.date}', ${idx})">
+      html += `<td class="${d.date === hojeIso ? 'is-today' : ''}"><div class="almoco-cell" title="${titulo}" onclick="openAlmocoModal(${almocoJsString(w.cod)}, '${d.date}', ${idx})">
         <div class="almoco-icon ${classe}">${icone}</div>
         ${a ? `<small>${escHtml(a.qtd)} ref.</small>` : ''}
       </div></td>`;
     });
-    html += '</tr>';
+    html += `<td class="worker-total">${totalTrabalhador}<small>ref.</small></td></tr>`;
   });
-  html += '</tbody></table>';
+  html += `</tbody><tfoot><tr><td class="worker-info">Total do dia</td>
+    ${dias.map((d, i) => `<td class="day-total${d.date === hojeIso ? ' is-today' : ''}">${totaisDia[i]}<small>ref.</small></td>`).join('')}
+    <td class="worker-total grand-total">${totalSemana}<small>ref.</small></td>
+  </tr></tfoot></table>`;
   container.innerHTML = html;
 }
 window.renderQuadroAlmocos = renderQuadroAlmocos;
@@ -2243,6 +2308,131 @@ async function fecharSemanaAlmocos() {
   toast('Fechamento da semana registrado!');
 }
 window.fecharSemanaAlmocos = fecharSemanaAlmocos;
+
+/** Trabalhadores ativos considerados pelo quadro (obra + escopo da sessão). */
+function almocoTrabalhadoresAtivos(obraFiltro) {
+  const candidatos = (typeof trabalhadoresDaObraTela === 'function'
+    ? trabalhadoresDaObraTela(obraFiltro)
+    : (DB.trabalhadores || [])
+  ).filter(t => t && t.status === 'Ativo');
+  return typeof trabsNoEscopoAtual === 'function' ? trabsNoEscopoAtual(candidatos) : candidatos;
+}
+
+function almocoObrasDoTrabalhador(w) {
+  if (!w) return [];
+  if (typeof window.parseObrasTrabalhador === 'function') {
+    return window.parseObrasTrabalhador(w) || [];
+  }
+  return String(w.obras || '').split(/[,;]/).map(s => s.trim()).filter(Boolean);
+}
+
+/** Obra usada ao lançar em lote: a filtrada na tela ou a primeira do trabalhador. */
+function almocoObraPadraoTrabalhador(w, obraFiltro) {
+  if (obraFiltro) return obraFiltro;
+  const obras = almocoObrasDoTrabalhador(w);
+  return obras.find(o => (typeof obraNoEscopoAtual !== 'function' || obraNoEscopoAtual(o))) || obras[0] || '';
+}
+
+/** Valor unitário mais usado nos lançamentos; o mesmo default do modal (R$ 20). */
+function almocoVunitPadrao() {
+  const contagem = {};
+  (DB.almocos || []).forEach(a => {
+    const v = Number(a && a.vunit);
+    if (v > 0) contagem[v] = (contagem[v] || 0) + 1;
+  });
+  const ordenado = Object.entries(contagem).sort((a, b) => b[1] - a[1]);
+  return ordenado.length ? Number(ordenado[0][0]) : 20;
+}
+
+function almocoDiaSelecionado() {
+  const dias = getAlmocoWeekDates();
+  const select = document.getElementById('almoco-dia-lote');
+  const valor = select ? select.value : '';
+  if (dias.some(d => d.date === valor)) return valor;
+  const hoje = dias.find(d => d.date === almocoHojeIso());
+  return (hoje || dias[0]).date;
+}
+
+/** Lança 1 almoço para cada trabalhador ativo que ainda não tem registro no dia. */
+async function marcarTodosDiaAlmoco() {
+  const data = almocoDiaSelecionado();
+  const obraFiltro = typeof obraFiltroTela === 'function' ? obraFiltroTela('almoco-obra-filtro') : '';
+  const trabalhadores = almocoTrabalhadoresAtivos(obraFiltro);
+  if (!trabalhadores.length) {
+    toast('Nenhum trabalhador ativo para marcar.', 'warning');
+    return;
+  }
+  const vunit = almocoVunitPadrao();
+  const jaLancado = (obra, w) => (DB.almocos || []).some(a => a && a.data === data && a.obra === obra && (
+    a.empreiteiro === w.nome || a.empreiteiro === w.cod || (w.equipe && a.empreiteiro === w.equipe)
+  ));
+  const novos = [];
+  trabalhadores.forEach(w => {
+    const obra = almocoObraPadraoTrabalhador(w, obraFiltro);
+    if (!obra) return;
+    if (typeof obraNoEscopoAtual === 'function' && !obraNoEscopoAtual(obra)) return;
+    if (typeof window.trabNaObra === 'function' && !window.trabNaObra(w, obra)) return;
+    if (jaLancado(obra, w)) return;
+    novos.push({ data, obra, empreiteiro: w.nome, qtd: 1, vunit, vtotal: vunit, obs: '', pgtoStatus: 'Pendente', valpago: 0 });
+  });
+  if (!novos.length) {
+    toast('Todos os trabalhadores já têm almoço lançado neste dia.', 'info');
+    return;
+  }
+  if (!confirm(`Marcar ${novos.length} almoço(s) em ${fmtDate(data)}?`)) return;
+  if (!DB.almocos) DB.almocos = [];
+  DB.almocos.push(...novos);
+  await persistDB();
+  renderAlmocos();
+  toast(`${novos.length} almoço(s) marcado(s) em ${fmtDate(data)}.`);
+}
+window.marcarTodosDiaAlmoco = marcarTodosDiaAlmoco;
+
+/** Copia os lançamentos da semana anterior para a semana exibida, sem duplicar. */
+async function repetirSemanaAnteriorAlmocos() {
+  const dias = getAlmocoWeekDates();
+  const inicioAnterior = almocoAddDias(dias[0].date, -7);
+  const fimAnterior = almocoAddDias(dias[6].date, -7);
+  const obraFiltro = typeof obraFiltroTela === 'function' ? obraFiltroTela('almoco-obra-filtro') : '';
+  const anteriores = (DB.almocos || []).filter(a => a && a.data >= inicioAnterior && a.data <= fimAnterior &&
+    (typeof obraNoEscopoAtual !== 'function' || obraNoEscopoAtual(a.obra)) &&
+    (!obraFiltro || a.obra === obraFiltro));
+  if (!anteriores.length) {
+    toast('Não há lançamentos na semana anterior.', 'warning');
+    return;
+  }
+  const existentes = new Set((DB.almocos || []).filter(a => a)
+    .map(a => `${a.data}|${a.obra}|${a.empreiteiro}`));
+  const novos = [];
+  anteriores.forEach(a => {
+    const data = almocoAddDias(a.data, 7);
+    const chave = `${data}|${a.obra}|${a.empreiteiro}`;
+    if (existentes.has(chave)) return;
+    existentes.add(chave);
+    novos.push({
+      data,
+      obra: a.obra,
+      empreiteiro: a.empreiteiro,
+      qtd: a.qtd,
+      vunit: a.vunit,
+      vtotal: a.vtotal,
+      obs: a.obs || '',
+      pgtoStatus: 'Pendente',
+      valpago: 0
+    });
+  });
+  if (!novos.length) {
+    toast('A semana exibida já tem todos os lançamentos da anterior.', 'info');
+    return;
+  }
+  if (!confirm(`Repetir ${novos.length} lançamento(s) da semana anterior?`)) return;
+  if (!DB.almocos) DB.almocos = [];
+  DB.almocos.push(...novos);
+  await persistDB();
+  renderAlmocos();
+  toast(`${novos.length} lançamento(s) repetido(s) da semana anterior.`);
+}
+window.repetirSemanaAnteriorAlmocos = repetirSemanaAnteriorAlmocos;
 
 function calcAlmocoTotal() {
   const q = parseFloat(document.getElementById('al-qtd').value) || 0;

@@ -2137,6 +2137,41 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 
 .app-shell-ux .layout { min-height: calc(100vh - 64px); }
 
+/* Botão flutuante de suporte: mantém a margem mesmo com a barra de rolagem
+   e respeita a área segura de aparelhos com notch/home indicator. */
+.support-float {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right, 0px));
+  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  background: #25D366;
+  color: #fff;
+  border: 1px solid rgba(0, 0, 0, .1);
+  border-radius: 50%;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+  text-decoration: none;
+  z-index: 9999;
+  transition: transform .2s, box-shadow .2s;
+}
+.support-float:hover { transform: scale(1.08); box-shadow: 0 8px 22px rgba(0, 0, 0, .24); }
+.support-float svg { width: 28px; height: 28px; flex: 0 0 auto; display: block; }
+@media (max-width: 768px) {
+  .support-float {
+    right: max(14px, env(safe-area-inset-right, 0px));
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    width: 46px;
+    height: 46px;
+  }
+  .support-float svg { width: 26px; height: 26px; }
+}
+
 .app-shell-ux .header {
   height: 64px;
   padding: 0 18px;
@@ -3224,7 +3259,18 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .trabalhadores-page .trb-tools .form-control,
 .almocos-page .alm-tools .form-control,
 .almocos-page .alm-tools .search-input,
+.almocos-page .alm-tools .btn-sm { width: auto; min-width: 0; }
+.almocos-page .alm-tools .btn-sm { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .movestoque-page .search-input { width: auto; min-width: 150px; }
+.almocos-page .alm-tools .btn-sm .material-symbols-outlined { font-size: 16px; }
+.almocos-page .alm-week-nav { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.almocos-page .alm-week-label {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 30px; padding: 5px 12px; border: 1px solid var(--ux-line); border-radius: 8px;
+  background: #fff; color: var(--ux-ink-800); font-size: 12px; font-weight: 700;
+  letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.almocos-page .alm-week-label.is-current { border-color: #FFD5BC; background: #FFF3EB; color: var(--ux-safety-dark); }
 
 /* Trabalhadores: assiduidade e saldo */
 .trabalhadores-page .trb-table-wrap .cod { font-family: var(--font-mono); font-size: 11px; color: var(--ux-muted); }
@@ -3245,24 +3291,47 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .almocos-page .alm-kpis .kpi-val.yellow { color: var(--ux-amber); }
 .almocos-page .alm-quadro { overflow-x: auto; padding: 12px 14px 16px; }
 .almocos-page .alm-quadro > p { text-align: center; padding: 20px; color: var(--ux-muted); font-size: 12px; }
-.almocos-page .almoco-board { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 600px; }
+.almocos-page .almoco-board { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 620px; }
 .almocos-page .almoco-board th, .almocos-page .almoco-board td { border-bottom: 1px solid var(--ux-line); border-right: 1px solid var(--ux-line); padding: 8px 4px; text-align: center; vertical-align: middle; }
 .almocos-page .almoco-board th { border-top: 1px solid var(--ux-line); background: #F8FAFC; }
 .almocos-page .almoco-board th:first-child, .almocos-page .almoco-board td:first-child { border-left: 1px solid var(--ux-line); }
 .almocos-page .almoco-board th.worker-info, .almocos-page .almoco-board td.worker-info {
   text-align: left; position: sticky; left: 0; background: #fff; z-index: 2;
-  min-width: 140px; max-width: 200px; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; border-right: 2px solid var(--ux-safety);
+  min-width: 150px; max-width: 210px; white-space: normal; overflow: hidden;
+  border-right: 2px solid var(--ux-safety);
 }
 .almocos-page .almoco-board th.worker-info { background: #F8FAFC; z-index: 3; }
+.almocos-page .almoco-board th.worker-total, .almocos-page .almoco-board td.worker-total {
+  position: sticky; right: 0; background: #F8FAFC; font-weight: 800; font-size: 12px;
+  min-width: 54px; z-index: 2; border-left: 2px solid var(--ux-line);
+}
+.almocos-page .almoco-board th.worker-total { z-index: 3; }
+.almocos-page .almoco-board tfoot td { border-top: 2px solid var(--ux-line); border-bottom: 0; }
+.almocos-page .almoco-board .day-header { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.almocos-page .almoco-board .day-name { font-weight: 800; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ux-ink-800); }
+.almocos-page .almoco-board .day-date { font-size: 11px; color: var(--ux-muted); font-variant-numeric: tabular-nums; }
+.almocos-page .almoco-board th.is-today { background: #FFF3EB; box-shadow: inset 0 3px 0 var(--ux-safety); }
+.almocos-page .almoco-board th.is-today .day-name { color: var(--ux-safety-dark); }
+.almocos-page .almoco-board td.is-today, .almocos-page .almoco-board .day-total.is-today { background: #FFF9F4; }
+.almocos-page .almoco-board .day-total { background: #F8FAFC; font-weight: 800; font-size: 12px; }
+.almocos-page .almoco-board .day-total small, .almocos-page .almoco-board .worker-total small { display: block; font-size: 9px; font-weight: 600; color: var(--ux-muted); text-transform: uppercase; letter-spacing: .04em; }
+.almocos-page .almoco-board .grand-total { background: #FFF3EB; color: var(--ux-safety-dark); }
+.almocos-page .almoco-board .worker-name { display: block; font-size: 13px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+.almocos-page .almoco-board .worker-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.almocos-page .almoco-board .worker-funcao { font-size: 10px; color: var(--ux-muted); line-height: 1.25; }
+.almocos-page .almoco-board .worker-tag {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px;
+  background: #F1F5F9; color: #475569; font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
+}
 .almocos-page .almoco-cell {
   display: flex; align-items: center; justify-content: center; flex-direction: column;
   width: 100%; height: 100%; min-height: 44px; cursor: pointer; border-radius: 6px;
-  transition: background .2s;
+  border: 1px dashed transparent; transition: background .2s, border-color .2s;
 }
-.almocos-page .almoco-cell:hover { background: #F1F5F9; box-shadow: inset 0 0 0 1px var(--ux-safety); }
+.almocos-page .almoco-cell:hover { background: #F1F5F9; border-color: var(--ux-safety); box-shadow: inset 0 0 0 1px var(--ux-safety); }
 .almocos-page .almoco-icon { font-size: 20px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,.1)); }
-.almocos-page .almoco-icon.none { opacity: .2; font-size: 12px; }
+.almocos-page .almoco-icon.none { opacity: .7; font-size: 18px; color: var(--ux-muted); filter: none; }
 .almocos-page .almoco-cell small { font-size: 10px; color: var(--ux-muted); line-height: 1.2; }
 .almocos-page .group-header td { background: #F8FAFC; font-weight: 700; font-size: 12px; color: var(--ux-ink-800); letter-spacing: .3px; }
 .almocos-page .alm-fechamento-grid { padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
