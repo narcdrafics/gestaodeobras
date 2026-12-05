@@ -58,11 +58,11 @@
       <label class="rel-check"><input type="checkbox" id="rel-sec-equipe" checked> Equipe no período</label>
       <label class="rel-check"><input type="checkbox" id="rel-sec-pendencias" checked> Pendências da obra</label>
       <label class="rel-check"><input type="checkbox" id="rel-sec-extrato" checked> Extrato conciliado</label>
-      <label class="rel-check is-accent"><input type="checkbox" id="rel-sec-fotos-tarefas" checked> Fotos das tarefas executadas</label>
+      <label class="rel-check is-accent"><input type="checkbox" id="rel-sec-fotos-tarefas" checked onchange="syncRelTaskFilters()"> Fotos das tarefas executadas</label>
     </div>
 
-    <div class="rel-task-filter">
-      <span class="rel-task-filter-label">Filtro de Tarefas no Relatório:</span>
+    <div class="rel-task-filter" role="group" aria-labelledby="rel-task-filter-label">
+      <span class="rel-task-filter-label" id="rel-task-filter-label">Filtro de Tarefas no Relatório:</span>
       <select id="rel-tarefas-status" class="form-control" aria-label="Filtro de tarefas no relatório">
         <option value="concluidas" selected>Apenas Tarefas Executadas (Concluídas)</option>
         <option value="todas">Todas as Tarefas do Período</option>

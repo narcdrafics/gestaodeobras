@@ -644,7 +644,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261204001';
+const HTML_CACHE_VERSION = '20261204002';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -788,6 +788,7 @@ window.showPage = async function (id) {
   // Adiciona um loading simples enquanto busca
   const mainEl = document.getElementById("conteudo-principal");
   if (!mainEl) return;
+  mainEl.classList.toggle('rel-page-active', id === 'relatorios');
 
   // O banner de cobrança vive dentro de #conteudo-principal. Preserve-o entre
   // navegações, senão a primeira troca de página apaga o aviso de bloqueio/leitura.
@@ -4506,6 +4507,7 @@ async function renderRelatorios() {
     } catch (e) { }
   }
   checkRelObra();
+  if (typeof syncRelTaskFilters === 'function') syncRelTaskFilters();
 }
 
 function resetRelatorios() {
@@ -4556,6 +4558,22 @@ function auditSafeImage(v) {
   return /^(https?:\/\/|data:image\/)/i.test(s) ? s : '';
 }
 
+/**
+ * Nome da empresa no cabeçalho do relatório. Configurações antigas foram
+ * cadastradas sem acento ("YURI CONSTRUCAO"); o resto do sistema já usa a
+ * grafia correta, então o documento impresso acompanha a mesma grafia.
+ */
+function auditEmpresaNome(nome) {
+  return String(nome == null ? '' : nome).replace(/\bconstruc(?:ao|oes)\b/gi, (palavra) => {
+    const maiuscula = palavra === palavra.toUpperCase();
+    const capitalizada = palavra[0] === palavra[0].toUpperCase();
+    const plural = /oes$/i.test(palavra);
+    if (maiuscula) return plural ? 'CONSTRUÇÕES' : 'CONSTRUÇÃO';
+    if (capitalizada) return plural ? 'Construções' : 'Construção';
+    return plural ? 'construções' : 'construção';
+  });
+}
+
 function auditBarWidth(valor, previsto) {
   if (!(previsto > 0)) return 0;
   return Math.max(0, Math.min(100, (valor / previsto) * 100));
@@ -4589,6 +4607,7 @@ function generateAuditReport() {
   const esc = auditEsc;
   const r = report.resumo;
   const logo = auditSafeImage(report.logoUrl);
+  const empresa = auditEmpresaNome(report.empresa);
   const semOrcamento = r.totalPrevisto <= 0;
   const orcamentoParcial = Boolean(r.orcamentoParcial);
   const comparavel = !semOrcamento && !orcamentoParcial;
@@ -4596,7 +4615,7 @@ function generateAuditReport() {
     : orcamentoParcial ? `${r.coberturaOrcamento.toFixed(1)}% de cobertura`
       : `${r.pct.toFixed(1)}% do orçamento`;
   const pctBarra = semOrcamento ? 0 : Math.min(100, Math.max(0, orcamentoParcial ? r.coberturaOrcamento : r.pct));
-  const pctOver = comparavel && r.pct > 100 ? ' is-over' : '';
+  const pctOver = comparavel && Number(r.pct) > 100 ? ' is-over' : '';
   const fisicoTexto = r.fisico == null ? '—' : `${r.fisico.toFixed(1)}%`;
   const fisicoBarra = r.fisico == null ? 0 : Math.min(100, Math.max(0, r.fisico));
   const saldoClasse = r.saldo < 0 ? ' audit-value-negative' : ' audit-value-positive';
@@ -4684,8 +4703,8 @@ function generateAuditReport() {
   const incPendencias = document.getElementById('rel-sec-pendencias') ? document.getElementById('rel-sec-pendencias').checked : true;
   const incExtrato = document.getElementById('rel-sec-extrato') ? document.getElementById('rel-sec-extrato').checked : true;
   const incFotosTarefas = document.getElementById('rel-sec-fotos-tarefas') ? document.getElementById('rel-sec-fotos-tarefas').checked : true;
-  const tarefasStatusFiltro = document.getElementById('rel-tarefas-status') ? document.getElementById('rel-tarefas-status').value : 'concluidas';
-  const tarefasComFotosOnly = document.getElementById('rel-tarefas-com-fotos-only') ? document.getElementById('rel-tarefas-com-fotos-only').checked : false;
+  const tarefasStatusFiltro = incFotosTarefas && document.getElementById('rel-tarefas-status') ? document.getElementById('rel-tarefas-status').value : 'todas';
+  const tarefasComFotosOnly = incFotosTarefas && document.getElementById('rel-tarefas-com-fotos-only') ? document.getElementById('rel-tarefas-com-fotos-only').checked : false;
 
   let tarefasParaRelatorio = (report.tarefas || []).filter(t => {
     if (tarefasStatusFiltro === 'concluidas' && !t.isExecutada) return false;
@@ -4758,7 +4777,7 @@ function generateAuditReport() {
 
   const html = `
     <div id="print-area" class="audit-report">
-      <div class="audit-actions audit-no-print">
+      <div class="audit-actions audit-actions-top audit-no-print">
         <button class="btn btn-primary" onclick="printAuditReport()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">print</span> Imprimir / Salvar PDF</button>
         <button class="btn btn-secondary" onclick="shareRelatorioWhatsApp()" style="background:#25d366;border-color:#25d366;color:#fff;"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">chat</span> WhatsApp</button>
         <button class="btn btn-secondary" onclick="resetRelatorios()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_back</span> Voltar</button>
@@ -4766,15 +4785,14 @@ function generateAuditReport() {
 
       <header class="audit-header">
         <div class="audit-brand">
-          ${logo ? `<img src="${esc(logo)}" alt="${esc(report.empresa)}">` : '<div class="audit-brand-mark"><span class="material-symbols-outlined" style="font-size:26px;">construction</span></div>'}
+          ${logo ? `<img src="${esc(logo)}" alt="${esc(empresa)}">` : '<div class="audit-brand-mark"><span class="material-symbols-outlined" style="font-size:26px;">construction</span></div>'}
           <div>
-            <strong>${esc(report.empresa)}</strong>
+            <strong>${esc(empresa)}</strong>
             <span>Gestão de obras</span>
           </div>
         </div>
         <div class="audit-title">
           <h1>RELATÓRIO DE VISTORIA E ACOMPANHAMENTO</h1>
-          <p>${esc(obra.nome)} (${esc(obra.cod)})</p>
           <p>Nº ${esc(report.numero)} · Emitido em ${esc(fmtDate(report.hoje))}</p>
         </div>
       </header>
@@ -4948,13 +4966,13 @@ function generateAuditReport() {
           <small>Responsável pelo acompanhamento</small>
         </div>
         <div>
-          ${esc(report.empresa)}
+          ${esc(empresa)}
           <small>Contratante / empresa</small>
         </div>
       </section>
 
       <footer class="audit-footer">
-        Documento gerado por ${esc(report.empresa)} em ${esc(fmtDate(report.hoje))}.<br>
+        Documento gerado por ${esc(empresa)} em ${esc(fmtDate(report.hoje))}.<br>
         Relatório para fins de vistoria e acompanhamento técnico interno.
       </footer>
 
@@ -4977,8 +4995,30 @@ function toggleAllRelSections(check) {
     const el = document.getElementById(id);
     if (el) el.checked = !!check;
   });
+  syncRelTaskFilters();
 }
 window.toggleAllRelSections = toggleAllRelSections;
+
+/**
+ * Os subfiltros de tarefas só fazem sentido quando a seção de fotos está
+ * marcada. Enquanto ela estiver desmarcada, ficam desabilitados e com
+ * aparência apagada para não sugerir um filtro que não será aplicado.
+ */
+function syncRelTaskFilters() {
+  const master = document.getElementById('rel-sec-fotos-tarefas');
+  const status = document.getElementById('rel-tarefas-status');
+  const fotosOnly = document.getElementById('rel-tarefas-com-fotos-only');
+  const wrap = document.querySelector('.rel-task-filter');
+  const ativo = master ? master.checked : true;
+  if (status) status.disabled = !ativo;
+  if (fotosOnly) fotosOnly.disabled = !ativo;
+  if (wrap) {
+    wrap.classList.toggle('is-disabled', !ativo);
+    wrap.setAttribute('aria-disabled', ativo ? 'false' : 'true');
+  }
+  return ativo;
+}
+window.syncRelTaskFilters = syncRelTaskFilters;
 
 function printAuditReport() {
   document.body.classList.add('audit-print');
