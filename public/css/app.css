@@ -3200,18 +3200,18 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
    por showPage() apenas quando a página de relatórios está ativa. */
 .app-shell-ux .main.rel-page-active { overflow-x: clip; }
 /* Barra de ações do relatório: acompanha a rolagem como cabeçalho contínuo
-   da prévia (abaixo do header do app) em vez de flutuar sobre o documento. */
+   da prévia (abaixo do header do app) em vez de flutuar sobre o documento.
+   Fundo opaco e sem sombra para ler como parte do card, não como um bloco
+   solto sobre o conteúdo. */
 .relatorio-page .audit-actions-top {
   position: sticky;
   top: 64px;
   z-index: 20;
   margin: 0 -18px 16px;
   padding: 12px 18px;
-  background: rgba(255, 255, 255, .97);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: #fff;
   border-bottom: 1px solid #E2E8F0;
-  box-shadow: 0 10px 18px -16px rgba(15, 23, 42, .55);
+  box-shadow: none;
 }
 
 @media (max-width: 1400px) {
