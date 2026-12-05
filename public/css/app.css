@@ -3152,10 +3152,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .rel-heading-copy h1 { font-size: 30px; margin: 6px 0 4px; }
 .rel-heading-copy p:last-child { max-width: 760px; }
 .relatorio-page .rel-filters {
-  display: grid;
-  grid-template-columns: minmax(240px, 1.7fr) minmax(150px, 1fr) minmax(150px, 1fr) minmax(180px, 1.1fr) auto;
-  gap: 12px;
-  align-items: flex-end;
+  display: block;
   max-width: none;
   margin: 0 0 16px;
   padding: 18px;
@@ -3163,21 +3160,28 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   border: 1px solid var(--ux-line);
   border-radius: 12px;
 }
+.relatorio-page .rel-filters-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.7fr) minmax(150px, 1fr) minmax(150px, 1fr) minmax(180px, 1.1fr) auto;
+  gap: 12px;
+  align-items: flex-end;
+}
 .relatorio-page .rel-filters .form-group { min-width: 0; margin-bottom: 0; padding-bottom: 0; }
-.relatorio-page .rel-obra-field { min-width: 220px; }
+.relatorio-page .rel-obra-field { min-width: 220px; position: relative; padding-bottom: 22px; }
+.relatorio-page .rel-filters-grid > .form-group:not(.rel-obra-field),
+.relatorio-page .rel-filter-action { padding-bottom: 22px; }
 .relatorio-page .form-label { font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ux-muted); margin-bottom: 6px; }
 .relatorio-page .rel-filters .form-control,
 .relatorio-page .rel-filters select.form-control,
-.relatorio-page .rel-filters input.form-control,
-.relatorio-page .rel-filter-action .btn {
+.relatorio-page .rel-filters input.form-control {
   height: 44px;
   border-radius: 8px;
   border: 1px solid #d1d5db;
   background-color: #ffffff;
   font-size: 14px;
   box-sizing: border-box;
+  padding: 0 14px;
 }
-.relatorio-page .rel-filters .form-control { padding: 0 14px; }
 .rel-select-wrap { position: relative; width: 100%; }
 .rel-select-wrap .form-control,
 .rel-select-wrap select.form-control {
@@ -3198,17 +3202,44 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   pointer-events: none;
   color: #6b7280;
 }
-.relatorio-page .rel-hint { min-height: 18px; color: var(--ux-muted); }
-.relatorio-page .rel-filter-action { display: flex; align-items: flex-end; padding-bottom: 0; }
-.relatorio-page .rel-filter-action .btn { white-space: nowrap; padding: 0 18px; }
+.relatorio-page .rel-hint {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  min-height: 18px;
+  max-width: 100%;
+  color: var(--ux-muted);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.relatorio-page .rel-filter-action { display: flex; align-items: flex-end; }
+.relatorio-page .rel-filter-action .btn {
+  height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  padding: 0 18px;
+  border: none;
+}
+.relatorio-page .rel-filter-action .btn.btn-primary {
+  background-color: #f97316;
+  color: #ffffff;
+  border: none;
+}
+.relatorio-page .rel-filter-action .btn.btn-primary:hover:not(:disabled) { background-color: #ea580c; }
 .relatorio-page .rel-filter-action .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .rel-quick-dates {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding-top: 2px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #e5e7eb;
 }
 .rel-quick-dates-label {
   font-size: 11px;
@@ -3256,7 +3287,9 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .rel-task-filter.is-disabled .rel-check { cursor: not-allowed; }
 .rel-task-filter .form-control:disabled { background: #F1F5F9; color: #94A3B8; }
 .rel-task-filter-label { font-size: 11px; font-weight: 800; color: var(--ux-muted); }
-.rel-task-filter .form-control { width: auto; height: 34px; font-size: 11px; padding: 2px 8px; }
+.rel-task-filter .form-control { width: auto; min-width: 280px; height: 44px; font-size: 14px; padding: 0 36px 0 14px; border-radius: 8px; border: 1px solid #d1d5db; background-color: #ffffff; box-sizing: border-box; }
+.rel-select-wrap-inline { width: auto; min-width: 280px; flex: 0 1 420px; }
+.rel-select-wrap-inline .form-control { width: 100%; }
 .rel-preview-card { margin-bottom: 0; overflow: visible; }
 .rel-preview-area { min-height: 240px; padding: 18px; }
 .relatorio-page .audit-report { border: 0; border-radius: 0; padding: 0; max-width: none; margin: 0; }
@@ -3275,27 +3308,26 @@ body.rel-page-active .whatsapp-float { display: none !important; }
   position: sticky;
   top: 0;
   z-index: 20;
-  width: 100%;
-  margin: 0 0 16px;
-  padding: 12px 0;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border-bottom: 1px solid #E2E8F0;
+  box-sizing: border-box;
+  margin: -18px -18px 16px -18px;
+  padding: 12px 18px;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
   box-shadow: none;
 }
 
 @media (max-width: 1400px) {
-  .relatorio-page .rel-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .relatorio-page .rel-filters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .relatorio-page .rel-obra-field, .relatorio-page .rel-filter-action { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
   .relatorio-page { padding: 18px 12px 30px; }
   .rel-heading-copy h1 { font-size: 24px; }
-  .relatorio-page .rel-filters { grid-template-columns: 1fr; padding: 14px; }
+  .relatorio-page .rel-filters { padding: 14px; }
+  .relatorio-page .rel-filters-grid { grid-template-columns: 1fr; }
   .relatorio-page .rel-obra-field, .relatorio-page .rel-filter-action { grid-column: auto; }
   .rel-sections-panel, .rel-preview-area { padding-left: 14px; padding-right: 14px; }
-  .relatorio-page .audit-actions-top { margin: 0 0 14px; padding: 10px 0; }
+  .relatorio-page .audit-actions-top { margin: -14px -14px 14px -14px; padding: 10px 14px; }
   /* O select de tarefas cresce conforme o texto das opções e vazava do card. */
   .rel-task-filter { align-items: stretch; }
   .rel-task-filter .form-control { width: 100%; min-width: 0; }
