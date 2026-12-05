@@ -743,6 +743,8 @@ function setNavGroupState(cls, open, persist) {
   });
   const icon = document.getElementById(NAV_GROUPS[cls]);
   if (icon) icon.textContent = open ? 'expand_more' : 'chevron_right';
+  const section = document.querySelector(`.nav-section[data-group="${cls}"]`);
+  if (section) section.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (persist) {
     const state = readNavGroupState();
     state[cls] = !!open;
@@ -768,22 +770,87 @@ window.toggleGroup = function (cls, icn) {
 
 document.addEventListener('DOMContentLoaded', () => {
   applyFeatureGates(document);
+  const stored = localStorage.getItem(NAV_GROUP_STORAGE_KEY);
   const state = readNavGroupState();
   Object.keys(NAV_GROUPS).forEach(cls => {
-    const icon = document.getElementById(NAV_GROUPS[cls]);
-    if (state[cls]) {
+    // Primeira visita: tudo aberto, para o usuário ver o produto inteiro.
+    if (!stored) {
       setNavGroupState(cls, true, false);
-    } else if (icon) {
-      icon.textContent = 'chevron_right';
+    } else {
+      setNavGroupState(cls, !!state[cls], false);
     }
   });
 });
 
+// Dinheiro é exibido em pt-BR ao sair do campo; o valor numérico é lido com
+// parseMoney() na gravação, então aceitar "1.234,56" e "1234.56" é seguro.
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (!el || typeof el.matches !== 'function' || !el.matches('[data-money="1"]')) return;
+  const raw = String(el.value || '').trim();
+  if (!raw) { return; }
+  const value = parseMoney(raw);
+  if (Number.isFinite(value)) el.value = formatMoneyBR(value);
+});
+
+// ==================== ROTAS (HASH) ====================
+// A URL reflete a página atual (#/dashboard). Isso permite recarregar, usar o
+// botão voltar do navegador e abrir um link direto para uma tela.
+function pageFromHash() {
+  const raw = String(window.location.hash || '').replace(/^#\/?/, '').trim();
+  if (!raw) return '';
+  return decodeURIComponent(raw.split(/[?&]/)[0]);
+}
+
+let _routingPopstate = false;
+
+function syncPageHash(id) {
+  if (_routingPopstate || !id) return;
+  const desired = '#/' + id;
+  if (window.location.hash === desired) return;
+  try {
+    history.pushState({ page: id }, '', desired);
+  } catch (e) {
+    window.location.hash = desired;
+  }
+}
+
+window.addEventListener('popstate', () => {
+  const page = pageFromHash();
+  if (!page) return;
+  _routingPopstate = true;
+  Promise.resolve(window.showPage(page)).finally(() => { _routingPopstate = false; });
+});
+
+
+function sessionUserSafe() {
+  try { return JSON.parse(sessionStorage.getItem('gestaoUser') || '{}') || {}; }
+  catch (e) { return {}; }
+}
+
+function homePageForRole(role) {
+  if (role === 'super_admin') return 'super_admin';
+  if (role === 'encarregado') return 'hoje';
+  return 'dashboard';
+}
+
 window.showPage = async function (id) {
+  // Guarda central de papel: uma URL/atalho não abre tela fora do escopo.
+  const sessUser = sessionUserSafe();
+  const role = typeof window.normalizeRole === 'function'
+    ? window.normalizeRole(sessUser.role)
+    : (sessUser.role || 'admin');
+  if (typeof window.paginasBloqueadasParaRole === 'function') {
+    const bloqueadas = window.paginasBloqueadasParaRole(role, sessUser);
+    if (Array.isArray(bloqueadas) && bloqueadas.includes(id)) id = homePageForRole(role);
+  }
+
   // Atualiza o menu lateral (Estilos)
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => { if (n.getAttribute('onclick')?.includes(id)) n.classList.add('active'); });
-  document.querySelector('.sidebar').classList.remove('open');
+  const sidebar = document.querySelector('.sidebar');
+  if (sidebar) sidebar.classList.remove('open');
+  document.body.classList.remove('sidebar-open');
 
   // Adiciona um loading simples enquanto busca
   const mainEl = document.getElementById("conteudo-principal");
@@ -810,6 +877,7 @@ window.showPage = async function (id) {
   // Chama a lógica de renderização e reaplica cadeados no HTML recém-injetado
   renderPage(id);
   applyFeatureGates(document);
+  syncPageHash(id);
 }
 
 function renderPage(id) {
@@ -1283,8 +1351,9 @@ function setObraDetalheTab(tab) {
   Array.from(botoes || []).forEach(btn => {
     if (btn && btn.classList) btn.classList.toggle('is-active', btn.dataset && btn.dataset.odtab === tab);
   });
+  const alvoId = tab === 'visao-geral' ? 'od-cover' : `od-${tab}`;
   const alvo = typeof document !== 'undefined' && document.getElementById
-    ? document.getElementById(`od-${tab}`) : null;
+    ? document.getElementById(alvoId) : null;
   if (alvo && typeof alvo.scrollIntoView === 'function') {
     alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -2248,9 +2317,12 @@ window.fecharSemanaAlmocos = fecharSemanaAlmocos;
 
 function calcAlmocoTotal() {
   const q = parseFloat(document.getElementById('al-qtd').value) || 0;
-  const u = parseFloat(document.getElementById('al-vunit').value) || 0;
+  const u = parseMoney(document.getElementById('al-vunit').value) || 0;
   const target = document.getElementById('al-vtotal');
-  if (target) target.value = (q * u).toFixed(2);
+  if (target) target.value = typeof formatMoneyBR === 'function' ? formatMoneyBR(q * u) : (q * u).toFixed(2);
+  if (document.getElementById('al-status')?.value === 'Parcial' && typeof window.calcParcial === 'function') {
+    window.calcParcial('al');
+  }
 }
 
 function toggleAlmocoModo() {
@@ -2293,7 +2365,11 @@ function selectAllAlmoco(check) {
 window.toggleAlmocoParcial = function () {
   const statusEl = document.getElementById('al-status');
   const grp = document.getElementById('al-parcial-grp');
-  if (grp) grp.style.display = statusEl && statusEl.value === 'Parcial' ? '' : 'none';
+  const msg = document.getElementById('al-parcial-msg');
+  const isParcial = statusEl && statusEl.value === 'Parcial';
+  if (grp) grp.style.display = isParcial ? '' : 'none';
+  if (msg) msg.style.display = isParcial ? '' : 'none';
+  if (isParcial && typeof window.calcParcial === 'function') window.calcParcial('al');
 };
 
 async function saveAlmoco(keepOpen = false) {
@@ -2302,13 +2378,13 @@ async function saveAlmoco(keepOpen = false) {
   const obraVal = document.getElementById('al-obra').value;
   const editIdx = parseEditIdx(document.getElementById('al-edit-idx').value);
   const qtd = parseFloat(document.getElementById('al-qtd').value) || 0;
-  const vunit = parseFloat(document.getElementById('al-vunit').value) || 0;
+  const vunit = parseMoney(document.getElementById('al-vunit').value) || 0;
   const vtotal = qtd * vunit;
   const obs = document.getElementById('al-obs').value;
   const statusEl = document.getElementById('al-status');
   const valpagoEl = document.getElementById('al-valpago');
   const pgtoStatus = statusEl ? statusEl.value : 'Pendente';
-  let valpago = parseFloat(valpagoEl?.value) || 0;
+  let valpago = parseMoney(valpagoEl?.value) || 0;
   if (pgtoStatus === 'Pago') valpago = vtotal;
   else if (pgtoStatus !== 'Parcial') valpago = 0;
 
@@ -2354,6 +2430,10 @@ async function saveAlmoco(keepOpen = false) {
 
   closeModal('modal-almoco');
   await persistDB();
+  const ignorados = Math.max(0, empreiteiros.length - salvos);
+  let resumo = `${salvos} almoço(s) salvo(s)`;
+  if (ignorados > 0) resumo += `; ${ignorados} ignorado(s) (já lançado nesta data ou fora da obra)`;
+  toast(resumo + '.', salvos > 0 ? 'success' : 'error');
   if (typeof renderAlmocos === 'function') renderAlmocos();
   if (keepOpen) {
     const lastMode = modoMassa ? 'massa' : 'individual';
@@ -2542,23 +2622,14 @@ function renderPresenca() {
   console.log('Iniciando renderPresenca...');
   const allPres = (DB.presenca || []).filter(p => p && p.data && obraNoEscopoAtual(p.obra));
 
-  // Normaliza total para registros com diária setada mas total ausente/zero
+  // Normaliza total para registros com diária setada mas total ausente/zero,
+  // sempre pela mesma regra usada no formulário e no financeiro.
   allPres.forEach(p => {
-    if (!p || !p.data) return;
+    if (!p || !p.data || !p.presenca) return;
     const diaria = Number(p.diaria) || 0;
     const total = Number(p.total) || 0;
-    if (diaria > 0 && total <= 0 && p.presenca && p.presenca !== 'Falta') {
-      if (p.presenca === 'Meio período') {
-        p.total = diaria / 2;
-      } else if (p.vinculo === 'Informal') {
-        p.total = diaria;
-      } else {
-        const hnorm = Number(p.hnorm) || 0;
-        if (hnorm > 0) {
-          const hextra = Number(p.hextra) || 0;
-          p.total = diaria + (hextra * (diaria / 8) * 1.5);
-        }
-      }
+    if (diaria > 0 && total <= 0) {
+      p.total = calcularTotalPresenca(diaria, p.presenca, p.hnorm, p.hextra, p.vinculo);
     }
   });
 
@@ -5439,7 +5510,7 @@ function updateMedicaoAnterior() {
 window.updateMedicaoAnterior = updateMedicaoAnterior;
 
 function recalcMedicao() {
-  const num = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+  const num = (id) => parseMoney(document.getElementById(id)?.value) || 0;
   const qprev = num('md-qprev');
   const qant = num('md-qant');
   const qreal = num('md-qreal');
@@ -5450,7 +5521,10 @@ function recalcMedicao() {
   set('md-qacum', qacum);
   set('md-qsaldo', saldo);
   set('md-avanco', qprev > 0 ? (qacum / qprev * 100).toFixed(1) : '');
-  set('md-vtotal', (qreal * vunit).toFixed(2));
+  set('md-vtotal', (typeof formatMoneyBR === 'function' ? formatMoneyBR(qreal * vunit) : (qreal * vunit).toFixed(2).replace('.', ',')));
+  if (document.getElementById('md-pgto-status')?.value === 'Parcial' && typeof window.calcParcial === 'function') {
+    window.calcParcial('md');
+  }
 }
 window.recalcMedicao = recalcMedicao;
 
@@ -7160,7 +7234,10 @@ function filterTrabByObra() {
       ? filtered.map(t => `
         <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; background: rgba(var(--accent-rgb), 0.03); padding: 5px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);">
           <input type="checkbox" class="pr-massa-check" value="${t.cod}">
-          <span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.nome}</span>
+          <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25;">
+            <span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.nome}</span>
+            <span style="font-size: 10px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.funcao || 'Sem função'} · ${fmt(t.diaria)}</span>
+          </span>
         </label>
       `).join('')
       : '<p style="font-size: 12px; color: var(--text3); padding: 5px;">Nenhum funcionário ativo na obra.</p>';
@@ -7218,15 +7295,13 @@ function calcPresenca() {
 
   const trabCod = document.getElementById('pr-trab')?.value;
   const trabData = (window.DB && DB.trabalhadores) ? DB.trabalhadores.find(t => t.cod === trabCod) : {};
-  const isInformal = trabData && trabData.vinculo === 'Informal';
 
-  const diaria = parseFloat(document.getElementById('pr-diaria').value) || 0;
-  const valorHora = diaria / 8;
+  const diaria = parseMoney(document.getElementById('pr-diaria').value) || 0;
 
   if (presenca === 'Meio período') {
     document.getElementById('pr-hnorm').value = 4.0.toFixed(1);
     document.getElementById('pr-hextra').value = 0.0.toFixed(1);
-    document.getElementById('pr-total').value = (diaria / 2).toFixed(2);
+    document.getElementById('pr-total').value = calcularTotalPresenca(diaria, presenca, 4, 0, trabData?.vinculo).toFixed(2);
     return;
   }
 
@@ -7240,34 +7315,26 @@ function calcPresenca() {
   document.getElementById('pr-hnorm').value = hnorm.toFixed(1);
   document.getElementById('pr-hextra').value = hextra.toFixed(1);
 
-  // O total automático agora considera apenas a diária básica (8h ou proporcional se < 8h)
-  const total = hTrabalhadas > 0 ? diaria : 0;
+  // Regra única: diária proporcional às horas normais (8h = cheia).
+  const total = calcularTotalPresenca(diaria, presenca, hnorm, hextra, trabData?.vinculo);
   document.getElementById('pr-total').value = total.toFixed(2);
 }
 
 function calcTotalManual() {
-  const hnorm = parseFloat(document.getElementById('pr-hnorm').value) || 0;
-  let hextra = parseFloat(document.getElementById('pr-hextra').value) || 0;
-  const diaria = parseFloat(document.getElementById('pr-diaria').value) || 0;
+  const hnorm = parseMoney(document.getElementById('pr-hnorm').value) || 0;
+  let hextra = parseMoney(document.getElementById('pr-hextra').value) || 0;
+  const diaria = parseMoney(document.getElementById('pr-diaria').value) || 0;
   const presenca = document.getElementById('pr-presenca')?.value;
 
   const trabCod = document.getElementById('pr-trab')?.value;
   const trabData = (window.DB && DB.trabalhadores) ? DB.trabalhadores.find(t => t.cod === trabCod) : {};
-  const isInformal = trabData && trabData.vinculo === 'Informal';
 
-  if (isInformal) {
+  if (trabData && trabData.vinculo === 'Informal') {
     hextra = 0; // Tranca horas extras de Informais quando ditam manualmente
     document.getElementById('pr-hextra').value = '0.0';
   }
 
-  let total = 0;
-  if (presenca === 'Meio período') {
-    total = diaria / 2;
-  } else {
-    const valorHora = diaria / 8;
-    total = hnorm > 0 ? diaria + (hextra * valorHora * 1.5) : 0;
-  }
-
+  const total = calcularTotalPresenca(diaria, presenca, hnorm, hextra, trabData?.vinculo);
   document.getElementById('pr-total').value = total.toFixed(2);
 }
 
@@ -7290,7 +7357,7 @@ async function saveObra() {
     status: document.getElementById('ob-status').value,
     inicio: document.getElementById('ob-inicio').value,
     prazo: document.getElementById('ob-prazo').value,
-    orc: parseFloat(document.getElementById('ob-orc').value) || 0,
+    orc: parseMoney(document.getElementById('ob-orc').value) || 0,
     mestre: document.getElementById('ob-mestre').value,
     eng: document.getElementById('ob-eng').value,
     cliente: document.getElementById('ob-cliente').value,
@@ -7366,7 +7433,7 @@ async function saveTrabalhador() {
     vinculo: document.getElementById('tr-vinculo').value,
     equipe: document.getElementById('tr-equipe').value,
     obras: obrasTrab.join(', '),
-    diaria: parseFloat(document.getElementById('tr-diaria').value) || 0,
+    diaria: parseMoney(document.getElementById('tr-diaria').value) || 0,
     pgto: document.getElementById('tr-pgto').value,
     pixtipo: document.getElementById('tr-pixtipo').value,
     pixkey: window.cleanPixKey ? window.cleanPixKey(document.getElementById('tr-pixkey').value, document.getElementById('tr-pixtipo').value) : document.getElementById('tr-pixkey').value,
@@ -7609,6 +7676,11 @@ async function savePresenca(keepOpen = false) {
     }
 
     const isInformal = t && t.vinculo === 'Informal';
+    const presencaVal = document.getElementById('pr-presenca').value;
+    const hnormVal = parseMoney(document.getElementById('pr-hnorm').value) || 0;
+    const hextraVal = isInformal ? 0 : (parseMoney(document.getElementById('pr-hextra').value) || 0);
+    const diariaBase = parseMoney(t ? t.diaria : document.getElementById('pr-diaria').value) || 0;
+    const totalVal = calcularTotalPresenca(diariaBase, presencaVal, hnormVal, hextraVal, t ? t.vinculo : '');
 
     const data = {
       data: dataVal,
@@ -7621,27 +7693,15 @@ async function savePresenca(keepOpen = false) {
       frente: document.getElementById('pr-frente').value,
       entrada: document.getElementById('pr-entrada').value,
       saida: document.getElementById('pr-saida').value,
-      hnorm: parseFloat(document.getElementById('pr-hnorm').value) || 0,
-      hextra: isInformal ? 0 : (parseFloat(document.getElementById('pr-hextra').value) || 0),
-      presenca: document.getElementById('pr-presenca').value,
+      hnorm: hnormVal,
+      hextra: hextraVal,
+      presenca: presencaVal,
       justif: document.getElementById('pr-obs').value,
-      diaria: t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0),
-      total: (() => {
-        const presencaVal = document.getElementById('pr-presenca').value;
-        if (presencaVal === 'Falta') return 0;
-        if (presencaVal === 'Meio período') {
-          const diariaBase = t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0);
-          return diariaBase / 2;
-        }
-        if (isInformal) return t ? t.diaria : 0;
-        const totalForm = parseFloat(document.getElementById('pr-total').value);
-        if (totalForm > 0) return totalForm;
-        const diariaBase = t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0);
-        return diariaBase > 0 ? diariaBase : 0;
-      })(),
+      diaria: diariaBase,
+      total: totalVal,
 
       pgtoStatus: document.getElementById('pr-pgto-status').value || 'Pendente',
-      valpago: parseFloat(document.getElementById('pr-valpago').value) || 0,
+      valpago: parseMoney(document.getElementById('pr-valpago').value) || 0,
       // Almoco agora é captado na tela de Gestão de Almoços
       lancador: document.getElementById('pr-lancador').value,
       hrLanc: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
@@ -7785,35 +7845,45 @@ window.toggleParcial = function (prefix) {
 
 window.calcParcial = function (prefix) {
   let total = 0;
-  let valPago = parseFloat(document.getElementById(prefix + '-valpago').value) || 0;
-  if (prefix === 'fn') total = parseFloat(document.getElementById('fn-real').value) || parseFloat(document.getElementById('fn-prev').value) || 0;
-  if (prefix === 'md') total = parseFloat(document.getElementById('md-vtotal').value) || 0;
-  if (prefix === 'pr') total = parseFloat(document.getElementById('pr-total').value) || 0;
+  let valPago = parseMoney(document.getElementById(prefix + '-valpago')?.value) || 0;
+  if (prefix === 'fn') total = parseMoney(document.getElementById('fn-real')?.value) || parseMoney(document.getElementById('fn-prev')?.value) || 0;
+  if (prefix === 'md') {
+    total = parseMoney(document.getElementById('md-vtotal')?.value) || 0;
+    // Fallback: o total da medição é sempre quantidade × valor unitário.
+    if (!(total > 0)) {
+      const qreal = parseMoney(document.getElementById('md-qreal')?.value) || 0;
+      const vunit = parseMoney(document.getElementById('md-vunit')?.value) || 0;
+      total = qreal * vunit;
+    }
+  }
+  if (prefix === 'pr') total = parseMoney(document.getElementById('pr-total')?.value) || 0;
+  if (prefix === 'al') total = parseMoney(document.getElementById('al-vtotal')?.value) || 0;
 
   let faltante = total - valPago;
   const msg = document.getElementById(prefix + '-parcial-msg');
   if (msg) {
-    if (faltante > 0) msg.textContent = `Aviso: Falta Pagar R$ ${faltante.toFixed(2).replace('.', ',')}`;
-    else if (faltante < 0) msg.textContent = `Aviso: Cuidado, excede o total (R$ ${Math.abs(faltante).toFixed(2).replace('.', ',')})`;
-    else msg.textContent = 'Aviso: Totalmente quitado.';
+    const brl = (v) => (typeof formatMoneyBR === 'function' ? formatMoneyBR(v) : v.toFixed(2).replace('.', ','));
+    if (faltante > 0.005) msg.textContent = `Falta Pagar R$ ${brl(faltante)}`;
+    else if (faltante < -0.005) msg.textContent = `Valor pago excede o total em R$ ${brl(Math.abs(faltante))}.`;
+    else msg.textContent = 'Totalmente quitado.';
   }
 };
 
 // ==================== CÁLCULOS DE FORMULÁRIO ====================
 function calcMovTotal() {
   const q = parseFloat(document.getElementById('mv-qtd').value) || 0;
-  const v = parseFloat(document.getElementById('mv-vunit').value) || 0;
-  document.getElementById('mv-vtotal').value = (q * v).toFixed(2);
+  const v = parseMoney(document.getElementById('mv-vunit').value) || 0;
+  document.getElementById('mv-vtotal').value = formatMoneyBR(q * v);
 }
 function calcCompraTotal() {
   const q = parseFloat(document.getElementById('cp-qtd').value) || 0;
-  const v = parseFloat(document.getElementById('cp-vunit').value) || 0;
-  document.getElementById('cp-vtotal').value = (q * v).toFixed(2);
+  const v = parseMoney(document.getElementById('cp-vunit').value) || 0;
+  document.getElementById('cp-vtotal').value = formatMoneyBR(q * v);
 }
 function calcFinDiff() {
-  const p = parseFloat(document.getElementById('fn-prev').value) || 0;
-  const r = parseFloat(document.getElementById('fn-real').value) || 0;
-  document.getElementById('fn-diff').value = (r - p).toFixed(2);
+  const p = parseMoney(document.getElementById('fn-prev').value) || 0;
+  const r = parseMoney(document.getElementById('fn-real').value) || 0;
+  document.getElementById('fn-diff').value = formatMoneyBR(r - p);
 }
 function calcAvanco() {
   // Mantido por compatibilidade: o cálculo agora é acumulado.
@@ -8179,7 +8249,7 @@ async function saveEstoque() {
     min: parseFloat(document.getElementById('es-min').value) || 0,
     entrada: parseFloat(document.getElementById('es-entrada').value) || 0,
     saida: 0,
-    custo: parseFloat(document.getElementById('es-custo').value) || 0,
+    custo: parseMoney(document.getElementById('es-custo').value) || 0,
     obs: document.getElementById('es-obs').value
   };
   if (editIdx >= 0) {
@@ -8253,8 +8323,8 @@ async function saveMovEstoque() {
       retirado: document.getElementById('mv-retirado').value,
       autor: document.getElementById('mv-autor').value,
       nf: document.getElementById('mv-nf').value,
-      vunit: parseFloat(document.getElementById('mv-vunit').value) || 0,
-      vtotal: parseFloat(document.getElementById('mv-vtotal').value) || 0,
+      vunit: parseMoney(document.getElementById('mv-vunit').value) || 0,
+      vtotal: parseMoney(document.getElementById('mv-vtotal').value) || 0,
       obs: 'Destino: ' + obraDestino + '. ' + document.getElementById('mv-obs').value
     };
     DB.movEstoque.push(dataSaida);
@@ -8285,8 +8355,8 @@ async function saveMovEstoque() {
       retirado: document.getElementById('mv-retirado').value,
       autor: document.getElementById('mv-autor').value,
       nf: document.getElementById('mv-nf').value,
-      vunit: parseFloat(document.getElementById('mv-vunit').value) || 0,
-      vtotal: parseFloat(document.getElementById('mv-vtotal').value) || 0,
+      vunit: parseMoney(document.getElementById('mv-vunit').value) || 0,
+      vtotal: parseMoney(document.getElementById('mv-vtotal').value) || 0,
       obs: document.getElementById('mv-obs').value
     };
     const editIdx = parseEditIdx(document.getElementById('mv-edit-idx').value);
@@ -8362,10 +8432,10 @@ async function saveCompra() {
     unid: document.getElementById('cp-unid').value,
     status: document.getElementById('cp-status').value,
     forn: document.getElementById('cp-forn').value,
-    vunit: parseFloat(document.getElementById('cp-vunit').value) || 0,
-    vtotal: parseFloat(document.getElementById('cp-vtotal').value) || 0,
+    vunit: parseMoney(document.getElementById('cp-vunit').value) || 0,
+    vtotal: parseMoney(document.getElementById('cp-vtotal').value) || 0,
     pixkey: window.cleanPixKey ? window.cleanPixKey(document.getElementById('cp-pixkey').value) : document.getElementById('cp-pixkey').value,
-    vorc: parseFloat(document.getElementById('cp-vorc').value) || 0,
+    vorc: parseMoney(document.getElementById('cp-vorc').value) || 0,
     prazo: document.getElementById('cp-prazo').value,
     receb: document.getElementById('cp-receb').value,
     conf: document.getElementById('cp-conf').value,
@@ -8445,10 +8515,10 @@ async function saveFinanceiro() {
     return;
   }
 
-  const prev = parseFloat(prevEl.value) || 0;
-  const real = parseFloat(realEl.value) || 0;
+  const prev = parseMoney(document.getElementById('fn-prev')?.value) || 0;
+  const real = parseMoney(document.getElementById('fn-real')?.value) || 0;
   const status = statusEl.value;
-  let valpago = parseFloat(valpagoEl.value) || 0;
+  let valpago = parseMoney(document.getElementById('fn-valpago')?.value) || 0;
 
   // Regras de integridade para valpago:
   // - Status "Pago": valpago deve ser o valor total (real > 0 ? real : prev)
@@ -8544,15 +8614,15 @@ async function editFinanceiro(idx) {
 
 function calcOrcTotal() {
   const q = parseFloat(document.getElementById('oc-qtd').value) || 0;
-  const u = parseFloat(document.getElementById('oc-vunit').value) || 0;
+  const u = parseMoney(document.getElementById('oc-vunit').value) || 0;
   const target = document.getElementById('oc-vtotal');
-  if (target) target.value = (q * u).toFixed(2);
+  if (target) target.value = formatMoneyBR(q * u);
 }
 
 async function saveOrcamento() {
   const val = (id) => (document.getElementById(id)?.value || '').trim();
   const qtd = parseFloat(val('oc-qtd')) || 0;
-  const vunit = parseFloat(val('oc-vunit')) || 0;
+  const vunit = parseMoney(document.getElementById('oc-vunit')?.value) || 0;
   const editIdx = parseEditIdx(val('oc-edit-idx'));
   const anterior = editIdx >= 0 ? (DB.orcamento[editIdx] || {}) : {};
 

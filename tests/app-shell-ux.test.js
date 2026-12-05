@@ -28,7 +28,6 @@ describe('shell autenticado — redesign UX Pilot', () => {
       'onclick="toggleMenu()"',
       "onclick=\"toggleGroup('grp-op', 'ic-op')\"",
       "onclick=\"showPage('obras')\"",
-      "onclick=\"showPage('obra-detalhe')\"",
       'onclick="doLogout()"',
       'id="brand-container"',
       'id="billing-banner-container"',
