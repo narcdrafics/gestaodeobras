@@ -103,15 +103,19 @@ describe('RELATÓRIO — shell do UX Pilot com escopo próprio', () => {
     for (const trecho of [
       'id="rel-filters"', 'id="rel-obra"', 'id="rel-obra-info"',
       'id="rel-data-ini"', 'id="rel-data-fim"', 'id="rel-responsavel"',
-      'id="rel-numero"', 'onchange="checkRelObra()"',
+      'onchange="checkRelObra()"',
       'Gerar Relatório de Vistoria', 'onclick="generateAuditReport()"',
+      'id="btn-gerar-relatorio"', 'disabled',
+      '>description<',
       'id="rel-sections-panel"', 'onclick="toggleAllRelSections(true)"',
       'onclick="toggleAllRelSections(false)"',
       'id="rel-sec-resumo"', 'id="rel-sec-categorias"', 'id="rel-sec-medicoes"',
       'id="rel-sec-equipe"', 'id="rel-sec-pendencias"', 'id="rel-sec-extrato"',
       'id="rel-sec-fotos-tarefas"', 'id="rel-tarefas-status"',
       'id="rel-tarefas-com-fotos-only"', 'id="rel-preview-area"',
-      'onchange="syncRelTaskFilters()"'
+      'onchange="syncRelTaskFilters()"',
+      "setRelPeriodoRapido('mes')", "setRelPeriodoRapido('7d')", "setRelPeriodoRapido('tudo')",
+      'rel-select-wrap', 'rel-select-caret'
     ]) {
       expect(html, trecho).toContain(trecho);
     }

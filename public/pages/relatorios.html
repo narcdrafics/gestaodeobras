@@ -10,7 +10,12 @@
   <section id="rel-filters" class="rel-filters">
     <div class="form-group rel-obra-field">
       <label class="form-label">Obra para auditoria</label>
-      <select class="form-control" id="rel-obra" onchange="checkRelObra()"></select>
+      <div class="rel-select-wrap">
+        <select class="form-control" id="rel-obra" onchange="checkRelObra()"></select>
+        <svg class="rel-select-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+          <path d="M6 9l6 6 6-6" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
       <small id="rel-obra-info" class="rel-hint"></small>
     </div>
     <div class="form-group">
@@ -25,14 +30,16 @@
       <label class="form-label">Responsável</label>
       <input class="form-control" id="rel-responsavel" placeholder="Nome de quem acompanhou">
     </div>
-    <div class="form-group">
-      <label class="form-label">Nº do relatório</label>
-      <input class="form-control" id="rel-numero" placeholder="Gerado automaticamente">
-    </div>
     <div class="rel-filter-action">
-      <button type="button" class="btn btn-primary" onclick="generateAuditReport()">
-        <span class="material-symbols-outlined md-16">search</span> Gerar Relatório de Vistoria
+      <button type="button" class="btn btn-primary" id="btn-gerar-relatorio" onclick="generateAuditReport()" disabled>
+        <span class="material-symbols-outlined md-16">description</span> Gerar Relatório de Vistoria
       </button>
+    </div>
+    <div class="rel-quick-dates" aria-label="Atalhos de período">
+      <span class="rel-quick-dates-label">Período rápido:</span>
+      <button type="button" class="rel-quick-date-btn" data-rel-periodo="7d" onclick="setRelPeriodoRapido('7d')">Últimos 7 dias</button>
+      <button type="button" class="rel-quick-date-btn" data-rel-periodo="mes" onclick="setRelPeriodoRapido('mes')">Este mês</button>
+      <button type="button" class="rel-quick-date-btn" data-rel-periodo="tudo" onclick="setRelPeriodoRapido('tudo')">Todo o período</button>
     </div>
   </section>
 

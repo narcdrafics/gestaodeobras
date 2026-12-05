@@ -3152,18 +3152,84 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .rel-heading-copy h1 { font-size: 30px; margin: 6px 0 4px; }
 .rel-heading-copy p:last-child { max-width: 760px; }
 .relatorio-page .rel-filters {
-  display: grid; grid-template-columns: minmax(220px, 1.6fr) repeat(4, minmax(130px, 1fr)) auto;
-  gap: 12px; align-items: end; max-width: none; margin: 0 0 16px;
-  padding: 18px; background: #fff; border: 1px solid var(--ux-line);
+  display: grid;
+  grid-template-columns: minmax(240px, 1.7fr) minmax(150px, 1fr) minmax(150px, 1fr) minmax(180px, 1.1fr) auto;
+  gap: 12px;
+  align-items: flex-end;
+  max-width: none;
+  margin: 0 0 16px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--ux-line);
   border-radius: 12px;
 }
 .relatorio-page .rel-filters .form-group { min-width: 0; margin-bottom: 0; padding-bottom: 0; }
 .relatorio-page .rel-obra-field { min-width: 220px; }
 .relatorio-page .form-label { font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ux-muted); margin-bottom: 6px; }
-.relatorio-page .rel-filters .form-control { height: 40px; background: #fff; border: 1px solid var(--ux-line); border-radius: 9px; }
+.relatorio-page .rel-filters .form-control,
+.relatorio-page .rel-filters select.form-control,
+.relatorio-page .rel-filters input.form-control,
+.relatorio-page .rel-filter-action .btn {
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background-color: #ffffff;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+.relatorio-page .rel-filters .form-control { padding: 0 14px; }
+.rel-select-wrap { position: relative; width: 100%; }
+.rel-select-wrap .form-control,
+.rel-select-wrap select.form-control {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding: 0 36px 0 14px;
+  width: 100%;
+  background-color: #ffffff;
+}
+.rel-select-caret {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  color: #6b7280;
+}
 .relatorio-page .rel-hint { min-height: 18px; color: var(--ux-muted); }
-.relatorio-page .rel-filter-action { display: flex; align-items: end; padding-bottom: 0; }
-.relatorio-page .rel-filter-action .btn { height: 40px; white-space: nowrap; }
+.relatorio-page .rel-filter-action { display: flex; align-items: flex-end; padding-bottom: 0; }
+.relatorio-page .rel-filter-action .btn { white-space: nowrap; padding: 0 18px; }
+.relatorio-page .rel-filter-action .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.rel-quick-dates {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.rel-quick-dates-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ux-muted);
+  margin-right: 4px;
+}
+.rel-quick-date-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.rel-quick-date-btn:hover { border-color: #94a3b8; color: #0f172a; background: #f8fafc; }
+.rel-quick-date-btn.is-active { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
 .rel-sections-panel {
   background: #fff; border: 1px solid var(--ux-line); border-radius: 12px;
   padding: 18px; margin-bottom: 16px;
@@ -3185,7 +3251,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--ux-line);
   transition: opacity .2s ease;
 }
-.rel-task-filter.is-disabled { opacity: .45; pointer-events: none; }
+.rel-task-filter.is-disabled { opacity: 0.5; pointer-events: none; }
 .rel-task-filter.is-disabled .form-control,
 .rel-task-filter.is-disabled .rel-check { cursor: not-allowed; }
 .rel-task-filter .form-control:disabled { background: #F1F5F9; color: #94A3B8; }
@@ -3199,17 +3265,22 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
    mantém o corte horizontal sem esse efeito colateral. A classe é aplicada
    por showPage() apenas quando a página de relatórios está ativa. */
 .app-shell-ux .main.rel-page-active { overflow-x: clip; }
+/* Oculta o widget flutuante de suporte do WhatsApp na tela de Relatórios. */
+body.rel-page-active .whatsapp-float { display: none !important; }
 /* Barra de ações do relatório: acompanha a rolagem como cabeçalho contínuo
    da prévia (abaixo do header do app) em vez de flutuar sobre o documento.
    Fundo opaco e sem sombra para ler como parte do card, não como um bloco
    solto sobre o conteúdo. */
 .relatorio-page .audit-actions-top {
   position: sticky;
-  top: 64px;
+  top: 0;
   z-index: 20;
-  margin: 0 -18px 16px;
-  padding: 12px 18px;
-  background: #fff;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 12px 0;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border-bottom: 1px solid #E2E8F0;
   box-shadow: none;
 }
@@ -3224,7 +3295,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .relatorio-page .rel-filters { grid-template-columns: 1fr; padding: 14px; }
   .relatorio-page .rel-obra-field, .relatorio-page .rel-filter-action { grid-column: auto; }
   .rel-sections-panel, .rel-preview-area { padding-left: 14px; padding-right: 14px; }
-  .relatorio-page .audit-actions-top { margin: 0 -14px 14px; padding: 10px 14px; }
+  .relatorio-page .audit-actions-top { margin: 0 0 14px; padding: 10px 0; }
   /* O select de tarefas cresce conforme o texto das opções e vazava do card. */
   .rel-task-filter { align-items: stretch; }
   .rel-task-filter .form-control { width: 100%; min-width: 0; }

@@ -789,6 +789,7 @@ window.showPage = async function (id) {
   const mainEl = document.getElementById("conteudo-principal");
   if (!mainEl) return;
   mainEl.classList.toggle('rel-page-active', id === 'relatorios');
+  document.body.classList.toggle('rel-page-active', id === 'relatorios');
 
   // O banner de cobrança vive dentro de #conteudo-principal. Preserve-o entre
   // navegações, senão a primeira troca de página apaga o aviso de bloqueio/leitura.
@@ -4316,6 +4317,11 @@ async function renderRelatorios() {
       resp.value = u.name || '';
     } catch (e) { }
   }
+  const dataIni = document.getElementById('rel-data-ini');
+  const dataFim = document.getElementById('rel-data-fim');
+  if (dataIni && dataFim && !dataIni.value && !dataFim.value) {
+    if (typeof setRelPeriodoRapido === 'function') setRelPeriodoRapido('mes');
+  }
   checkRelObra();
   if (typeof syncRelTaskFilters === 'function') syncRelTaskFilters();
 }
@@ -4342,9 +4348,10 @@ function checkRelObra() {
       : '';
     info.title = info.textContent;
   }
-  const num = document.getElementById('rel-numero');
-  if (num && !num.value && obra) {
-    num.value = `REL-${obra.cod}-${getTodayBR().replace(/-/g, '')}`;
+  const btn = document.getElementById('btn-gerar-relatorio');
+  if (btn) {
+    btn.disabled = !obra;
+    btn.style.opacity = obra ? '' : '0.5';
   }
   const resp = document.getElementById('rel-responsavel');
   if (resp && !resp.value) {
@@ -4354,7 +4361,35 @@ function checkRelObra() {
     } catch (e) { }
   }
 }
+
 window.checkRelObra = checkRelObra;
+function setRelPeriodoRapido(tipo) {
+  const ini = document.getElementById('rel-data-ini');
+  const fim = document.getElementById('rel-data-fim');
+  if (!ini || !fim) return;
+  const hoje = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmtD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fimHoje = fmtD(hoje);
+  if (tipo === '7d') {
+    const d = new Date(hoje);
+    d.setDate(d.getDate() - 6);
+    ini.value = fmtD(d);
+    fim.value = fimHoje;
+  } else if (tipo === 'mes') {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    ini.value = fmtD(d);
+    fim.value = fimHoje;
+  } else if (tipo === 'tudo') {
+    ini.value = '';
+    fim.value = '';
+  }
+  document.querySelectorAll('[data-rel-periodo]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.relPeriodo === tipo);
+  });
+}
+window.setRelPeriodoRapido = setRelPeriodoRapido;
+
 
 function auditEsc(v) {
   if (window.escHtml) return window.escHtml(v);
@@ -4409,9 +4444,7 @@ function generateAuditReport() {
   }
 
   const responsavel = document.getElementById('rel-responsavel')?.value || '';
-  const numero = document.getElementById('rel-numero')?.value ||
-    `REL-${obra.cod}-${getTodayBR().replace(/-/g, '')}`;
-  document.getElementById('rel-numero').value = numero;
+  const numero = `REL-${obra.cod}-${getTodayBR().replace(/-/g, '')}`;
 
   const report = window.buildObraReport(DB, obraCod, { dataInicio, dataFim, responsavel, numero });
   const esc = auditEsc;
@@ -4589,7 +4622,7 @@ function generateAuditReport() {
     <div id="print-area" class="audit-report">
       <div class="audit-actions audit-actions-top audit-no-print">
         <button class="btn btn-primary" onclick="printAuditReport()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">print</span> Imprimir / Salvar PDF</button>
-        <button class="btn btn-secondary" onclick="shareRelatorioWhatsApp()" style="background:#25d366;border-color:#25d366;color:#fff;"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">chat</span> WhatsApp</button>
+        <button class="btn btn-secondary" onclick="shareRelatorioWhatsApp()" style="background:#25d366;border-color:#25d366;color:#fff;"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">chat</span> Enviar por WhatsApp</button>
         <button class="btn btn-secondary" onclick="resetRelatorios()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_back</span> Voltar</button>
       </div>
 
@@ -4608,7 +4641,7 @@ function generateAuditReport() {
       </header>
 
       <div class="audit-meta">
-        <div><span>Obra</span><b>${esc(obra.nome)} (${esc(obra.cod)})</b></div>
+        <div><span>Obra</span><b>${esc(obra.nome)}</b></div>
         <div><span>Status da obra</span><b>${esc(obra.status || '—')}</b></div>
         <div><span>Mestre responsável</span><b>${esc(obra.mestre || 'Não definido')}</b></div>
         <div><span>Período</span><b class="audit-date">${esc(report.periodoLabel)}</b></div>
@@ -4788,7 +4821,7 @@ function generateAuditReport() {
 
       <div class="audit-actions audit-no-print">
         <button class="btn btn-primary" onclick="printAuditReport()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">print</span> Imprimir / Salvar PDF</button>
-        <button class="btn btn-secondary" onclick="shareRelatorioWhatsApp()" style="background:#25d366;border-color:#25d366;color:#fff;"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">chat</span> WhatsApp</button>
+        <button class="btn btn-secondary" onclick="shareRelatorioWhatsApp()" style="background:#25d366;border-color:#25d366;color:#fff;"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">chat</span> Enviar por WhatsApp</button>
         <button class="btn btn-secondary" onclick="resetRelatorios()"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_back</span> Voltar</button>
       </div>
     </div>
