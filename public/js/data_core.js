@@ -859,6 +859,17 @@ function buildCloudUpdate(db, role) {
  * Persiste o banco de dados de forma segura.
  * @param {boolean} force - Se true, ignora o debounce e tenta salvar imediatamente.
  */
+function setSalvarBtnsDisabled(disabled) {
+  // TASK-UX-039: durante a persistência, desabilita os botões de salvar do modal (evita duplo clique).
+  const m = document.getElementById('modal-content');
+  if (!m) return;
+  m.querySelectorAll('.modal-footer button').forEach(b => {
+    const fn = (b.getAttribute('onclick') || '').trim();
+    const name = fn.match(/^(?:window\.)?([A-Za-z0-9_]+)\(/);
+    if (name && /^save[A-Z]/.test(name[1])) b.disabled = disabled;
+  });
+}
+
 function persistDB(force = false) {
   // Salvaguarda client-side de experiência de uso (as regras do servidor barram no backend)
   const sessionUser = _getBillingSessionUser();
@@ -970,6 +981,8 @@ function persistDB(force = false) {
 
     try {
       _isSaving = true;
+      window.__salvarEmAndamento = true;
+      setSalvarBtnsDisabled(true);
       window.dispatchEvent(new CustomEvent('syncStatus', { detail: { status: 'saving' } }));
 
       const targetRef = isSuperAdmin
@@ -1075,6 +1088,8 @@ function persistDB(force = false) {
       if (reject) reject(err);
     } finally {
       _isSaving = false;
+      window.__salvarEmAndamento = false;
+      setSalvarBtnsDisabled(false);
       if (_saveScheduled) {
         _saveScheduled = false;
         persistDB();
@@ -1117,7 +1132,7 @@ function exportarBackup() {
   const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(DB, null, 2));
   const a = document.createElement('a');
   a.href = dataStr;
-  const isoDate = new Date().toISOString().split('T')[0];
+  const isoDate = getTodayBR();
   a.download = `gestao_obra_backup_${isoDate}.json`;
   a.click();
   if (typeof toast === 'function') toast('Backup exportado com sucesso!');

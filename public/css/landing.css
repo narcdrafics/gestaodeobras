@@ -7,7 +7,7 @@
   --tw-ring-color: rgba(226,232,240,1);
   /* Tokens claros compartilhados com o onboarding e as páginas do funil. */
   --lp-paper: #F6F5F2; --lp-card: #FFFFFF; --lp-ink: #14171C;
-  --lp-muted: #64748B; --lp-line: #E2E8F0;
+  --lp-muted: #475569; --lp-line: #E2E8F0;
   --lp-safety: #F26B1D; --lp-safety-dark: #D9560C;
   --lp-font: 'Inter', system-ui, sans-serif;
   --lp-display: 'Manrope', 'Inter', sans-serif;
@@ -340,8 +340,8 @@ details[open] summary .chevron-icon { transform: rotate(180deg); }
 [class~="text-safety-500"] { color: #F26B1D; }
 [class~="text-slate-200"] { color: #E2E8F0; }
 [class~="text-slate-300"] { color: #CBD5E1; }
-[class~="text-slate-400"] { color: #94A3B8; }
-[class~="text-slate-500"] { color: #64748B; }
+[class~="text-slate-400"] { color: #64748B; }
+[class~="text-slate-500"] { color: #475569; }
 [class~="text-slate-600"] { color: #475569; }
 [class~="text-slate-700"] { color: #334155; }
 [class~="text-slate-800"] { color: #1E293B; }

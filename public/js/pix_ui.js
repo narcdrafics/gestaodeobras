@@ -114,6 +114,8 @@ async function confirmPixPaid() {
     
     const { source, idx, amount, bulk } = activePixTransaction;
     
+    if (!confirm(`Confirmar o recebimento do PIX de R$ ${fmt(amount)}?`)) return;
+
     if (source === 'pre') {
         const p = DB.presenca[idx];
         if (p) {

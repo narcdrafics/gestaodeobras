@@ -13,17 +13,17 @@
 </div>
 <div class="form-grid">
   <div class="form-group">
-    <label class="form-label">Data *</label>
-    <input type="date" class="form-control" id="al-data">
+    <label class="form-label" for="al-data">Data *</label>
+    <input type="date" class="form-control" id="al-data" required>
   </div>
   <div class="form-group">
-    <label class="form-label">Obra *</label>
-    <select class="form-control" id="al-obra" onchange="toggleAlmocoModo()">
+    <label class="form-label" for="al-obra">Obra *</label>
+    <select class="form-control" id="al-obra" required onchange="toggleAlmocoModo()">
     </select>
   </div>
   <div class="form-group" id="al-indiv-grp">
-    <label class="form-label">Empreiteiro / Trabalhador *</label>
-    <input class="form-control" id="al-empreiteiro" list="list-equipes" placeholder="Digite ou selecione...">
+    <label class="form-label" for="al-empreiteiro">Empreiteiro / Trabalhador *</label>
+    <input class="form-control" id="al-empreiteiro" list="list-equipes" placeholder="Digite ou selecione..." required>
     <datalist id="list-equipes">
     </datalist>
   </div>
@@ -36,30 +36,30 @@
     </div>
   </div>
   <div class="form-group">
-    <label class="form-label">Quantidade de Almoços *</label>
-    <input type="number" class="form-control" id="al-qtd" value="1" oninput="calcAlmocoTotal()">
+    <label class="form-label" for="al-qtd">Quantidade de Almoços *</label>
+    <input type="number" class="form-control" id="al-qtd" value="1" min="1" oninput="calcAlmocoTotal()" required>
   </div>
   <div class="form-group">
-    <label class="form-label">Valor Unitário (R$)</label>
+    <label class="form-label" for="al-vunit">Valor Unitário (R$)</label>
     <input type="text" inputmode="decimal" data-money="1" step="0.01" class="form-control" id="al-vunit" value="20.00" oninput="calcAlmocoTotal()">
   </div>
   <div class="form-group">
-    <label class="form-label">Valor Total (R$)</label>
+    <label class="form-label" for="al-vtotal">Valor Total (R$)</label>
     <input type="text" inputmode="decimal" data-money="1" step="0.01" class="form-control" id="al-vtotal" readonly>
   </div>
   <div class="form-group">
-    <label class="form-label">Status Pgto</label>
+    <label class="form-label" for="al-status">Status Pgto</label>
     <select class="form-control" id="al-status" onchange="toggleAlmocoParcial()">
       <option>Pendente</option><option>Pago</option><option>Parcial</option><option>Atrasado</option>
     </select>
   </div>
   <div class="form-group" id="al-parcial-grp" style="display:none">
-    <label class="form-label">Vl. Pago (Parcial)</label>
+    <label class="form-label" for="al-valpago">Vl. Pago (Parcial)</label>
     <input type="text" inputmode="decimal" data-money="1" step="0.01" class="form-control" id="al-valpago" value="0" oninput="calcParcial('al')">
   </div>
   <div id="al-parcial-msg" class="form-full" style="display:none; color: var(--orange); font-size: 13px; font-weight: bold; margin-bottom: 10px; padding: 5px; background: rgba(245, 158, 11, 0.1); border-radius: 4px;"></div>
   <div class="form-group form-full">
-    <label class="form-label">Observações</label>
+    <label class="form-label" for="al-obs">Observações</label>
     <textarea class="form-control" id="al-obs" rows="2"></textarea>
   </div>
 </div>

@@ -274,7 +274,7 @@ async function confirmarMovimentacao() {
   if (erros.length > 0) { exibirErrosModal(erros); return; }
   setBotaoCarregando(true);
   try {
-    const dataHoje = new Date().toISOString().split('T')[0];
+    const dataHoje = getTodayBR();
     const { tipo, itemId, quantidade, obraDestinoId, obraDestinoNome, obraOrigemId, obraOrigemNome, motivo } = dados;
     const item = DB.estoque.find(e => e.cod === itemId);
     if (!item) { exibirErrosModal(['Item não encontrado no estoque.']); setBotaoCarregando(false); return; }

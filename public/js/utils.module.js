@@ -952,9 +952,10 @@ function getPeriodoOptions(options = {}) {
   const day = startOfWeek.getDay();
   const diff = day === 0 ? 6 : day - 1;
   startOfWeek.setDate(reference.getDate() - diff);
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   return {
-    dataInicio: startOfWeek.toISOString().split('T')[0],
-    dataFim: reference.toISOString().split('T')[0]
+    dataInicio: iso(startOfWeek),
+    dataFim: iso(reference)
   };
 }
 

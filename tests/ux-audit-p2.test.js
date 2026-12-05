@@ -7,7 +7,10 @@ import './utils_wrapper.js';
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const appSrc = read('public/js/app_core.js');
+const dataSrc = read('public/js/data_core.js');
+const utilsSrc = read('public/js/utils.module.js');
 const appCss = read('public/css/app.css');
+const landingCss = read('public/css/landing.css');
 const almocoHtml = read('public/modals/modal-almoco.html');
 
 function evalApp(sliceStart, sliceEnd, name) {
@@ -80,6 +83,143 @@ describe('P2-044/054 — foco visível e rodapé fixo do modal', () => {
     expect(appCss).toMatch(/\.modal,\s*\.modal-box\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column/);
     expect(appCss).toMatch(/\.modal-footer\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0/);
     expect(appCss).toMatch(/\.app-shell-ux \.modal \.modal-footer[^{]*\{[^}]*background:\s*#fff/);
+  });
+});
+
+describe('P2-035 — datas sem fuso UTC', () => {
+  it('app_core gera datas locais (isoLocal/getTodayBR) em vez de toISOString (UTC)', () => {
+    expect(appSrc).toContain('function isoLocal(');
+    expect(appSrc).toContain('function getTodayBR(');
+    expect(appSrc).not.toMatch(/=\s*new Date\(\)\.toISOString\(\)/);
+    expect(appSrc).toMatch(/window\.getMesRange = function \(\) \{[\s\S]*?const iso = \(d\) =>/);
+    expect(appSrc).toMatch(/window\.getQuinzenaRange = function \(\) \{[\s\S]*?return \{ ini: iso\(ini\), fim: iso\(fim\) \}/);
+  });
+
+  it('getPeriodoOptions monta o fim do mês no dia correto (não em UTC)', () => {
+    expect(utilsSrc).toContain('dataInicio: iso(startOfWeek)');
+  });
+});
+
+describe('P2-052 — style.css órfão', () => {
+  it('nenhum HTML referencia style.css (estilos residuais)', () => {
+    const walk = (dir, acc = []) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full, acc);
+        else if (entry.name.endsWith('.html')) acc.push(full);
+      }
+      return acc;
+    };
+    const offenders = walk(path.join(root, 'public')).filter((f) =>
+      /style\.css(?![A-Za-z])/.test(fs.readFileSync(f, 'utf8'))
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('P2-037 — confirmações financeiras', () => {
+  it('ações de pagamento pedem confirmação com quantidade e valor', () => {
+    expect(appSrc).toContain('Marcar ${entries.length} pagamento(s) (R$ ${fmt(total)}) como pagos?');
+    expect(appSrc).toContain('Marcar ${cks.length} pagamento(s) (R$ ${fmt(total)}) como pagos?');
+    expect(appSrc).toContain('Marcar como pago ${alvo} (R$ ${fmt(amount)})?');
+    expect(fs.readFileSync(path.join(root, 'public/js/pix_ui.js'), 'utf8'))
+      .toContain('Confirmar o recebimento do PIX de R$ ${fmt(amount)}?');
+  });
+});
+
+describe('P2-042 — botões sem nome acessível', () => {
+  it('modais centralizam dialog (role/aria-modal) e fecham com aria-label', () => {
+    expect(appSrc).toContain("modalContent.setAttribute('role', 'dialog')");
+    expect(appSrc).toContain("modalContent.setAttribute('aria-modal', 'true')");
+    expect(appSrc).toMatch(/modalContent\.querySelectorAll\('\.modal-close, \.modal-close-btn'\)[\s\S]*?setAttribute\('aria-label', 'Fechar'\)/);
+  });
+
+  it('botões de toggle de senha e view têm aria-label', () => {
+    expect(read('public/pages/obras.html')).toContain('aria-label="Visualização em cartões"');
+    expect(read('public/pages/obras.html')).toContain('aria-label="Visualização em tabela"');
+    expect(read('public/login.html')).toContain('aria-label="Mostrar senha"');
+    expect(read('public/admin-login.html')).toContain('aria-label="Mostrar senha"');
+  });
+});
+
+describe('P2-038 — título do modal no modo edição', () => {
+  it('openModal atualiza o título para "Editar …" quando há edit-idx válido', () => {
+    expect(appSrc).toContain('function atualizarTituloEdicao(');
+    expect(appSrc).toMatch(/setTimeout\(\(\) => atualizarTituloEdicao\(modalContent\), 0\)/);
+  });
+});
+
+describe('P2-040 — descartar alterações ao fechar modal', () => {
+  it('closeModal pergunta antes de descartar mudanças não salvas', () => {
+    expect(appSrc).toContain("if (id && !window.__salvarEmAndamento && modalEstaMudado())");
+    expect(appSrc).toContain("if (!confirm('Descartar as alterações?')) return;");
+    expect(appSrc).toContain('closeModal(_modalAbertoId); // Fecha qualquer modal que estiver aberto se clicar fora');
+  });
+});
+
+describe('P2-041 — modal acessível (Esc, foco, trap)', () => {
+  it('openModal registra diálogo, foco inicial e closeModal limpa o estado', () => {
+    expect(appSrc).toContain('function handleModalKeydown(');
+    expect(appSrc).toContain("document.addEventListener('keydown', handleModalKeydown)");
+    expect(appSrc).toContain('modalContent.setAttribute(\'tabindex\', \'-1\');');
+    expect(appSrc).toContain('if (e.key === \'Escape\') { e.preventDefault(); closeModal(_modalAbertoId); return; }');
+  });
+});
+
+describe('P2-039 — estado de save (loading / duplo clique)', () => {
+  it('persistDB desabilita e reabilita os botões de salvar durante a persistência', () => {
+    expect(dataSrc).toContain('function setSalvarBtnsDisabled(');
+    expect(dataSrc).toMatch(/const performSave = async \(resolve, reject\) => \{[\s\S]*?try \{\s*\n\s*_isSaving = true;[\s\S]*?setSalvarBtnsDisabled\(true\);/);
+    expect(dataSrc).toMatch(/} finally \{\s*\n\s*_isSaving = false;\s*\n\s*window\.__salvarEmAndamento = false;\s*\n\s*setSalvarBtnsDisabled\(false\);/);
+  });
+});
+
+describe('P2-051 — alvos touch (mín. 44 px)', () => {
+  it('botões de ícone e view toggles têm alvo mínimo de 44 px', () => {
+    expect(appCss).toMatch(/\.modal-close\s*\{[^}]*min-height:\s*44px/);
+    expect(appCss).toMatch(/\.sync-retry-btn\s*\{[^}]*min-height:\s*44px/);
+    expect(appCss).toMatch(/\.md-photo-remove\s*\{[^}]*min-width:\s*44px/);
+    expect(appCss).toMatch(/\.view-btn\s*\{[^}]*min-height:\s*44px/);
+    expect(appCss).toMatch(/\.or-view-btn\s*\{[^}]*min-height:\s*44px/);
+    expect(appCss).toMatch(/\.ux-view-btn\s*\{[^}]*min-height:\s*44px/);
+    expect(appCss).toMatch(/\.tarefas-page \.tar-view-btn\s*\{[^}]*min-height:\s*44px/);
+    expect(appCss).toMatch(/\.theme-btn\s*\{[^}]*min-height:\s*44px/);
+  });
+});
+
+describe('P2-046 — contraste em texto pequeno', () => {
+  it('badges e textos pequenos usam cores com contraste suficiente', () => {
+    expect(appCss).toMatch(/\.badge-yellow\s*\{[^}]*color:\s*#B45309/);
+    expect(appCss).toMatch(/\.badge-blue\s*\{[^}]*color:\s*#1D4ED8/);
+    expect(appCss).toMatch(/\.or-kpi-sub\s*\{[^}]*color:\s*#64748B/);
+    expect(appCss).toMatch(/\.od-cover-meta small\s*\{[^}]*color:\s*#64748B/);
+    expect(appCss).toContain('--ux-muted: #475569');
+    expect(landingCss).toContain('--lp-muted: #475569');
+  });
+});
+
+describe('P2-045 — labels e required nos formulários', () => {
+  it('almoco liga labels aos inputs e marca required os campos com *', () => {
+    const almoco = read('public/modals/modal-almoco.html');
+    expect(almoco).toContain('for="al-data"');
+    expect(almoco).toContain('for="al-obra"');
+    expect(almoco).toContain('for="al-empreiteiro"');
+    expect(almoco).toContain('for="al-qtd"');
+    expect(almoco).toContain('id="al-data" required');
+    expect(almoco).toContain('id="al-qtd" value="1" min="1"');
+    expect(almoco).toContain('id="al-obra" required');
+    expect(almoco).toContain('id="al-empreiteiro"');
+    expect(almoco).toContain('required');
+  });
+});
+
+describe('P2-036 — toast padronizado', () => {
+  it('toast mapeia ícone e duração por tipo (warning não usa ícone de erro)', () => {
+    expect(appSrc).toContain('const TOAST_META = {');
+    expect(appSrc).toMatch(/success:\s*\{\s*icon:\s*'check_circle',\s*duration:\s*3000/);
+    expect(appSrc).toMatch(/error:\s*\{\s*icon:\s*'error',\s*duration:\s*5000/);
+    expect(appSrc).toMatch(/warning:\s*\{\s*icon:\s*'warning',\s*duration:\s*4500/);
+    expect(appSrc).toContain('el.className = `toast ${type}`');
   });
 });
 

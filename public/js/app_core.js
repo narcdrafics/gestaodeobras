@@ -629,6 +629,13 @@ function getTodayBR() {
   return tz.getFullYear() + '-' + String(tz.getMonth() + 1).padStart(2, '0') + '-' + String(tz.getDate()).padStart(2, '0');
 }
 
+// ISO local (YYYY-MM-DD) — new Date().toISOString() usa UTC e pode "atrasar" o dia no Brasil.
+function isoLocal(d = new Date()) {
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${dd}`;
+}
+
 const today = getTodayBR();
 
 
@@ -1971,7 +1978,7 @@ window.obrasFiltradasParaTela = obrasFiltradasParaTela;
 
 // ==================== TRABALHADORES ====================
 function renderTrabalhadores() {
-  const currentMonth = new Date().toISOString().substring(0, 7); // ISO YYYY-MM
+  const currentMonth = getTodayBR().substring(0, 7); // ISO YYYY-MM
   if (typeof popularFiltroObra === 'function') popularFiltroObra('trab-obra-filtro');
   const obraFiltro = typeof obraFiltroTela === 'function' ? obraFiltroTela('trab-obra-filtro') : '';
   // Índice original preservado: editar/excluir continuam agindo no registro correto.
@@ -3321,7 +3328,7 @@ async function confirmarEntrada() {
     const obs = document.getElementById('ent-obs')?.value || '';
     const desviado = await window.desviarParaAprovacao('movimentacao_estoque', {
       movimentacao: {
-        data: new Date().toISOString().slice(0, 10), codMat,
+        data: isoLocal(), codMat,
         mat: e?.mat || codMat, obra: e?.obra || '', tipo: 'Entrada', qtd,
         obs: obs ? `${motivo} — ${obs}` : motivo
       }
@@ -3366,7 +3373,7 @@ function renderEstoque() {
 function renderEstoqueKpis() {
   const sumEl = document.getElementById('est-summary');
   if (!sumEl) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayBR();
   const itens = (DB.estoque || []).length;
   const alertas = (DB.estoque || []).filter(e => window.calcSaldo(e) <= e.min).length;
   const valor = (DB.estoque || []).reduce((acc, e) => acc + (window.calcSaldo(e) * (e.custo || 0)), 0);
@@ -3523,10 +3530,10 @@ window.toggleFinCustomDates = function () {
     if (iniEl && !iniEl.value) {
       const hoje = new Date();
       const ini = new Date(hoje); ini.setDate(hoje.getDate() - 30);
-      iniEl.value = ini.toISOString().split('T')[0];
+      iniEl.value = isoLocal(ini);
     }
     if (fimEl && !fimEl.value) {
-      fimEl.value = new Date().toISOString().split('T')[0];
+      fimEl.value = isoLocal();
     }
   } else {
     customDiv.style.display = 'none';
@@ -4197,6 +4204,10 @@ async function finAfterPayment() {
 
 window.markFinEntryPaid = async function (key) {
   const entry = finEntriesMap().get(key);
+  if (!entry) { toast('Lançamento não encontrado.', 'error'); return; }
+  const amount = Number(entry.pendente || 0);
+  const alvo = entry.desc ? `${entry.desc}` : 'este lançamento';
+  if (!confirm(`Marcar como pago ${alvo} (R$ ${fmt(amount)})?`)) return;
   if (!finApplyPaid(entry)) { toast('Este lançamento não está pendente.', 'info'); return; }
   await finAfterPayment();
   toast('Lançamento marcado como pago.');
@@ -4215,6 +4226,8 @@ window.markFinUnitPaid = async function (unitIndex) {
 window.bulkMarcarPago = async function () {
   const entries = finSelectedEntries().filter(e => e.status !== 'Pago' && e.pendente > 0);
   if (!entries.length) { toast('Nenhum lançamento pendente selecionado.', 'info'); return; }
+  const total = entries.reduce((a, e) => a + (Number(e.pendente) || 0), 0);
+  if (!confirm(`Marcar ${entries.length} pagamento(s) (R$ ${fmt(total)}) como pagos?`)) return;
   let changed = 0;
   entries.forEach(e => { if (finApplyPaid(e)) changed++; });
   await finAfterPayment();
@@ -7001,6 +7014,66 @@ async function applySuperAdminTenant() {
   toast('Empresa ' + nome + ' carregada! Agora você pode salvar.', 'success');
 }
 
+let _modalAbertoId = null;
+let _snapshotModal = null;
+
+function capturarSnapshotModal(m) {
+  const snap = {};
+  m.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.type === 'hidden') return;
+    snap[el.id || el.name] = el.value;
+  });
+  _snapshotModal = snap;
+}
+
+function modalEstaMudado() {
+  const m = document.getElementById('modal-content');
+  if (!m || !_snapshotModal) return false;
+  let mudou = false;
+  m.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.type === 'hidden') return;
+    const key = el.id || el.name;
+    if (key in _snapshotModal && String(el.value) !== String(_snapshotModal[key])) mudou = true;
+  });
+  return mudou;
+}
+
+function handleModalKeydown(e) {
+  const overlay = document.getElementById('modal-container');
+  if (!overlay || !overlay.classList.contains('open')) return;
+  const modal = document.getElementById('modal-content');
+  if (e.key === 'Escape') { e.preventDefault(); closeModal(_modalAbertoId); return; }
+  if (e.key !== 'Tab') return;
+  if (!modal) return;
+  const focaveis = modal.querySelectorAll('input, select, textarea, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+  if (!focaveis.length) return;
+  const primeiro = focaveis[0];
+  const ultimo = focaveis[focaveis.length - 1];
+  const ativo = document.activeElement;
+  const dentro = modal.contains(ativo);
+  if (e.shiftKey) { if (!dentro || ativo === primeiro) { e.preventDefault(); ultimo.focus(); } }
+  else if (!dentro || ativo === ultimo) { e.preventDefault(); primeiro.focus(); }
+}
+
+document.addEventListener('keydown', handleModalKeydown);
+
+function atualizarTituloEdicao(modalContent) {
+  const idxEl = modalContent.querySelector('input[id$="-edit-idx"], input#tr-idx');
+  const idx = idxEl ? parseInt(idxEl.value, 10) : -1;
+  if (!(idx >= 0)) return;
+  const title = modalContent.querySelector('.modal-title');
+  if (!title) return;
+  let textNode = null;
+  for (const node of title.childNodes) {
+    if (node.nodeType === 3 && node.textContent.trim()) textNode = node;
+  }
+  if (!textNode) return;
+  const raw = textNode.textContent.replace(/\s+/g, ' ').trim();
+  if (/^Editar\b/i.test(raw)) return;
+  const label = raw.replace(/^(?:Novo|Nova|Lançar|Registrar|Adicionar)\s+/i, '');
+  textNode.textContent = ' Editar ' + label;
+}
+
 async function openModal(id) {
   const modalContainer = document.getElementById('modal-container');
   const modalContent = document.getElementById('modal-content');
@@ -7012,6 +7085,17 @@ async function openModal(id) {
 
   const html = await carregarHTML(`modals/${id}.html`);
   modalContent.innerHTML = html;
+  modalContent.setAttribute('role', 'dialog');
+  modalContent.setAttribute('aria-modal', 'true');
+  const modalTitleEl = modalContent.querySelector('.modal-title');
+  if (modalTitleEl) {
+    if (!modalTitleEl.id) modalTitleEl.id = `modal-title-${id}`;
+    modalContent.setAttribute('aria-labelledby', modalTitleEl.id);
+  }
+  modalContent.setAttribute('tabindex', '-1');
+  modalContent.querySelectorAll('.modal-close, .modal-close-btn').forEach(btn => {
+    if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', 'Fechar');
+  });
 
   if (id === 'modal-compra' && typeof window.prepareModalCompra === 'function') {
     window.prepareModalCompra(modalContent);
@@ -7167,10 +7251,22 @@ async function openModal(id) {
       toggleUsrObras();
     }
   }
+  setTimeout(() => atualizarTituloEdicao(modalContent), 0);
+  setTimeout(() => {
+    const modal = document.getElementById('modal-content');
+    const focaveis = modal ? modal.querySelectorAll('input, select, textarea, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') : [];
+    if (focaveis.length) focaveis[0].focus();
+  }, 0);
+  setTimeout(() => capturarSnapshotModal(modalContent), 0);
+  _modalAbertoId = id;
 }
 
 function closeModal(id) {
   document.getElementById('modal-container').classList.remove('open');
+  _modalAbertoId = null;
+  if (id && !window.__salvarEmAndamento && modalEstaMudado()) {
+    if (!confirm('Descartar as alterações?')) return;
+  }
   const editIdx = document.getElementById('usr-edit-idx');
   if (id === 'modal-usuario' && editIdx) editIdx.value = '-1';
   const alEditIdx = document.getElementById('al-edit-idx');
@@ -7907,6 +8003,7 @@ window.getSemanaRange = function () {
 window.getQuinzenaRange = function () {
   const hoje = new Date();
   const dia = hoje.getDate();
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const ini = new Date(hoje);
   const fim = new Date(hoje);
   if (dia <= 15) {
@@ -7916,14 +8013,15 @@ window.getQuinzenaRange = function () {
     ini.setDate(16);
     fim.setDate(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate());
   }
-  return { ini: ini.toISOString().split('T')[0], fim: fim.toISOString().split('T')[0] };
+  return { ini: iso(ini), fim: iso(fim) };
 };
 
 window.getMesRange = function () {
   const hoje = new Date();
-  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString().split('T')[0];
-  const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).toISOString().split('T')[0];
-  return { ini, fim };
+  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return { ini: iso(ini), fim: iso(fim) };
 };
 
 window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) {
@@ -8124,8 +8222,8 @@ window.changeLotePeriodoCustom = function (el) {
     const hoje = new Date();
     const ini = new Date(hoje);
     ini.setDate(hoje.getDate() - 7);
-    document.getElementById('lote-data-ini').value = ini.toISOString().split('T')[0];
-    document.getElementById('lote-data-fim').value = hoje.toISOString().split('T')[0];
+    document.getElementById('lote-data-ini').value = isoLocal(ini);
+    document.getElementById('lote-data-fim').value = isoLocal(hoje);
   } else {
     document.getElementById('lote-custom-dates').style.display = 'none';
     window.prepareLotePgto(el.value);
@@ -8143,6 +8241,10 @@ window.applyCustomLotePeriod = function () {
 window.processLotePgto = async function () {
   const cks = document.querySelectorAll('.ck-lote-item:checked');
   if (cks.length === 0) { toast('Nenhum trabalhador selecionado!', 'error'); return; }
+
+  const pendentes = cks.map(ck => window.lotePendentes[parseInt(ck.value)]).filter(Boolean);
+  const total = pendentes.reduce((s, i) => s + (Number(i.total) || 0), 0);
+  if (!confirm(`Marcar ${cks.length} pagamento(s) (R$ ${fmt(total)}) como pagos?`)) return;
 
   cks.forEach(ck => {
     const item = window.lotePendentes[parseInt(ck.value)];
@@ -9133,6 +9235,13 @@ function filterTable(tbodyId, query, cols) {
 }
 
 // ==================== TOAST ====================
+const TOAST_META = {
+  success: { icon: 'check_circle', duration: 3000 },
+  error: { icon: 'error', duration: 5000 },
+  warning: { icon: 'warning', duration: 4500 },
+  info: { icon: 'info', duration: 4000 },
+};
+
 function toast(msg, type = 'success') {
   let c = document.getElementById('toast-container');
   if (!c) {
@@ -9141,11 +9250,15 @@ function toast(msg, type = 'success') {
     c.className = 'toast-container';
     document.body.appendChild(c);
   }
+  const meta = TOAST_META[type] || TOAST_META.success;
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `${type === 'success' ? '<span class="material-symbols-outlined md-18">check_circle</span>' : '<span class="material-symbols-outlined md-18">error</span>'} ${msg}`;
+  el.innerHTML = `<span class="material-symbols-outlined md-18">${meta.icon}</span> <span class="toast-msg">${msg}</span>`
+    + '<button type="button" class="toast-close" aria-label="Fechar">&times;</button>';
+  const btn = el.querySelector('.toast-close');
+  if (btn) btn.onclick = () => el.remove();
   c.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+  setTimeout(() => el.remove(), meta.duration);
 }
 
 // ==================== INIT ====================
@@ -9158,7 +9271,7 @@ window.onclick = function (e) {
       cancelPixPayment();
       return;
     }
-    closeModal(); // Fecha qualquer modal que estiver aberto se clicar fora
+    closeModal(_modalAbertoId); // Fecha qualquer modal que estiver aberto se clicar fora
   }
 };
 
