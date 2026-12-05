@@ -3183,13 +3183,36 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .rel-task-filter {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
   margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--ux-line);
+  transition: opacity .2s ease;
 }
+.rel-task-filter.is-disabled { opacity: .45; pointer-events: none; }
+.rel-task-filter.is-disabled .form-control,
+.rel-task-filter.is-disabled .rel-check { cursor: not-allowed; }
+.rel-task-filter .form-control:disabled { background: #F1F5F9; color: #94A3B8; }
 .rel-task-filter-label { font-size: 11px; font-weight: 800; color: var(--ux-muted); }
 .rel-task-filter .form-control { width: auto; height: 34px; font-size: 11px; padding: 2px 8px; }
-.rel-preview-card { margin-bottom: 0; }
+.rel-preview-card { margin-bottom: 0; overflow: visible; }
 .rel-preview-area { min-height: 240px; padding: 18px; }
 .relatorio-page .audit-report { border: 0; border-radius: 0; padding: 0; max-width: none; margin: 0; }
 .relatorio-page .audit-actions { margin-bottom: 16px; }
+/* overflow-x: hidden cria um contêiner de rolagem e impede o sticky; clip
+   mantém o corte horizontal sem esse efeito colateral. A classe é aplicada
+   por showPage() apenas quando a página de relatórios está ativa. */
+.app-shell-ux .main.rel-page-active { overflow-x: clip; }
+/* Barra de ações do relatório: acompanha a rolagem como cabeçalho contínuo
+   da prévia (abaixo do header do app) em vez de flutuar sobre o documento. */
+.relatorio-page .audit-actions-top {
+  position: sticky;
+  top: 64px;
+  z-index: 20;
+  margin: 0 -18px 16px;
+  padding: 12px 18px;
+  background: rgba(255, 255, 255, .97);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #E2E8F0;
+  box-shadow: 0 10px 18px -16px rgba(15, 23, 42, .55);
+}
 
 @media (max-width: 1400px) {
   .relatorio-page .rel-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3201,6 +3224,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .relatorio-page .rel-filters { grid-template-columns: 1fr; padding: 14px; }
   .relatorio-page .rel-obra-field, .relatorio-page .rel-filter-action { grid-column: auto; }
   .rel-sections-panel, .rel-preview-area { padding-left: 14px; padding-right: 14px; }
+  .relatorio-page .audit-actions-top { margin: 0 -14px 14px; padding: 10px 14px; }
   /* O select de tarefas cresce conforme o texto das opções e vazava do card. */
   .rel-task-filter { align-items: stretch; }
   .rel-task-filter .form-control { width: 100%; min-width: 0; }

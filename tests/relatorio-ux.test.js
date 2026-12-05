@@ -110,7 +110,8 @@ describe('RELATÓRIO — shell do UX Pilot com escopo próprio', () => {
       'id="rel-sec-resumo"', 'id="rel-sec-categorias"', 'id="rel-sec-medicoes"',
       'id="rel-sec-equipe"', 'id="rel-sec-pendencias"', 'id="rel-sec-extrato"',
       'id="rel-sec-fotos-tarefas"', 'id="rel-tarefas-status"',
-      'id="rel-tarefas-com-fotos-only"', 'id="rel-preview-area"'
+      'id="rel-tarefas-com-fotos-only"', 'id="rel-preview-area"',
+      'onchange="syncRelTaskFilters()"'
     ]) {
       expect(html, trecho).toContain(trecho);
     }
@@ -177,5 +178,69 @@ describe('RELATÓRIO — renderização com dados reais', () => {
     expect(window.requireFeature).toHaveBeenCalledWith('relatorio.marca');
     expect(window.buildObraReport).not.toHaveBeenCalled();
     delete window.requireFeature;
+  });
+});
+
+describe('RELATÓRIO — polimentos visuais e filtros condicionais', () => {
+  const syncStart = appSrc.indexOf('function syncRelTaskFilters()');
+  const syncEnd = appSrc.indexOf('window.syncRelTaskFilters');
+
+  function carregarSync() {
+    return new Function(appSrc.slice(syncStart, syncEnd) + '\nreturn syncRelTaskFilters;')();
+  }
+
+  it('desabilita os subfiltros de tarefas quando a seção de fotos está desmarcada', () => {
+    const syncRelTaskFilters = carregarSync();
+    const master = document.getElementById('rel-sec-fotos-tarefas');
+    const status = document.getElementById('rel-tarefas-status');
+    const fotosOnly = document.getElementById('rel-tarefas-com-fotos-only');
+    const wrap = document.querySelector('.rel-task-filter');
+
+    master.checked = false;
+    expect(syncRelTaskFilters()).toBe(false);
+    expect(status.disabled).toBe(true);
+    expect(fotosOnly.disabled).toBe(true);
+    expect(wrap.classList.contains('is-disabled')).toBe(true);
+
+    master.checked = true;
+    expect(syncRelTaskFilters()).toBe(true);
+    expect(status.disabled).toBe(false);
+    expect(fotosOnly.disabled).toBe(false);
+    expect(wrap.classList.contains('is-disabled')).toBe(false);
+  });
+
+  it('a barra de avanço financeiro fica vermelha ao estourar o orçamento', () => {
+    window.buildObraReport = vi.fn(() => {
+      const r = relatorioFake();
+      r.resumo.totalRealizado = 1139;
+      r.resumo.pct = 113.9;
+      r.resumo.saldo = -139;
+      r.resumo.status = 'Acima do orçamento em 13.9%';
+      return r;
+    });
+    const { generateAuditReport } = carregarGerador();
+    generateAuditReport();
+
+    const preview = document.getElementById('rel-preview-area');
+    const barras = preview.querySelectorAll('.audit-progress .audit-bar');
+    expect(barras).toHaveLength(2);
+    expect(barras[1].classList.contains('is-over')).toBe(true);
+    expect(preview.textContent).toContain('113.9% do orçamento');
+  });
+
+  it('não repete a obra no título e corrige a grafia da empresa no relatório', () => {
+    window.buildObraReport = vi.fn(() => {
+      const r = relatorioFake();
+      r.empresa = 'YURI CONSTRUCAO';
+      return r;
+    });
+    const { generateAuditReport } = carregarGerador();
+    generateAuditReport();
+
+    const preview = document.getElementById('rel-preview-area');
+    expect(preview.querySelector('.audit-title').textContent).not.toContain('Obra Beta');
+    expect(preview.querySelector('.audit-meta').textContent).toContain('Obra Beta');
+    expect(preview.textContent).toContain('YURI CONSTRUÇÃO');
+    expect(preview.textContent).not.toContain('YURI CONSTRUCAO');
   });
 });
