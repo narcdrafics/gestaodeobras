@@ -652,7 +652,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261206002';
+const HTML_CACHE_VERSION = '20261206003';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -7052,12 +7052,26 @@ async function applySuperAdminTenant() {
 let _modalAbertoId = null;
 let _snapshotModal = null;
 
+// Valor comparável de um campo: checkbox guarda o estado marcado, o resto o value.
+function valorDoCampo(el) {
+  return el.type === 'checkbox' ? (el.checked ? '1' : '0') : String(el.value);
+}
+
 function capturarSnapshotModal(m) {
   const snap = {};
+  const radios = {};
   m.querySelectorAll('input, select, textarea').forEach(el => {
     if (el.type === 'hidden') return;
-    snap[el.id || el.name] = el.value;
+    // Radios compartilham o name: agrupa por grupo para não comparar um contra o outro.
+    if (el.type === 'radio') {
+      if (!el.name) return;
+      if (!radios[el.name]) radios[el.name] = {};
+      radios[el.name][el.value] = !!el.checked;
+      return;
+    }
+    snap[el.id || el.name] = valorDoCampo(el);
   });
+  Object.keys(radios).forEach(nome => { snap['radio:' + nome] = radios[nome]; });
   _snapshotModal = snap;
 }
 
@@ -7067,8 +7081,13 @@ function modalEstaMudado() {
   let mudou = false;
   m.querySelectorAll('input, select, textarea').forEach(el => {
     if (el.type === 'hidden') return;
+    if (el.type === 'radio') {
+      const grupo = el.name ? _snapshotModal['radio:' + el.name] : null;
+      if (grupo && String(grupo[el.value] ? '1' : '0') !== String(el.checked ? '1' : '0')) mudou = true;
+      return;
+    }
     const key = el.id || el.name;
-    if (key in _snapshotModal && String(el.value) !== String(_snapshotModal[key])) mudou = true;
+    if (key in _snapshotModal && valorDoCampo(el) !== String(_snapshotModal[key])) mudou = true;
   });
   return mudou;
 }

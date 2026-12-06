@@ -177,6 +177,30 @@ describe('P2-040 — descartar alterações ao fechar modal', () => {
     expect(document.getElementById('modal-container').classList.contains('open')).toBe(false);
   });
 
+  it('grupo de radios e checkbox só marcam alteração quando mudam de verdade', () => {
+    document.body.innerHTML = `<div id="modal-content">
+      <input type="radio" name="pr-modo" value="individual" checked>
+      <input type="radio" name="pr-modo" value="massa">
+      <input id="campo-y" value="a">
+      <input type="checkbox" id="chk" checked>
+    </div>`;
+    const ini = appSrc.indexOf('let _modalAbertoId');
+    const fim = appSrc.indexOf('function handleModalKeydown');
+    const api = new Function('document', appSrc.slice(ini, fim) +
+      '\nreturn { capturarSnapshotModal, modalEstaMudado };')(document);
+    const conteudo = document.getElementById('modal-content');
+
+    api.capturarSnapshotModal(conteudo);
+    expect(api.modalEstaMudado()).toBe(false); // radios com mesmo name não contam como mudança
+
+    document.querySelector('input[name="pr-modo"][value="massa"]').checked = true;
+    expect(api.modalEstaMudado()).toBe(true);
+
+    api.capturarSnapshotModal(conteudo);
+    document.getElementById('chk').checked = false;
+    expect(api.modalEstaMudado()).toBe(true);
+  });
+
   it('aprovação e PIX também fecham sem perguntar descarte depois de aplicar', () => {
     expect(read('public/js/aprovacoes_ui.js')).toMatch(/fecharModalSalvo\('modal-aprovacao'\)/);
     expect(read('public/js/pix_ui.js')).toMatch(/fecharModalSalvo\('modal-pix-view'\)/);
