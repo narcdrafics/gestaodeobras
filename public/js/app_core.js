@@ -652,7 +652,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261206001';
+const HTML_CACHE_VERSION = '20261206002';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
