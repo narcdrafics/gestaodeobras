@@ -187,6 +187,24 @@
     <div id="wa-numeros-aviso" style="font-size:11px; color:var(--text3); margin-bottom:14px;"></div>
 
     <div style="border-top:1px solid var(--border); padding-top:14px; margin-top:6px;">
+      <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Vincular número a um usuário</div>
+      <p style="font-size:12px; color:var(--text2); line-height:1.6; margin-bottom:10px;">
+        O bot usa o papel do usuário vinculado (admin, engenheiro, RH...) para autorizar lançamentos
+        de presença e tarefas. O usuário precisa já ter entrado no sistema.
+      </p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <select class="form-control" id="wa-vinc-usuario" style="flex:1 1 200px; min-width:0;"></select>
+        <input type="tel" class="form-control" id="wa-vinc-numero" inputmode="tel"
+          placeholder="(98) 98526-2006" style="flex:1 1 160px; min-width:0;"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();whatsappVincularNumero();}">
+        <button class="btn btn-primary" type="button" onclick="whatsappVincularNumero()">
+          <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">link</span> Vincular
+        </button>
+      </div>
+      <div id="wa-vinculos-lista" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+    </div>
+
+    <div style="border-top:1px solid var(--border); padding-top:14px; margin-top:6px;">
       <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Teste pelo seu próprio celular</div>
       <p style="font-size:12px; color:var(--text2); line-height:1.6; margin-bottom:10px;">
         Depois de salvar, envie <b>OI</b> pelo WhatsApp para o número do bot. O teste abaixo confirma

@@ -353,10 +353,94 @@ async function acaoTestar({ db }, dados, chamador) {
   };
 }
 
+// ==================== VÍNCULO NÚMERO ↔ USUÁRIO ====================
+// É o vínculo em `users/<email>.whatsappId` que faz o bot herdar o papel do
+// usuário (admin, engenheiro, RH...). Sem ele, o número cai na allowlist da
+// empresa e o bot recusa lançamentos por falta de autoridade.
+
+function chaveEmail(email) {
+  return String(email || '').trim().toLowerCase().replace(/\./g, ',');
+}
+
+function emailDeChave(chave) {
+  return String(chave || '').replace(/,/g, '.');
+}
+
+async function acaoListarVinculos({ db }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  const snap = await db.ref('users').once('value');
+  const users = (snap && typeof snap.val === 'function' ? snap.val() : null) || {};
+  const vinculos = [];
+  for (const [chave, user] of Object.entries(users)) {
+    if (!user || String(user.tenantId || '') !== tenantId) continue;
+    const numero = normalizarTelefone(user.whatsappId || user.telefone);
+    if (!numero) continue;
+    vinculos.push({
+      email: emailDeChave(chave),
+      nome: user.nome || user.name || '',
+      numero,
+      formatado: formatarTelefone(numero)
+    });
+  }
+  return { ok: true, tenantId, vinculos };
+}
+
+async function acaoVincular({ db }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  await carregarTenant(db, tenantId);
+
+  const email = String(dados.email || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) {
+    throw erro(400, 'email_invalido', 'Informe o e-mail do usuário.');
+  }
+  const chave = chaveEmail(email);
+  const snap = await db.ref(`users/${chave}`).once('value');
+  const user = (snap && typeof snap.val === 'function' ? snap.val() : null) || null;
+  if (!user) {
+    throw erro(404, 'usuario_nao_encontrado', 'Usuário não encontrado: ele precisa entrar no sistema ao menos uma vez.');
+  }
+  if (String(user.tenantId || '') !== tenantId) {
+    throw erro(403, 'tenant_invalido', 'Este usuário pertence a outra empresa.');
+  }
+
+  const bruto = String(dados.telefone == null ? '' : dados.telefone).trim();
+  const numero = bruto ? normalizarTelefone(bruto) : '';
+  if (bruto && !numero) {
+    throw erro(400, 'telefone_invalido', 'Use DDD + número (ex.: 98 98526-2006).');
+  }
+
+  if (numero) {
+    const { usuarios, tenants } = await carregarMapas(db);
+    if (conflitoDoNumero(numero, tenantId, usuarios, tenants)) {
+      throw erro(409, 'numero_de_outra_empresa', `O número ${formatarTelefone(numero)} já está vinculado a outra empresa.`);
+    }
+    const mesmoTenant = (usuarios.get(numero) || [])
+      .find((u) => u.tenantId === tenantId && u.email !== chave);
+    if (mesmoTenant) {
+      throw erro(409, 'numero_em_uso', `O número ${formatarTelefone(numero)} já está vinculado a ${emailDeChave(mesmoTenant.email)}.`);
+    }
+  }
+
+  await db.ref(`users/${chave}`).update({ whatsappId: numero || null });
+  if (user.uid) {
+    try { await db.ref(`profiles/${user.uid}`).update({ whatsappId: numero || null }); } catch (_) { /* espelho best effort */ }
+  }
+
+  return {
+    ok: true,
+    tenantId,
+    email,
+    numero,
+    formatado: numero ? formatarTelefone(numero) : ''
+  };
+}
+
 const acoesWhatsapp = {
   whatsapp_listar: acaoListar,
   whatsapp_salvar: acaoSalvar,
-  whatsapp_testar: acaoTestar
+  whatsapp_testar: acaoTestar,
+  whatsapp_vinculos: acaoListarVinculos,
+  whatsapp_vincular: acaoVincular
 };
 
 module.exports = {
