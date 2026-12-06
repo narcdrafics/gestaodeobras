@@ -1631,12 +1631,15 @@ window.safeSetInner = safeSetInner;
 
 const autoBindTableLabels = function(tbody) {
   try {
+    if (!tbody || typeof tbody.closest !== 'function') return;
     const table = tbody.closest('table');
     if (!table) return;
     const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
     if (!headers.length) return;
     Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+      if (tr.classList && tr.classList.contains('group-header')) return;
       Array.from(tr.children).forEach((td, i) => {
+        if (td.hasAttribute('colspan')) return;
         if (headers[i] && !td.hasAttribute('data-label')) {
           td.setAttribute('data-label', headers[i]);
         }
@@ -1648,6 +1651,57 @@ const autoBindTableLabels = function(tbody) {
 };
 
 window.autoBindTableLabels = autoBindTableLabels;
+
+// Garante data-label em toda tabela, inclusive nas renderizadas com innerHTML
+// direto (sem passar por safeSetInner), para os cards mobile não ficarem sem rótulo.
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+  const _labelObserver = new MutationObserver(function(mutations) {
+    const pendentes = new Set();
+    mutations.forEach(function(m) {
+      Array.from(m.addedNodes || []).forEach(function(node) {
+        if (!node || node.nodeType !== 1) return;
+        const tbody = node.tagName === 'TBODY' ? node : (node.closest ? node.closest('tbody') : null);
+        if (tbody) pendentes.add(tbody);
+      });
+    });
+    pendentes.forEach(function(tbody) { autoBindTableLabels(tbody); });
+  });
+  const iniciarLabelObserver = function() {
+    _labelObserver.observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.body) iniciarLabelObserver();
+  else document.addEventListener('DOMContentLoaded', iniciarLabelObserver);
+}
+
+// Valida um campo obrigatório: marca o campo, mostra a mensagem inline e um toast.
+// Retorna true quando o campo está preenchido.
+const exigir = function(id, mensagem) {
+  const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+  if (!el) return true;
+  const valor = String(el.value == null ? '' : el.value).trim();
+  if (valor) {
+    el.classList.remove('is-invalid');
+    el.removeAttribute('aria-invalid');
+    return true;
+  }
+  el.classList.add('is-invalid');
+  el.setAttribute('aria-invalid', 'true');
+  try { el.focus(); } catch (e) {}
+  if (typeof toast === 'function') toast(mensagem || 'Preencha os campos obrigatórios.', 'error');
+  return false;
+};
+
+window.exigir = exigir;
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', function(e) {
+    const el = e.target;
+    if (el && el.classList && el.classList.contains('is-invalid')) {
+      el.classList.remove('is-invalid');
+      el.removeAttribute('aria-invalid');
+    }
+  }, true);
+}
 
 const safeSetText = function(id, text) {
   const el = document.getElementById(id);

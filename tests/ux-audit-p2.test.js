@@ -231,3 +231,96 @@ describe('P2-055 — estados vazios e carregamento padronizados', () => {
     expect(appCss).toMatch(/\.ui-loading\s*\{[^}]*display:\s*flex/);
   });
 });
+
+describe('P2-050 — escala de z-index', () => {
+  it('usa tokens --z-* em vez de números soltos', () => {
+    expect(appCss).toMatch(/--z-base:\s*0;/);
+    expect(appCss).toMatch(/--z-modal:\s*1000;/);
+    expect(appCss).toMatch(/--z-top:\s*9999;/);
+    expect(appCss).toMatch(/\.toast-container\s*\{[^}]*z-index:\s*var\(--z-top\)/);
+    expect(appCss).toMatch(/\.lightbox-overlay\s*\{[^}]*z-index:\s*var\(--z-lightbox\)/);
+  });
+});
+
+describe('P2-049 — escala tipográfica', () => {
+  it('remove a família DM Serif não usada', () => {
+    expect(appCss).not.toContain('DM+Serif');
+    expect(appCss).not.toContain('DM Serif');
+    expect(read('public/app.html')).not.toContain('DM+Serif');
+  });
+  it('h1, KPI e texto mínimo usam tokens', () => {
+    expect(appCss).toMatch(/--fs-h1:\s*30px/);
+    expect(appCss).toMatch(/--fs-h1-mobile:\s*24px/);
+    expect(appCss).toMatch(/--fs-kpi:\s*28px/);
+    expect(appCss).toMatch(/--fs-caption:\s*10px/);
+    expect(appCss).toMatch(/\.db-heading-copy h1\s*\{[^}]*font-size:\s*var\(--fs-h1\)/);
+    expect(appCss).not.toMatch(/font-size:\s*9px/);
+    // 8px só na legenda de foto impressa (layout de impressão compacto).
+    expect((appCss.match(/font-size:\s*8px/g) || []).length).toBe(1);
+    expect(appCss).toMatch(/\.audit-task-photo-caption \{[^}]*font-size:\s*8px/);
+  });
+});
+
+describe('P1-026 — breakpoints', () => {
+  it('não usa mais o breakpoint 767 avulso e documenta a escala', () => {
+    expect(appCss).not.toContain('max-width: 767px');
+    expect(appCss).toContain('sm 480 · md 768 · lg 1024 · xl 1400');
+  });
+});
+
+describe('P2-056 — vocabulário de presença', () => {
+  it('explica que meio período vale metade da diária', () => {
+    expect(read('public/modals/modal-presenca.html')).toContain('Meio período vale metade da diária.');
+  });
+});
+
+describe('P2-043 — teclado em quadros e cartões', () => {
+  it('células de presença e cartões de foto são focáveis e ativáveis por Enter/Espaço', () => {
+    expect(appSrc).toMatch(/class="presence-cell" role="button" tabindex="0"/);
+    expect(appSrc).toMatch(/onkeydown="if\(event\.key==='Enter'\|\|event\.key===' '\)\{event\.preventDefault\(\);openPresenceModal/);
+    expect(appSrc).toMatch(/class="photo-card"[^>]*role="button" tabindex="0"/);
+    expect(appSrc).toMatch(/class="audit-task-photo-card"[^>]*role="button" tabindex="0"/);
+  });
+});
+
+describe('P2-048 — imagens e ícones decorativos', () => {
+  it('placeholders da landing não se anunciam como fotos reais', () => {
+    const landing = read('public/index.html');
+    expect(landing).not.toContain('role="img" aria-label="Evidência fotográfica da obra"');
+    expect(landing).not.toContain('role="img" aria-label="Registro fotográfico da obra"');
+    expect(landing).toMatch(/evidence-tile[^>]*aria-hidden="true"/);
+  });
+  it('todo <img> gerado pelo app tem alt', () => {
+    const imgs = appSrc.match(/<img[^>]*>/g) || [];
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const tag of imgs) expect(tag).toContain('alt=');
+  });
+});
+
+describe('P2-057 — menu mobile na landing', () => {
+  it('a landing tem menu hambúrguer acessível abaixo de 768px', () => {
+    const landing = read('public/index.html');
+    expect(landing).toContain('id="landing-menu-btn"');
+    expect(landing).toContain('aria-controls="landing-menu"');
+    expect(landing).toContain('id="landing-menu"');
+    expect(landing).toContain('function toggleLandingMenu()');
+    expect(landingCss).toContain('.landing-menu-btn');
+    expect(landingCss).toMatch(/@media \(max-width: 767px\)[\s\S]*?\.landing-menu-btn \{ display: inline-flex/);
+  });
+  it('os KPIs do mockup do hero empilham no celular', () => {
+    const landing = read('public/index.html');
+    expect(landing).toContain('grid grid-cols-1 sm:grid-cols-3 gap-3');
+    expect(landingCss).toContain('[class~="sm:grid-cols-3"]');
+  });
+});
+
+describe('P2-032 — campos não nascem preenchidos com dados falsos', () => {
+  it('valores monetários começam vazios em vez de 0 / 20,00', () => {
+    expect(read('public/modals/modal-financeiro.html')).not.toMatch(/id="fn-prev"[^>]*value="0"/);
+    expect(read('public/modals/modal-financeiro.html')).not.toMatch(/id="fn-real"[^>]*value="0"/);
+    expect(read('public/modals/modal-orcamento.html')).not.toMatch(/id="oc-vunit"[^>]*value="0"/);
+    expect(read('public/modals/modal-estoque.html')).not.toMatch(/id="es-custo"[^>]*value="0"/);
+    expect(read('public/modals/modal-entrada-estoque.html')).not.toMatch(/id="ent-vunit"[^>]*value="0"/);
+    expect(almocoHtml).not.toMatch(/id="al-vunit"[^>]*value="20\.00"/);
+  });
+});

@@ -10,53 +10,58 @@
   </label>
 </div>
 <div class="form-grid">
-  <div class="form-group"><label class="form-label">Data *</label><input type="date" class="form-control" id="pr-data">
+  <div class="form-group"><label class="form-label" for="pr-data">Data *</label><input type="date" class="form-control" id="pr-data" required>
   </div>
-  <div class="form-group"><label class="form-label">Obra *</label><select class="form-control" id="pr-obra" onchange="filterTrabByObra()"></select>
+  <div class="form-group"><label class="form-label" for="pr-obra">Obra *</label><select class="form-control" id="pr-obra" onchange="filterTrabByObra()" required></select>
   </div>
-  <div class="form-group" id="pr-indiv-grp"><label class="form-label">Trabalhador *</label>
-    <select class="form-control" id="pr-trab" onchange="fillTrabInfo()"></select>
+  <div class="form-group" id="pr-indiv-grp"><label class="form-label" for="pr-trab">Trabalhador *</label>
+    <select class="form-control" id="pr-trab" onchange="fillTrabInfo()" required></select>
+  </div>
+  <div id="pr-sem-trabs-aviso" class="form-full" style="display:none; padding:10px 12px; border-radius:8px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); font-size:12px; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+    <span>Nenhum trabalhador ativo vinculado a esta obra.</span>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="abrirCadastroTrabalhadorDaObra('pr-obra')">+ Cadastrar trabalhador nesta obra</button>
   </div>
   <!-- Contêiner para Seleção em Massa -->
   <div id="pr-massa-grp" class="form-full" style="display:none; margin-bottom: 15px;">
     <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
       <span>Selecione os Funcionários Presentes:</span>
-      <button class="btn btn-sm" style="font-size: 11px; padding: 2px 8px; background: transparent; border: 1px solid var(--border);" onclick="selectAllTrabs(true)">Marcar Todos</button>
+      <button type="button" class="btn btn-sm" style="font-size: 11px; padding: 2px 8px; background: transparent; border: 1px solid var(--border);" onclick="selectAllTrabs(true)">Marcar Todos</button>
     </label>
     <div id="pr-lista-trabs-massa" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; padding: 12px; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; max-height: 200px; overflow-y: auto;">
       <!-- Checkboxes injetados via JS -->
     </div>
   </div>
-  <div class="form-group"><label class="form-label">Função</label><input class="form-control" id="pr-funcao" readonly>
+  <div class="form-group"><label class="form-label" for="pr-funcao">Função</label><input class="form-control" id="pr-funcao" readonly>
   </div>
-  <div class="form-group"><label class="form-label">Frente Serviço</label><input class="form-control" id="pr-frente"
+  <div class="form-group"><label class="form-label" for="pr-frente">Frente Serviço</label><input class="form-control" id="pr-frente"
       placeholder="Alvenaria"></div>
-  <div class="form-group"><label class="form-label">Presença</label>
+  <div class="form-group"><label class="form-label" for="pr-presenca">Presença</label>
     <select class="form-control" id="pr-presenca" onchange="togglePresenca()">
       <option>Presente</option>
       <option>Falta</option>
       <option>Meio período</option>
     </select>
+    <small style="color: var(--text3); font-size: 12px;">Meio período vale metade da diária.</small>
   </div>
-  <div class="form-group" id="pr-entrada-grp"><label class="form-label">Entrada</label><input type="time"
+  <div class="form-group" id="pr-entrada-grp"><label class="form-label" for="pr-entrada">Entrada</label><input type="time"
       class="form-control" id="pr-entrada" value="07:00"></div>
-  <div class="form-group" id="pr-saida-grp"><label class="form-label">Saída</label><input type="time"
+  <div class="form-group" id="pr-saida-grp"><label class="form-label" for="pr-saida">Saída</label><input type="time"
       class="form-control" id="pr-saida" value="17:00" onchange="calcPresenca()"></div>
-  <div class="form-group"><label class="form-label">H. Normais</label><input type="number" step="0.5"
+  <div class="form-group"><label class="form-label" for="pr-hnorm">H. Normais</label><input type="number" step="0.5"
       class="form-control" id="pr-hnorm" onchange="calcTotalManual()"></div>
-  <div class="form-group" id="pr-hextra-grp"><label class="form-label">H. Extra</label><input type="number" step="0.5" class="form-control"
+  <div class="form-group" id="pr-hextra-grp"><label class="form-label" for="pr-hextra">H. Extra</label><input type="number" step="0.5" class="form-control"
       id="pr-hextra" onchange="calcTotalManual()"></div>
-  <div class="form-group"><label class="form-label">Diária (R$)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
+  <div class="form-group"><label class="form-label" for="pr-diaria">Diária (R$)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
       id="pr-diaria" readonly></div>
-  <div class="form-group"><label class="form-label">Total Dia (R$)</label><input type="text" inputmode="decimal" data-money="1" step="0.01"
+  <div class="form-group"><label class="form-label" for="pr-total">Total Dia (R$)</label><input type="text" inputmode="decimal" data-money="1" step="0.01"
       class="form-control" id="pr-total" readonly></div>
   <div class="form-full" style="font-size:12px;color:var(--text3);line-height:1.45;margin:-4px 0 4px;">
     Regra de pagamento: 8h normais pagam a diária cheia; menos de 8h pagam proporcional. Hora extra vale 1,5× a hora normal (exceto vínculo Informal). <b>Meio período vale metade da diária</b>, sem extra. Falta não paga.
   </div>
 
-  <div class="form-group form-full"><label class="form-label">Justif. Falta / Obs.</label><input class="form-control"
+  <div class="form-group form-full"><label class="form-label" for="pr-obs">Justif. Falta / Obs.</label><input class="form-control"
       id="pr-obs"></div>
-  <div class="form-group"><label class="form-label">Status Pgto</label>
+  <div class="form-group"><label class="form-label" for="pr-pgto-status">Status Pgto</label>
     <select class="form-control" id="pr-pgto-status" onchange="toggleParcial('pr')">
       <option>Pendente</option>
       <option>Pago</option>
@@ -64,9 +69,9 @@
       <option>Atrasado</option>
     </select>
   </div>
-  <div class="form-group" id="pr-parcial-grp" style="display:none"><label class="form-label">Vl. Pago (Parcial)</label><input type="text" inputmode="decimal" data-money="1" class="form-control" id="pr-valpago" oninput="calcParcial('pr')"></div>
+  <div class="form-group" id="pr-parcial-grp" style="display:none"><label class="form-label" for="pr-valpago">Vl. Pago (Parcial)</label><input type="text" inputmode="decimal" data-money="1" class="form-control" id="pr-valpago" oninput="calcParcial('pr')"></div>
   <div id="pr-parcial-msg" class="form-full" style="display:none; color: var(--orange); font-size: 13px; font-weight: bold; margin-bottom: 10px; padding: 5px; background: rgba(245, 158, 11, 0.1); border-radius: 4px;"></div>
-  <div class="form-group"><label class="form-label">Lançado por</label><input class="form-control" id="pr-lancador"
+  <div class="form-group"><label class="form-label" for="pr-lancador">Lançado por</label><input class="form-control" id="pr-lancador"
       placeholder="Mestre João"></div>
 </div>
 <div class="modal-footer" style="flex-wrap: wrap;">

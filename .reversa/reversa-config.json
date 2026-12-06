@@ -10,6 +10,7 @@
     "database.rules.json",
     "public/pages/**",
     "public/css/**",
-    "public/**"
+    "public/**",
+    "docs/**"
   ]
 }

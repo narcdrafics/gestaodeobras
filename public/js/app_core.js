@@ -987,6 +987,20 @@ function renderHoje(targetDate) {
     picker.max = getTodayBR(); // Não permite datas futuras
   }
 
+  // Ações rápidas do dia, com as mesmas regras de papel do Dashboard.
+  const hojeActions = document.getElementById('hoje-actions');
+  if (hojeActions) {
+    const papelAtual = typeof role !== 'undefined' ? role : '';
+    const pode = (modulo) => (typeof podeModulo === 'function' ? podeModulo(modulo) : true);
+    const acoes = [];
+    if (papelAtual !== 'engenheiro' && pode('presenca')) acoes.push(['modal-presenca', '+ Lançar Presença']);
+    if (pode('tarefas')) acoes.push(['modal-tarefa', '+ Nova Tarefa']);
+    if (papelAtual !== 'encarregado' && papelAtual !== 'mestre' && pode('compras')) acoes.push(['modal-compra', '+ Nova Compra']);
+    hojeActions.innerHTML = acoes
+      .map(([modal, label]) => `<button type="button" class="btn btn-primary btn-sm" onclick="openModal('${modal}')">${label}</button>`)
+      .join('');
+  }
+
   const dataEl = document.getElementById('hoje-data');
   if (dataEl) dataEl.textContent = fmtDate(hoje);
 
@@ -2392,11 +2406,15 @@ async function saveAlmoco(keepOpen = false) {
   const valpagoEl = document.getElementById('al-valpago');
   const pgtoStatus = statusEl ? statusEl.value : 'Pendente';
   let valpago = parseMoney(valpagoEl?.value) || 0;
+  const valpagoDigitado = valpago;
   if (pgtoStatus === 'Pago') valpago = vtotal;
   else if (pgtoStatus !== 'Parcial') valpago = 0;
 
   if (!dataVal || !obraVal) { toast('Preencha data e obra!', 'error'); return; }
   if (!obraNoEscopoAtual(obraVal)) { toast('Esta obra não está no seu escopo de acesso.', 'error'); return; }
+  if (valpagoDigitado > 0 && valpagoDigitado !== valpago) {
+    toast(`Valor pago informado (${fmt(valpagoDigitado)}) ajustado para ${fmt(valpago)} pelo status "${pgtoStatus}".`, 'warning');
+  }
 
   let empreiteiros = [];
   if (modoMassa) {
@@ -2581,7 +2599,9 @@ function renderQuadroSemanal() {
       }
 
       html += `<td>
-        <div class="presence-cell" title="${title}" onclick="openPresenceModal('${w.cod}', '${d.date}', ${pIdx})">
+        <div class="presence-cell" role="button" tabindex="0" title="${title}" aria-label="${title} em ${d.date}"
+             onclick="openPresenceModal('${w.cod}', '${d.date}', ${pIdx})"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPresenceModal('${w.cod}','${d.date}',${pIdx});}">
           <div class="pres-icon ${iconClass}">${icon}</div>
         </div>
       </td>`;
@@ -3263,7 +3283,7 @@ function renderKanban(tasks) {
             return `
             <div class="kanban-card ${atrasada ? 'tarefa-atrasada' : (t.prazo === getTodayBR() ? 'tarefa-hoje' : '')}"
                  draggable="true" ondragstart="onTaskDragStart(event, ${t._idx})" ondragend="this.classList.remove('dragging')"
-                 onclick="editTarefa(${t._idx})" title="Arraste para mudar o status">
+                 onclick="editTarefa(${t._idx})" title="Arraste ou use &quot;Mover para…&quot; para mudar o status">
               ${thumbsHtml}
               <div class="kanban-card-title">${t.desc}</div>
               <div class="kanban-card-meta">
@@ -3279,13 +3299,17 @@ function renderKanban(tasks) {
                 </div>
               </div>
               <div class="kanban-card-actions" onclick="event.stopPropagation()">
+                <select class="form-control kanban-move-select" onchange="moverTarefaStatus(${t._idx}, this.value)" aria-label="Mover tarefa para outro status">
+                  <option value="">Mover para…</option>
+                  ${['A fazer', 'Em andamento', 'Pausada', 'Atrasada', 'Concluída'].filter(s => s !== t.status).map(s => `<option value="${s}">${s}</option>`).join('')}
+                </select>
                 ${fotosDeRegistro(t).length ? `<button type="button" class="btn btn-secondary btn-sm" data-photo="${escHtml(String(fotosDeRegistro(t)[0]))}" onclick="openLightbox(this.dataset.photo)" title="Ver evidência"><span class="material-symbols-outlined md-16">photo_camera</span></button>` : ''}
                 ${t.status === 'Concluída'
                   ? `<button class="btn btn-secondary btn-sm" onclick="toggleTarefaConcluida(${t._idx})">Reabrir</button>`
                   : `<button class="btn btn-primary btn-sm" onclick="concluirTarefaRapida(${t._idx})">Concluir</button>`}
               </div>
             </div>`;
-          }).join('') : '<div style="text-align:center; padding:30px; color:var(--text3); font-size:12px; font-style:italic">Vazio — arraste uma tarefa para cá</div>'}
+          }).join('') : '<div style="text-align:center; padding:30px; color:var(--text3); font-size:12px; font-style:italic">Vazio — arraste um cartão ou use "Mover para…"</div>'}
         </div>
       </div>`;
   });
@@ -4658,7 +4682,7 @@ function generateAuditReport() {
                   ${photos.map((p, i) => {
                     const legenda = window.taskPhotoCaption ? window.taskPhotoCaption(t, i, photos.length) : t.desc;
                     return `
-                    <figure class="audit-task-photo-card" data-photo="${esc(p)}" onclick="openLightbox(this.dataset.photo)">
+                    <figure class="audit-task-photo-card" data-photo="${esc(p)}" role="button" tabindex="0" aria-label="Ampliar foto: ${esc(legenda)}" onclick="openLightbox(this.dataset.photo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox(this.dataset.photo);}">
                       <div class="audit-task-photo-frame">
                         <img src="${esc(p)}" class="audit-task-photo-img" alt="${esc(legenda)}" loading="eager">
                         <div class="audit-task-photo-zoom"><span class="material-symbols-outlined md-16">zoom_in</span> Ampliar</div>
@@ -5722,7 +5746,7 @@ function renderFotos() {
 
   grid.innerHTML = allPhotos.length
     ? allPhotos.map(p => `
-      <div class="photo-card" data-photo="${auditEsc(p.url)}" onclick="openLightbox(this.dataset.photo)">
+      <div class="photo-card" data-photo="${auditEsc(p.url)}" role="button" tabindex="0" aria-label="Ampliar foto: ${auditEsc(p.legenda || p.desc)}" onclick="openLightbox(this.dataset.photo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox(this.dataset.photo);}">
         <img src="${p.url}" class="photo-card-img" alt="${auditEsc(p.legenda || p.desc)}" loading="lazy" onerror="this.onerror=null;this.style.opacity='0.5'">
         <div class="photo-card-info">
           <div class="photo-card-title" title="${auditEsc(p.legenda || p.desc)}">${auditEsc(p.legenda || p.desc)}</div>
@@ -7441,7 +7465,8 @@ function calcTotalManual() {
 async function saveObra() {
 
   const cod = document.getElementById('ob-cod').value.trim();
-  if (!cod) { toast('Informe o código da obra', 'error'); return; }
+  if (!exigir('ob-cod', 'Informe o código da obra')) return;
+  if (!exigir('ob-nome', 'Informe o nome da obra')) return;
   const editIdx = parseEditIdx(document.getElementById('ob-edit-idx').value);
   // Verifica unicidade do código (exceto ao editar o próprio registro)
   const duplicado = DB.obras.some((o, i) => o.cod === cod && i !== editIdx);
@@ -7505,7 +7530,8 @@ async function saveTrabalhador() {
   const editIdx = parseInt(hiddenIdxVal) >= 0 ? parseInt(hiddenIdxVal) : -1;
 
   const cod = document.getElementById('tr-cod').value.trim();
-  if (!cod) { toast('Informe o código', 'error'); return; }
+  if (!exigir('tr-cod', 'Informe o código')) return;
+  if (!exigir('tr-nome', 'Informe o nome completo')) return;
 
   // Verifica unicidade do código (desconsiderando o registro em edição)
   const duplicado = DB.trabalhadores.some((t, i) => t.cod === cod && i !== editIdx);
@@ -8268,6 +8294,8 @@ window.processLotePgto = async function () {
 
 
 async function saveTarefa() {
+  if (!exigir('tf-obra', 'Selecione a obra')) return;
+  if (!exigir('tf-desc', 'Informe a descrição')) return;
   const editIdx = parseEditIdx(document.getElementById('tf-edit-idx').value);
   const photos = (Array.isArray(window._tarefaPhotos) ? window._tarefaPhotos : []).filter(Boolean);
 
@@ -8523,6 +8551,8 @@ async function editMovEstoque(idx) {
 }
 
 async function saveCompra() {
+  if (!exigir('cp-obra', 'Selecione a obra')) return;
+  if (!exigir('cp-mat', 'Informe o material/serviço')) return;
 
   const data = {
     num: document.getElementById('cp-num').value,
@@ -8607,6 +8637,9 @@ async function editCompra(idx) {
 }
 
 async function saveFinanceiro() {
+  if (!exigir('fn-data', 'Informe a data')) return;
+  if (!exigir('fn-obra', 'Selecione a obra')) return;
+  if (!exigir('fn-desc', 'Informe a descrição')) return;
   const prevEl = document.getElementById('fn-prev');
   const realEl = document.getElementById('fn-real');
   const statusEl = document.getElementById('fn-status');
@@ -8621,6 +8654,7 @@ async function saveFinanceiro() {
   const real = parseMoney(document.getElementById('fn-real')?.value) || 0;
   const status = statusEl.value;
   let valpago = parseMoney(document.getElementById('fn-valpago')?.value) || 0;
+  const valpagoDigitado = valpago;
 
   // Regras de integridade para valpago:
   // - Status "Pago": valpago deve ser o valor total (real > 0 ? real : prev)
@@ -8630,6 +8664,9 @@ async function saveFinanceiro() {
     valpago = Number(real) > 0 ? real : prev;
   } else if (status === 'Pendente' || status === 'Atrasado') {
     valpago = 0;
+  }
+  if (valpagoDigitado > 0 && valpagoDigitado !== valpago) {
+    toast(`Valor pago informado (${fmt(valpagoDigitado)}) ajustado para ${fmt(valpago)} pelo status "${status}".`, 'warning');
   }
 
   const data = {
@@ -8722,6 +8759,9 @@ function calcOrcTotal() {
 }
 
 async function saveOrcamento() {
+  if (!exigir('oc-obra', 'Selecione a obra')) return;
+  if (!exigir('oc-etapa', 'Informe a etapa')) return;
+  if (!exigir('oc-desc', 'Informe a descrição')) return;
   const val = (id) => (document.getElementById(id)?.value || '').trim();
   const qtd = parseFloat(val('oc-qtd')) || 0;
   const vunit = parseMoney(document.getElementById('oc-vunit')?.value) || 0;

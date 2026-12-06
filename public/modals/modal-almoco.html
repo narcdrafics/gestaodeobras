@@ -41,7 +41,7 @@
   </div>
   <div class="form-group">
     <label class="form-label" for="al-vunit">Valor Unitário (R$)</label>
-    <input type="text" inputmode="decimal" data-money="1" step="0.01" class="form-control" id="al-vunit" value="20.00" oninput="calcAlmocoTotal()">
+    <input type="text" inputmode="decimal" data-money="1" step="0.01" class="form-control" id="al-vunit" oninput="calcAlmocoTotal()">
   </div>
   <div class="form-group">
     <label class="form-label" for="al-vtotal">Valor Total (R$)</label>
@@ -55,7 +55,7 @@
   </div>
   <div class="form-group" id="al-parcial-grp" style="display:none">
     <label class="form-label" for="al-valpago">Vl. Pago (Parcial)</label>
-    <input type="text" inputmode="decimal" data-money="1" step="0.01" class="form-control" id="al-valpago" value="0" oninput="calcParcial('al')">
+    <input type="text" inputmode="decimal" data-money="1" step="0.01" class="form-control" id="al-valpago" oninput="calcParcial('al')">
   </div>
   <div id="al-parcial-msg" class="form-full" style="display:none; color: var(--orange); font-size: 13px; font-weight: bold; margin-bottom: 10px; padding: 5px; background: rgba(245, 158, 11, 0.1); border-radius: 4px;"></div>
   <div class="form-group form-full">

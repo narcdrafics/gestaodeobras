@@ -1,23 +1,23 @@
 <input type="hidden" id="tf-edit-idx" value="-1">
 <div class="modal-header"><span class="modal-title"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">task</span>Nova Tarefa</span><button class="modal-close" onclick="closeModal('modal-tarefa')"><span class="material-symbols-outlined md-18">close</span></button></div>
 <div class="form-grid">
-  <div class="form-group"><label class="form-label">Cód.</label><input class="form-control" id="tf-cod" placeholder="TF001" readonly></div>
-  <div class="form-group"><label class="form-label">Obra *</label><select class="form-control" id="tf-obra"></select></div>
-  <div class="form-group"><label class="form-label">Etapa</label><input class="form-control" id="tf-etapa" placeholder="Alvenaria"></div>
-  <div class="form-group"><label class="form-label">Frente Serviço</label><input class="form-control" id="tf-frente" placeholder="Alvenaria ext."></div>
-  <div class="form-group form-full"><label class="form-label">Descrição *</label><input class="form-control" id="tf-desc" oninput="renderTarefaPhotoPreview()" placeholder="Usada como legenda das fotos"></div>
-  <div class="form-group"><label class="form-label">Responsável</label><input class="form-control" id="tf-resp" placeholder="Equipe Pedreiros"></div>
-  <div class="form-group"><label class="form-label">Prioridade</label>
+  <div class="form-group"><label class="form-label" for="tf-cod">Cód.</label><input class="form-control" id="tf-cod" placeholder="TF001" readonly></div>
+  <div class="form-group"><label class="form-label" for="tf-obra">Obra *</label><select class="form-control" id="tf-obra" required></select></div>
+  <div class="form-group"><label class="form-label" for="tf-etapa">Etapa</label><input class="form-control" id="tf-etapa" placeholder="Alvenaria"></div>
+  <div class="form-group"><label class="form-label" for="tf-frente">Frente Serviço</label><input class="form-control" id="tf-frente" placeholder="Alvenaria ext."></div>
+  <div class="form-group form-full"><label class="form-label" for="tf-desc">Descrição *</label><input class="form-control" id="tf-desc" oninput="renderTarefaPhotoPreview()" placeholder="Usada como legenda das fotos" required></div>
+  <div class="form-group"><label class="form-label" for="tf-resp">Responsável</label><input class="form-control" id="tf-resp" placeholder="Equipe Pedreiros"></div>
+  <div class="form-group"><label class="form-label" for="tf-prior">Prioridade</label>
     <select class="form-control" id="tf-prior"><option>Alta</option><option>Média</option><option>Baixa</option></select></div>
-  <div class="form-group"><label class="form-label">Status</label>
+  <div class="form-group"><label class="form-label" for="tf-status">Status</label>
     <select class="form-control" id="tf-status"><option>A fazer</option><option>Em andamento</option><option>Concluída</option><option>Atrasada</option><option>Pausada</option></select></div>
-  <div class="form-group"><label class="form-label">Data Criação</label><input type="date" class="form-control" id="tf-criacao"></div>
-  <div class="form-group"><label class="form-label">Prazo</label><input type="date" class="form-control" id="tf-prazo"></div>
-  <div class="form-group"><label class="form-label">Data Conclusão</label><input type="date" class="form-control" id="tf-conclusao"></div>
-  <div class="form-group"><label class="form-label">% Concluído</label><input type="number" class="form-control" id="tf-perc" min="0" max="100" value="0"></div>
-  <div class="form-group form-full"><label class="form-label">Obs.</label><input class="form-control" id="tf-obs"></div>
+  <div class="form-group"><label class="form-label" for="tf-criacao">Data Criação</label><input type="date" class="form-control" id="tf-criacao"></div>
+  <div class="form-group"><label class="form-label" for="tf-prazo">Prazo</label><input type="date" class="form-control" id="tf-prazo"></div>
+  <div class="form-group"><label class="form-label" for="tf-conclusao">Data Conclusão</label><input type="date" class="form-control" id="tf-conclusao"></div>
+  <div class="form-group"><label class="form-label" for="tf-perc">% Concluído</label><input type="number" class="form-control" id="tf-perc" min="0" max="100" value="0"></div>
+  <div class="form-group form-full"><label class="form-label" for="tf-obs">Obs.</label><input class="form-control" id="tf-obs"></div>
   <div class="form-group form-full">
-    <label class="form-label"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">photo_camera</span> Fotos / Evidências da Tarefa</label>
+    <label class="form-label" for="tf-file"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">photo_camera</span> Fotos / Evidências da Tarefa</label>
     <input type="file" id="tf-file" class="form-control" accept="image/*" multiple onchange="handleTarefaPhotos(this)">
     <small class="tf-photo-hint">Selecione até 6 fotos. Cada foto recebe como legenda a descrição desta tarefa.</small>
     <input type="hidden" id="tf-photo-url">

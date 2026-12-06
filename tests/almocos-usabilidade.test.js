@@ -108,7 +108,7 @@ describe('almocos — contrato da página', () => {
     expect(pagina).not.toContain('<style');
     expect(css).toContain('.almocos-page .almoco-board');
     expect(css).toContain('position: sticky');
-    expect(css).toContain('@media (max-width: 767px)');
+    expect(css).toContain('@media (max-width: 768px)');
     expect(css).toContain('@media (max-width: 480px)');
   });
 });
