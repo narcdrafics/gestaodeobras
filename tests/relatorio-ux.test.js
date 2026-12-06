@@ -251,4 +251,11 @@ describe('RELATÓRIO — polimentos visuais e filtros condicionais', () => {
     expect(preview.textContent).toContain('YURI CONSTRUÇÃO');
     expect(preview.textContent).not.toContain('YURI CONSTRUCAO');
   });
+
+  it('o filtro da obra alinha com os demais (padding do hint vence a regra genérica)', () => {
+    // Sem especificidade suficiente, o select da obra descia 22px e a dica
+    // "rel-obra-info" ficava sobreposta à base do select.
+    expect(css).toMatch(/\.relatorio-page \.rel-filters \.rel-obra-field \{[^}]*padding-bottom:\s*22px/);
+    expect(html).toContain('id="rel-obra-info"');
+  });
 });
