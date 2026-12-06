@@ -1776,3 +1776,14 @@ window.trabalhadoresNoEscopo = trabalhadoresNoEscopo;
 
 // Exports for testing (vitest roda como module, navegador roda como defer)
 // O try/catch evita SyntaxError quando carregado sem type="module"
+
+// ==================== Analytics (GTM/GA4) ====================
+// Empurra eventos para o dataLayer sem nunca quebrar o fluxo do app.
+const obrTrack = function (evento, params) {
+  try {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push(Object.assign({ event: evento }, params || {}));
+  } catch (e) { /* analytics é opcional */ }
+};
+
+window.obrTrack = obrTrack;

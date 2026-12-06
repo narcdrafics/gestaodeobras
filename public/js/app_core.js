@@ -1873,6 +1873,9 @@ async function processarPlanilhaObras(input) {
       existentes.add(String(registro.cod));
       adicionadas++;
     }
+    if (adicionadas && (DB.obras || []).length === adicionadas && typeof obrTrack === 'function') {
+      obrTrack('first_project_created', { project_type: 'import' });
+    }
     await persistDB();
     renderObras();
     if (typeof renderDashboard === 'function') renderDashboard();
@@ -7307,6 +7310,9 @@ async function saveObra() {
     if (DB.obras.length >= limite) {
       toast(`Seu plano atingiu o limite de ${limite} obras. Faça upgrade para cadastrar mais!`, 'error');
       return;
+    }
+    if (DB.obras.length === 0 && typeof obrTrack === 'function') {
+      obrTrack('first_project_created', { project_type: data.tipo });
     }
     DB.obras.push(data);
     toast('Obra cadastrada!');

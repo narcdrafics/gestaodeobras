@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <!-- Google Tag Manager -->
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-W2VZZM2L"></script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PRDC97BH"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
@@ -242,12 +242,34 @@
           }
         }
 
-        window.dataLayer = window.dataLayer || [];
-        window.dataLayer.push({
-          event: 'purchase_confirmed',
-          plano: planoEfetivo || 'desconhecido',
-          tenant_id: (checkout && checkout.tenantId) || null
-        });
+        // Valor numérico a partir de checkout.preco (ex.: "R$ 105,90/mês").
+        var valorCompra = null;
+        if (checkout && checkout.preco) {
+          var mPreco = String(checkout.preco).replace(/\./g, '').match(/(\d+),(\d{2})/);
+          if (mPreco) valorCompra = Number(mPreco[1] + '.' + mPreco[2]);
+        }
+        // Deduplica o evento de compra em recarregamentos da página.
+        var compraJaContada = false;
+        try {
+          if (checkout && checkout.ts) {
+            var chaveCompra = 'obra_purchase_tracked_' + checkout.ts;
+            compraJaContada = sessionStorage.getItem(chaveCompra) === '1';
+            if (!compraJaContada) sessionStorage.setItem(chaveCompra, '1');
+          }
+        } catch (e) { /* storage opcional */ }
+
+        if (!compraJaContada) {
+          var eventoCompra = {
+            event: 'purchase_confirmed',
+            plano: planoEfetivo || 'desconhecido',
+            tenant_id: (checkout && checkout.tenantId) || null,
+            currency: 'BRL'
+          };
+          if (valorCompra != null) eventoCompra.value = valorCompra;
+          if (checkout && checkout.ts) eventoCompra.transaction_id = 'checkout_' + checkout.ts;
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push(eventoCompra);
+        }
       })();
     </script>
 

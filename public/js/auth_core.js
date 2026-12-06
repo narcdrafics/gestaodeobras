@@ -161,6 +161,9 @@ function doGoogleLogin() {
   firebase.auth().languageCode = 'pt';
 
   firebase.auth().signInWithPopup(provider).then((result) => {
+    if (result.additionalUserInfo && result.additionalUserInfo.isNewUser && typeof obrTrack === 'function') {
+      obrTrack('sign_up', { method: 'google' });
+    }
     handleAuthSuccess(result.user);
   }).catch((err) => {
     window._adminLoginGuard = false;
@@ -193,6 +196,7 @@ function doEmailSignup() {
   if (pass.length < 6) { showLoginError('A senha deve ter pelo menos 6 caracteres.'); return; }
 
   firebase.auth().createUserWithEmailAndPassword(email, pass).then((userCredential) => {
+    if (typeof obrTrack === 'function') obrTrack('sign_up', { method: 'email' });
     // Optionally set display name if needed using Profile Update
     userCredential.user.updateProfile({ displayName: name }).finally(() => {
       handleAuthSuccess(userCredential.user, name);
