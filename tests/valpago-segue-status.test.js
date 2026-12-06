@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseMoney, formatMoneyBR } from './utils_wrapper.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const appSrc = fs.readFileSync(path.join(root, 'public/js/app_core.js'), 'utf8');
@@ -70,11 +71,11 @@ function carregarToggle({ valores = {} } = {}) {
   const document = { getElementById: (id) => el(id) };
   const fakeWindow = {};
   const fabrica = new Function(
-    'window', 'document',
+    'window', 'document', 'parseMoney', 'formatMoneyBR',
     codigoToggle + '\n' + codigoToggleAlmoco + '\n' + codigoRecalc
     + '\nreturn { togglePresenca, toggleParcial: window.toggleParcial, calcParcial: window.calcParcial, syncValpagoPorStatus: window.syncValpagoPorStatus, toggleAlmocoParcial: window.toggleAlmocoParcial, recalcMedicao };'
   );
-  const api = fabrica(fakeWindow, document);
+  const api = fabrica(fakeWindow, document, parseMoney, formatMoneyBR);
   return { ...api, el };
 }
 
@@ -94,27 +95,27 @@ describe("toggleParcial('md') — ajuste ao vivo do valpago da medição", () =>
     expect(el('md-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 250,00');
     el('md-pgto-status').value = 'Pago';
     toggleParcial('md');
-    expect(el('md-valpago').value).toBe('400.00');
+    expect(el('md-valpago').value).toBe('400,00');
     expect(el('md-parcial-grp').style.display).toBe('none');
   });
 
   it('(c) Pago R$ 400 → Pendente: o campo zera na hora', () => {
     const { toggleParcial, el } = carregarToggle({ valores: { 'md-pgto-status': 'Pago', 'md-valpago': '400.00' } });
     toggleParcial('md');
-    expect(el('md-valpago').value).toBe('400.00');
+    expect(el('md-valpago').value).toBe('400,00');
     el('md-pgto-status').value = 'Pendente';
     toggleParcial('md');
-    expect(el('md-valpago').value).toBe('0');
+    expect(el('md-valpago').value).toBe('0,00');
   });
 
   it('(d) Pago → Parcial: o campo volta a permitir digitar (não fica travado no total)', () => {
     const { toggleParcial, el } = carregarToggle({ valores: { 'md-pgto-status': 'Pago', 'md-valpago': '' } });
     toggleParcial('md');
-    expect(el('md-valpago').value).toBe('400.00');
+    expect(el('md-valpago').value).toBe('400,00');
     el('md-pgto-status').value = 'Parcial';
     toggleParcial('md');
     expect(el('md-parcial-grp').style.display).toBe('');
-    expect(el('md-valpago').value).toBe('400.00');
+    expect(el('md-valpago').value).toBe('400,00');
     el('md-valpago').value = '150';
     toggleParcial('md');
     expect(el('md-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 250,00');
@@ -123,8 +124,8 @@ describe("toggleParcial('md') — ajuste ao vivo do valpago da medição", () =>
   it('recalcMedicao com status Pago acompanha o total ao digitar', () => {
     const { recalcMedicao, el } = carregarToggle({ valores: { 'md-pgto-status': 'Pago', 'md-vtotal': '', 'md-valpago': '' } });
     recalcMedicao();
-    expect(el('md-vtotal').value).toBe('400.00');
-    expect(el('md-valpago').value).toBe('400.00');
+    expect(el('md-vtotal').value).toBe('400,00');
+    expect(el('md-valpago').value).toBe('400,00');
   });
 });
 
@@ -132,20 +133,20 @@ describe("toggleParcial('pr') e togglePresenca — ajuste ao vivo da presença",
   it('(a) Falta com Pago e valpago R$ 100 parado: total e pago zeram na hora', () => {
     const { togglePresenca, el } = carregarToggle({ valores: { 'pr-presenca': 'Falta', 'pr-total': '220.00', 'pr-pgto-status': 'Pago', 'pr-valpago': '100' } });
     togglePresenca();
-    expect(Number(el('pr-total').value)).toBe(0);
-    expect(el('pr-valpago').value).toBe('0.00');
+    expect(el('pr-total').value).toBe('0,00');
+    expect(el('pr-valpago').value).toBe('0,00');
   });
 
   it('Pago: o campo mostra o total do dia R$ 220,00', () => {
     const { toggleParcial, el } = carregarToggle({ valores: { 'pr-pgto-status': 'Pago', 'pr-valpago': '' } });
     toggleParcial('pr');
-    expect(el('pr-valpago').value).toBe('220.00');
+    expect(el('pr-valpago').value).toBe('220,00');
   });
 
   it('Pendente: o campo zera na hora', () => {
     const { toggleParcial, el } = carregarToggle({ valores: { 'pr-pgto-status': 'Pendente', 'pr-valpago': '100' } });
     toggleParcial('pr');
-    expect(el('pr-valpago').value).toBe('0');
+    expect(el('pr-valpago').value).toBe('0,00');
   });
 
   it('Parcial: mantém o digitado e mostra o Falta Pagar', () => {
@@ -161,14 +162,14 @@ describe('toggleAlmocoParcial — ajuste ao vivo do valpago do almoço', () => {
   it('(e) Pago: o campo mostra o total R$ 200,00', () => {
     const { toggleAlmocoParcial, el } = carregarToggle({ valores: { 'al-status': 'Pago', 'al-valpago': '' } });
     toggleAlmocoParcial();
-    expect(el('al-valpago').value).toBe('200.00');
+    expect(el('al-valpago').value).toBe('200,00');
     expect(el('al-parcial-grp').style.display).toBe('none');
   });
 
   it('Pendente: o campo zera na hora', () => {
     const { toggleAlmocoParcial, el } = carregarToggle({ valores: { 'al-status': 'Pendente', 'al-valpago': '100' } });
     toggleAlmocoParcial();
-    expect(el('al-valpago').value).toBe('0');
+    expect(el('al-valpago').value).toBe('0,00');
   });
 
   it('Parcial: mantém o digitado', () => {
@@ -183,7 +184,7 @@ describe("toggleParcial('fn') — o lançamento financeiro manual acompanha a re
   it('Pago: o campo mostra o total (real R$ 500)', () => {
     const { toggleParcial, el } = carregarToggle({ valores: { 'fn-status': 'Pago', 'fn-valpago': '' } });
     toggleParcial('fn');
-    expect(el('fn-valpago').value).toBe('500.00');
+    expect(el('fn-valpago').value).toBe('500,00');
   });
 });
 
@@ -203,7 +204,7 @@ function carregarSavePresenca({ DB, campos = {} }) {
   };
   const fakeWindow = { trabNaObra: () => true };
   const fabrica = new Function(
-    'window', 'document', 'DB', 'toast', 'persistDB', 'renderPresenca', 'renderFinanceiro', 'renderDashboard', 'obraNoEscopoAtual', 'parseEditIdx', 'calcCustoPresenca', 'closeModal',
+    'window', 'document', 'DB', 'toast', 'persistDB', 'renderPresenca', 'renderFinanceiro', 'renderDashboard', 'obraNoEscopoAtual', 'parseEditIdx', 'calcCustoPresenca', 'closeModal', 'parseMoney', 'formatMoneyBR',
     codigoSavePresenca + '\nreturn { savePresenca };'
   );
   const api = fabrica(
@@ -213,7 +214,9 @@ function carregarSavePresenca({ DB, campos = {} }) {
     () => true,
     (v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : -1; },
     () => 0,
-    () => {}
+    () => {},
+    parseMoney,
+    formatMoneyBR
   );
   return { savePresenca: api.savePresenca, toasts };
 }
@@ -304,7 +307,7 @@ function carregarSaveAlmoco({ DB, campos = {} }) {
   };
   const fakeWindow = {};
   const fabrica = new Function(
-    'window', 'document', 'DB', 'toast', 'persistDB', 'renderAlmocos', 'obraNoEscopoAtual', 'parseEditIdx', 'closeModal',
+    'window', 'document', 'DB', 'toast', 'persistDB', 'renderAlmocos', 'obraNoEscopoAtual', 'parseEditIdx', 'closeModal', 'parseMoney', 'formatMoneyBR',
     codigoSaveAlmoco + '\nreturn { saveAlmoco };'
   );
   const api = fabrica(
@@ -313,7 +316,9 @@ function carregarSaveAlmoco({ DB, campos = {} }) {
     async () => {}, () => {},
     () => true,
     (v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : -1; },
-    () => {}
+    () => {},
+    parseMoney,
+    formatMoneyBR
   );
   return { saveAlmoco: api.saveAlmoco, toasts };
 }
@@ -380,14 +385,14 @@ function carregarSaveMedicao({ DB, campos = {} }) {
   const fakeWindow = {};
   const fabrica = new Function(
     'window', 'document', 'DB', 'toast', 'parseEditIdx', 'medicaoLinhaOrcamento',
-    'closeModal', 'persistDB', 'renderMedicao', 'renderFinanceiro', 'renderDashboard', 'renderFotos',
+    'closeModal', 'persistDB', 'renderMedicao', 'renderFinanceiro', 'renderDashboard', 'renderFotos', 'parseMoney', 'formatMoneyBR',
     codigoSaveMedicao + '\nreturn { saveMedicao };'
   );
   const api = fabrica(
     fakeWindow, document, DB,
     (msg, tipo) => toasts.push({ msg, tipo }),
     (v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : -1; },
-    () => null, () => {}, async () => {}, () => {}, () => {}, () => {}, () => {}
+    () => null, () => {}, async () => {}, () => {}, () => {}, () => {}, () => {}, parseMoney, formatMoneyBR
   );
   return { saveMedicao: api.saveMedicao, toasts };
 }

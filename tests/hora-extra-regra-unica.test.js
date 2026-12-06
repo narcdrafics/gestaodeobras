@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { calcCustoPresenca, getPresencaCusto } from './utils_wrapper.js';
+import { calcCustoPresenca, getPresencaCusto, parseMoney, formatMoneyBR } from './utils_wrapper.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const appSrc = fs.readFileSync(path.join(root, 'public/js/app_core.js'), 'utf8');
@@ -43,10 +43,10 @@ function carregarForm({ campos = {}, trabalhadores = [] } = {}) {
   const DB = { trabalhadores };
   const fakeWindow = { DB };
   const fabrica = new Function(
-    'document', 'window', 'DB', 'calcCustoPresenca',
+    'document', 'window', 'DB', 'calcCustoPresenca', 'parseMoney', 'formatMoneyBR',
     codigoForm + '\nreturn { calcPresenca, calcTotalManual };'
   );
-  const api = fabrica(document, fakeWindow, DB, calcCustoPresenca);
+  const api = fabrica(document, fakeWindow, DB, calcCustoPresenca, parseMoney, formatMoneyBR);
   return { ...api, campos: elementos };
 }
 
@@ -118,7 +118,7 @@ describe('calcPresenca (form automático)', () => {
     f.calcPresenca();
     expect(f.campos['pr-hnorm'].value).toBe('6.0');
     expect(f.campos['pr-hextra'].value).toBe('2.0');
-    expect(f.campos['pr-total'].value).toBe('220.00');
+    expect(f.campos['pr-total'].value).toBe('220,00');
   });
   it('Jeynan: 07:00–17:00 + 2h extras, diária 70 → R$ 96,25', () => {
     const f = carregarForm({
@@ -128,7 +128,7 @@ describe('calcPresenca (form automático)', () => {
     f.calcPresenca();
     expect(f.campos['pr-hnorm'].value).toBe('8.0');
     expect(f.campos['pr-hextra'].value).toBe('2.0');
-    expect(f.campos['pr-total'].value).toBe('96.25');
+    expect(f.campos['pr-total'].value).toBe('96,25');
   });
   it('meio período com extra digitada soma a extra à base', () => {
     const f = carregarForm({
@@ -138,7 +138,7 @@ describe('calcPresenca (form automático)', () => {
     f.calcPresenca();
     expect(f.campos['pr-hnorm'].value).toBe('4.0');
     expect(f.campos['pr-hextra'].value).toBe('2.0');
-    expect(f.campos['pr-total'].value).toBe('140.00');
+    expect(f.campos['pr-total'].value).toBe('140,00');
   });
   it('Falta zera total, hnorm e hextra', () => {
     const f = carregarForm({
@@ -146,7 +146,7 @@ describe('calcPresenca (form automático)', () => {
       campos: { 'pr-presenca': 'Falta', 'pr-hextra': '2', 'pr-total': '220' },
     });
     f.calcPresenca();
-    expect(f.campos['pr-total'].value).toBe(0);
+    expect(f.campos['pr-total'].value).toBe('0,00');
     expect(f.campos['pr-hnorm'].value).toBe(0);
     expect(f.campos['pr-hextra'].value).toBe(0);
   });
@@ -157,7 +157,7 @@ describe('calcPresenca (form automático)', () => {
     });
     f.calcPresenca();
     expect(f.campos['pr-hextra'].value).toBe('0.0');
-    expect(f.campos['pr-total'].value).toBe('160.00');
+    expect(f.campos['pr-total'].value).toBe('160,00');
   });
 });
 
@@ -168,7 +168,7 @@ describe('calcTotalManual (form manual)', () => {
       campos: { 'pr-hnorm': '4', 'pr-hextra': '2', 'pr-diaria': '160' },
     });
     f.calcTotalManual();
-    expect(f.campos['pr-total'].value).toBe('220.00');
+    expect(f.campos['pr-total'].value).toBe('220,00');
   });
   it('(c) hnorm 0 + 2h extras → R$ 60,00', () => {
     const f = carregarForm({
@@ -176,7 +176,7 @@ describe('calcTotalManual (form manual)', () => {
       campos: { 'pr-hnorm': '0', 'pr-hextra': '2', 'pr-diaria': '160' },
     });
     f.calcTotalManual();
-    expect(f.campos['pr-total'].value).toBe('60.00');
+    expect(f.campos['pr-total'].value).toBe('60,00');
   });
   it('(d) meio período → R$ 80,00', () => {
     const f = carregarForm({
@@ -184,7 +184,7 @@ describe('calcTotalManual (form manual)', () => {
       campos: { 'pr-presenca': 'Meio período', 'pr-hnorm': '4', 'pr-hextra': '0', 'pr-diaria': '160' },
     });
     f.calcTotalManual();
-    expect(f.campos['pr-total'].value).toBe('80.00');
+    expect(f.campos['pr-total'].value).toBe('80,00');
   });
   it('Informal: extra digitada é zerada', () => {
     const f = carregarForm({
@@ -193,7 +193,7 @@ describe('calcTotalManual (form manual)', () => {
     });
     f.calcTotalManual();
     expect(f.campos['pr-hextra'].value).toBe('0.0');
-    expect(f.campos['pr-total'].value).toBe('160.00');
+    expect(f.campos['pr-total'].value).toBe('160,00');
   });
 });
 

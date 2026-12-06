@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseMoney, formatMoneyBR } from './utils_wrapper.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const appSrc = fs.readFileSync(path.join(root, 'public/js/app_core.js'), 'utf8');
@@ -58,10 +59,10 @@ function carregar({ valores = {}, semVtotal = false } = {}) {
   };
   const fakeWindow = {};
   const fabrica = new Function(
-    'window', 'document',
+    'window', 'document', 'parseMoney', 'formatMoneyBR',
     codigoParcial + '\n' + codigoRecalc + '\nreturn { calcParcial: window.calcParcial, toggleParcial: window.toggleParcial, recalcMedicao };'
   );
-  const api = fabrica(fakeWindow, document);
+  const api = fabrica(fakeWindow, document, parseMoney, formatMoneyBR);
   return { ...api, el };
 }
 
@@ -122,7 +123,7 @@ describe("calcParcial('md') — Falta Pagar da medição parcial", () => {
     const { recalcMedicao, el } = carregar({ valores: { 'md-qreal': '8', 'md-vunit': '50', 'md-qprev': '100', 'md-qant': '10' } });
     el('md-vtotal').value = '';
     recalcMedicao();
-    expect(el('md-vtotal').value).toBe('400.00');
+    expect(el('md-vtotal').value).toBe('400,00');
     expect(el('md-qacum').value).toBe(18);
     expect(el('md-avanco').value).toBe('18.0');
   });

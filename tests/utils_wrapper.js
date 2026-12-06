@@ -38,6 +38,7 @@ export const safeSetValue = window.safeSetValue;
 export const safeSetStyle = window.safeSetStyle;
 export const escapeHTML = window.escapeHTML;
 export const parseMoney = window.parseMoney;
+export const formatMoneyBR = window.formatMoneyBR;
 export const calcCustosDiarias = window.calcCustosDiarias;
 export const calcCustosMedicoes = window.calcCustosMedicoes;
 export const calcCustosFinanceiro = window.calcCustosFinanceiro;

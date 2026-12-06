@@ -9,6 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseMoney, formatMoneyBR } from './utils_wrapper.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const appSrc = fs.readFileSync(path.join(root, 'public/js/app_core.js'), 'utf8');
@@ -41,7 +42,7 @@ function carregarSaveMedicao({ DB, campos = {} }) {
   const fakeWindow = {};
   const fabrica = new Function(
     'window', 'document', 'DB', 'toast', 'parseEditIdx', 'medicaoLinhaOrcamento',
-    'closeModal', 'persistDB', 'renderMedicao', 'renderFinanceiro', 'renderDashboard', 'renderFotos',
+    'closeModal', 'persistDB', 'renderMedicao', 'renderFinanceiro', 'renderDashboard', 'renderFotos', 'parseMoney', 'formatMoneyBR',
     codigoSave + '\nreturn { saveMedicao };'
   );
   const api = fabrica(
@@ -56,7 +57,9 @@ function carregarSaveMedicao({ DB, campos = {} }) {
     () => {},
     () => {},
     () => {},
-    () => {}
+    () => {},
+    parseMoney,
+    formatMoneyBR
   );
   return { saveMedicao: api.saveMedicao, toasts };
 }
