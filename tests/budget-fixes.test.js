@@ -185,8 +185,8 @@ describe('saveOrcamento (código real)', () => {
 
   const rodar = async (over = {}) => {
     document.body.innerHTML = Object.entries({ ...campos, ...over }).map(([id, v]) => `<input id="${id}" value="${String(v).replace(/"/g, '&quot;')}">`).join('');
-    const fn = new Function('DB', 'toast', 'closeModal', 'persistDB', 'renderOrcamento', 'escHtml', 'parseEditIdx',
-      `${extract('saveOrcamento')}\nreturn saveOrcamento;`)(DB, toast, vi.fn(), persistDB, vi.fn(), window.escHtml, window.parseEditIdx);
+    const fn = new Function('DB', 'toast', 'closeModal', 'fecharModalSalvo', 'persistDB', 'renderOrcamento', 'escHtml', 'parseEditIdx',
+      `${extract('saveOrcamento')}\nreturn saveOrcamento;`)(DB, toast, vi.fn(), vi.fn(), persistDB, vi.fn(), window.escHtml, window.parseEditIdx);
     await fn();
   };
 

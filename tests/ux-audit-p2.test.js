@@ -155,6 +155,46 @@ describe('P2-040 — descartar alterações ao fechar modal', () => {
     expect(appSrc).toContain("if (!confirm('Descartar as alterações?')) return;");
     expect(appSrc).toContain('closeModal(_modalAbertoId); // Fecha qualquer modal que estiver aberto se clicar fora');
   });
+
+  it('o confirm vem antes de fechar: Cancelar mantém o modal aberto', () => {
+    document.body.innerHTML = '<div id="modal-container" class="open"></div><div id="modal-content"><input id="campo-x" value="a"></div>';
+    const ini = appSrc.indexOf('let _modalAbertoId');
+    const fim = appSrc.indexOf('function filterTrabByObra()');
+    let resposta = false;
+    const confirmar = () => resposta;
+    const api = new Function('window', 'document', 'confirm', appSrc.slice(ini, fim) +
+      '\nreturn { capturarSnapshotModal, closeModal, fecharModalSalvo };')(window, document, confirmar);
+
+    const conteudo = document.getElementById('modal-content');
+    api.capturarSnapshotModal(conteudo);
+    document.getElementById('campo-x').value = 'b';
+
+    api.closeModal('modal-x');
+    expect(document.getElementById('modal-container').classList.contains('open')).toBe(true);
+
+    resposta = true;
+    api.closeModal('modal-x');
+    expect(document.getElementById('modal-container').classList.contains('open')).toBe(false);
+  });
+
+  it('salvar não pergunta "Descartar?" (fecharModalSalvo renova o snapshot)', () => {
+    document.body.innerHTML = '<div id="modal-container" class="open"></div><div id="modal-content"><input id="campo-x" value="a"></div>';
+    const ini = appSrc.indexOf('let _modalAbertoId');
+    const fim = appSrc.indexOf('function filterTrabByObra()');
+    let perguntou = false;
+    const api = new Function('window', 'document', 'confirm', appSrc.slice(ini, fim) +
+      '\nreturn { capturarSnapshotModal, fecharModalSalvo };')(window, document, () => { perguntou = true; return true; });
+
+    api.capturarSnapshotModal(document.getElementById('modal-content'));
+    document.getElementById('campo-x').value = 'b';
+    api.fecharModalSalvo('modal-x');
+
+    expect(perguntou).toBe(false);
+    expect(document.getElementById('modal-container').classList.contains('open')).toBe(false);
+    for (const fn of ['saveObra', 'saveTarefa', 'saveFinanceiro', 'savePresenca', 'saveMedicao']) {
+      expect(appSrc).toMatch(new RegExp(`async function ${fn}[\\s\\S]*?fecharModalSalvo\\('modal-`));
+    }
+  });
 });
 
 describe('P2-041 — modal acessível (Esc, foco, trap)', () => {

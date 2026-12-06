@@ -2465,7 +2465,7 @@ async function saveAlmoco(keepOpen = false) {
     salvos++;
   }
 
-  closeModal('modal-almoco');
+  fecharModalSalvo('modal-almoco');
   await persistDB();
   const ignorados = Math.max(0, empreiteiros.length - salvos);
   let resumo = `${salvos} almoço(s) salvo(s)`;
@@ -7297,11 +7297,12 @@ async function openModal(id) {
 }
 
 function closeModal(id) {
-  document.getElementById('modal-container').classList.remove('open');
-  _modalAbertoId = null;
+  // Pergunta antes de fechar: "Cancelar" mantém o modal aberto com os dados.
   if (id && !window.__salvarEmAndamento && modalEstaMudado()) {
     if (!confirm('Descartar as alterações?')) return;
   }
+  document.getElementById('modal-container').classList.remove('open');
+  _modalAbertoId = null;
   const editIdx = document.getElementById('usr-edit-idx');
   if (id === 'modal-usuario' && editIdx) editIdx.value = '-1';
   const alEditIdx = document.getElementById('al-edit-idx');
@@ -7338,6 +7339,16 @@ function closeModal(id) {
   const trEditIdx = document.getElementById('tr-idx');
   if (id === 'modal-trabalhador' && trEditIdx) trEditIdx.value = '-1';
 }
+
+// Fecha o modal depois de salvar: renova o snapshot antes do close para a
+// checagem de alterações não perguntar "Descartar?" sobre dados já gravados
+// (o que fazia o botão "Cancelar" parecer salvar).
+function fecharModalSalvo(id) {
+  const conteudo = document.getElementById('modal-content');
+  if (conteudo) capturarSnapshotModal(conteudo);
+  closeModal(id);
+}
+window.fecharModalSalvo = fecharModalSalvo;
 
 function filterTrabByObra() {
   const tsel = document.getElementById('pr-trab');
@@ -7510,7 +7521,7 @@ async function saveObra() {
     DB.obras.push(data);
     toast('Obra cadastrada!');
   }
-  closeModal('modal-obra'); await persistDB(); renderObras(); renderDashboard();
+  fecharModalSalvo('modal-obra'); await persistDB(); renderObras(); renderDashboard();
   if (typeof document !== 'undefined' && document.getElementById('page-obra-detalhe')) renderObraDetalhe();
 }
 
@@ -7586,7 +7597,7 @@ async function saveTrabalhador() {
     }
     const desviado = await window.desviarParaAprovacao('trabalhador_add', { trabalhador: data },
       `Incluir trabalhador ${data.nome || cod} (${cod})`);
-    if (desviado) { closeModal('modal-trabalhador'); return; }
+    if (desviado) { fecharModalSalvo('modal-trabalhador'); return; }
   }
 
   if (editIdx >= 0 && DB.trabalhadores[editIdx]) {
@@ -7686,7 +7697,7 @@ async function saveTrabalhador() {
     toast('Novo trabalhador cadastrado!');
   }
 
-  closeModal('modal-trabalhador');
+  fecharModalSalvo('modal-trabalhador');
 
   // Atualizações Globais na UI (antes do sync para UX mais rápida)
   if (typeof renderTrabalhadores === 'function') renderTrabalhadores();
@@ -7865,7 +7876,7 @@ async function savePresenca(keepOpen = false) {
     document.getElementById('pr-edit-idx').value = '-1';
     togglePresenca();
   } else {
-    closeModal('modal-presenca');
+    fecharModalSalvo('modal-presenca');
   }
 
   try {
@@ -8294,7 +8305,7 @@ window.processLotePgto = async function () {
   });
 
   toast(`${cks.length} pagamentos realizados com sucesso!`);
-  closeModal('modal-lote');
+  fecharModalSalvo('modal-lote');
   await persistDB();
 
   renderPresenca();
@@ -8335,7 +8346,7 @@ async function saveTarefa() {
     DB.tarefas.push(data);
     toast('Tarefa criada!');
   }
-  closeModal('modal-tarefa'); await persistDB(); renderTarefas();
+  fecharModalSalvo('modal-tarefa'); await persistDB(); renderTarefas();
 }
 
 async function editTarefa(idx) {
@@ -8403,7 +8414,7 @@ async function saveEstoque() {
     DB.estoque.push(data);
     toast('Item de estoque cadastrado!');
   }
-  closeModal('modal-estoque'); await persistDB(); renderEstoque();
+  fecharModalSalvo('modal-estoque'); await persistDB(); renderEstoque();
 }
 
 async function editEstoque(idx) {
@@ -8510,7 +8521,7 @@ async function saveMovEstoque() {
     }
   }
 
-  closeModal('modal-movest'); await persistDB(); renderMovEstoque(); renderEstoque();
+  fecharModalSalvo('modal-movest'); await persistDB(); renderMovEstoque(); renderEstoque();
 }
 
 async function editMovEstoque(idx) {
@@ -8597,7 +8608,7 @@ async function saveCompra() {
     const desviado = await window.desviarParaAprovacao('compra_criacao', {
       compra: { ...publicas, id: data.num || undefined }
     }, `Compra ${data.mat} (${data.qtd} ${data.unid || ''})`);
-    if (desviado) { closeModal('modal-compra'); return; }
+    if (desviado) { fecharModalSalvo('modal-compra'); return; }
   }
 
   // Admin/comprador: registro público sem dados comerciais; os campos
@@ -8613,7 +8624,7 @@ async function saveCompra() {
     DB.compras.push(publica);
     toast('Compra registrada!');
   }
-  closeModal('modal-compra');
+  fecharModalSalvo('modal-compra');
   await persistDB();
   if (typeof window.salvarDadosComerciais === 'function') {
     await window.salvarDadosComerciais(id, data);
@@ -8713,7 +8724,7 @@ async function saveFinanceiro() {
         ...(editIdx >= 0 ? { indice: editIdx } : {})
       }, `${data.desc || 'Lançamento'} — ${data.obra}`);
     }
-    if (desviado) { closeModal('modal-financeiro'); return; }
+    if (desviado) { fecharModalSalvo('modal-financeiro'); return; }
   }
 
   if (editIdx >= 0) {
@@ -8737,7 +8748,7 @@ async function saveFinanceiro() {
     }
     toast(tmsg);
   }
-  closeModal('modal-financeiro'); await persistDB(); renderFinanceiro(); renderDashboard();
+  fecharModalSalvo('modal-financeiro'); await persistDB(); renderFinanceiro(); renderDashboard();
 }
 
 async function editFinanceiro(idx) {
@@ -8814,7 +8825,7 @@ async function saveOrcamento() {
       ...(editIdx >= 0 ? { indice: editIdx } : { criar: true }),
       item: data
     }, `Orçamento — ${data.desc || data.id || ''} (${data.obra})`);
-    if (desviado) { closeModal('modal-orcamento'); return; }
+    if (desviado) { fecharModalSalvo('modal-orcamento'); return; }
   }
 
   if (editIdx >= 0) {
@@ -8824,7 +8835,7 @@ async function saveOrcamento() {
     DB.orcamento.push(data);
     toast('Serviço de orçamento salvo!');
   }
-  closeModal('modal-orcamento'); await persistDB(); renderOrcamento();
+  fecharModalSalvo('modal-orcamento'); await persistDB(); renderOrcamento();
 }
 
 async function editOrcamento(idx) {
@@ -8928,7 +8939,7 @@ async function saveMedicao() {
       item
     }, `Medição — ${data.servico || data.obra} (${data.semana})`);
     if (desviado) {
-      closeModal('modal-medicao');
+      fecharModalSalvo('modal-medicao');
       window._medicaoPhotos = [];
       return;
     }
@@ -8942,7 +8953,7 @@ async function saveMedicao() {
     toast('Medição registrada!');
   }
 
-  closeModal('modal-medicao');
+  fecharModalSalvo('modal-medicao');
   window._medicaoPhotos = [];
   await persistDB();
   if (typeof renderMedicao === 'function') renderMedicao();
@@ -9132,7 +9143,7 @@ async function saveUsuario() {
     if (btnSalvar) { btnSalvar.disabled = false; btnSalvar.textContent = textoBotao; }
     DB.usuarios[editIdx] = { email, name, role, ...escopoObras, ...(modulosRh ? { modulosPermitidos: modulosRh } : {}) };
     toast('Permissões de Usuário atualizadas!');
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     renderAdmin();
     persistDB();
     return;
@@ -9180,10 +9191,10 @@ async function saveUsuario() {
     abrirModalCredenciaisUsuario(credencial, name);
   } else if (credencial && credencial.contaExistente) {
     // Conta já existia no Firebase Auth: a senha atual foi preservada.
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     toast('Convite salvo. Este e-mail já possui conta; o usuário deve usar a senha atual.', 'success');
   } else {
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     toast('Convite salvo. Não foi possível gerar a senha automática; o usuário poderá criar a senha no primeiro acesso.', 'warning');
   }
 }
