@@ -315,6 +315,33 @@ describe('WhatsApp — vínculo número ↔ usuário', () => {
     expect(db.dados.users['admin@alpha,com'].whatsappId).toBeNull();
   });
 
+  it('vincula mesmo sem passaporte global, resolvendo o perfil pelo Auth', async () => {
+    const db = criarDb(estadoBase({
+      profiles: { u9: { email: 'novo@alpha.com', tenantId: 'alpha', role: 'admin', name: 'Novo Admin' } }
+    }));
+    const auth = { getUserByEmail: async (email) => (email === 'novo@alpha.com' ? { uid: 'u9' } : null) };
+
+    await acoesWhatsapp.whatsapp_vincular(
+      { db, auth }, { email: 'novo@alpha.com', telefone: '11999999999' }, CHAMADOR
+    );
+
+    expect(db.dados.users['novo@alpha,com']).toMatchObject({
+      uid: 'u9', tenantId: 'alpha', role: 'admin', whatsappId: '11999999999'
+    });
+    expect(db.dados.profiles.u9.whatsappId).toBe('11999999999');
+  });
+
+  it('recusa perfil de outra empresa mesmo sem passaporte global', async () => {
+    const db = criarDb(estadoBase({
+      profiles: { u7: { email: 'chefe@beta.com', tenantId: 'beta', role: 'admin' } }
+    }));
+    const auth = { getUserByEmail: async () => ({ uid: 'u7' }) };
+
+    await expect(
+      acoesWhatsapp.whatsapp_vincular({ db, auth }, { email: 'chefe@beta.com', telefone: '11999999999' }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 403, code: 'tenant_invalido' });
+  });
+
   it('recusa usuário de outra empresa', async () => {
     const db = criarDb(estadoBase({ users: { 'chefe@beta,com': { tenantId: 'beta' } } }));
     await expect(

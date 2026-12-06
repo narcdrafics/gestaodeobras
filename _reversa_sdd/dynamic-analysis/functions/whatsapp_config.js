@@ -385,7 +385,7 @@ async function acaoListarVinculos({ db }, dados, chamador) {
   return { ok: true, tenantId, vinculos };
 }
 
-async function acaoVincular({ db }, dados, chamador) {
+async function acaoVincular({ db, auth }, dados, chamador) {
   const tenantId = tenantDoChamador(dados, chamador);
   await carregarTenant(db, tenantId);
 
@@ -396,10 +396,22 @@ async function acaoVincular({ db }, dados, chamador) {
   const chave = chaveEmail(email);
   const snap = await db.ref(`users/${chave}`).once('value');
   const user = (snap && typeof snap.val === 'function' ? snap.val() : null) || null;
-  if (!user) {
-    throw erro(404, 'usuario_nao_encontrado', 'Usuário não encontrado: ele precisa entrar no sistema ao menos uma vez.');
+
+  // O passaporte `users/<email>` pode não existir (contas antigas vivem só em
+  // `profiles/<uid>`). Resolve o uid pelo Auth e trata o perfil como fonte.
+  let uid = String((user && user.uid) || '');
+  if (!uid && auth && typeof auth.getUserByEmail === 'function') {
+    const registro = await auth.getUserByEmail(email).catch(() => null);
+    uid = String((registro && registro.uid) || '');
   }
-  if (String(user.tenantId || '') !== tenantId) {
+  if (!uid && !user) {
+    throw erro(404, 'usuario_nao_encontrado', 'Usuário não encontrado no sistema de acesso.');
+  }
+  const perfilSnap = uid ? await db.ref(`profiles/${uid}`).once('value') : null;
+  const perfil = (perfilSnap && typeof perfilSnap.val === 'function' ? perfilSnap.val() : null) || {};
+
+  const tenantDoUsuario = String(perfil.tenantId || (user && user.tenantId) || '');
+  if (tenantDoUsuario && tenantDoUsuario !== tenantId) {
     throw erro(403, 'tenant_invalido', 'Este usuário pertence a outra empresa.');
   }
 
@@ -421,9 +433,16 @@ async function acaoVincular({ db }, dados, chamador) {
     }
   }
 
-  await db.ref(`users/${chave}`).update({ whatsappId: numero || null });
-  if (user.uid) {
-    try { await db.ref(`profiles/${user.uid}`).update({ whatsappId: numero || null }); } catch (_) { /* espelho best effort */ }
+  // Cria/atualiza o passaporte global: é dele que o webhook lê o número e o papel.
+  await db.ref(`users/${chave}`).update({
+    uid: uid || null,
+    tenantId,
+    role: perfil.role || (user && user.role) || null,
+    nome: perfil.name || (user && user.nome) || '',
+    whatsappId: numero || null
+  });
+  if (uid) {
+    try { await db.ref(`profiles/${uid}`).update({ whatsappId: numero || null }); } catch (_) { /* espelho best effort */ }
   }
 
   return {
