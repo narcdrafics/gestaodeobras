@@ -177,6 +177,13 @@ describe('P2-040 — descartar alterações ao fechar modal', () => {
     expect(document.getElementById('modal-container').classList.contains('open')).toBe(false);
   });
 
+  it('aprovação e PIX também fecham sem perguntar descarte depois de aplicar', () => {
+    expect(read('public/js/aprovacoes_ui.js')).toMatch(/fecharModalSalvo\('modal-aprovacao'\)/);
+    expect(read('public/js/pix_ui.js')).toMatch(/fecharModalSalvo\('modal-pix-view'\)/);
+    // Cancelar o PIX continua sendo um fechamento intencional.
+    expect(read('public/js/pix_ui.js')).toMatch(/function cancelPixPayment[\s\S]*?closeModal\('modal-pix-view'\)/);
+  });
+
   it('salvar não pergunta "Descartar?" (fecharModalSalvo renova o snapshot)', () => {
     document.body.innerHTML = '<div id="modal-container" class="open"></div><div id="modal-content"><input id="campo-x" value="a"></div>';
     const ini = appSrc.indexOf('let _modalAbertoId');

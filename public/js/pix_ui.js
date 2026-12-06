@@ -155,7 +155,9 @@ async function confirmPixPaid() {
     
     toast('Pagamento confirmado com sucesso!');
     activePixTransaction = null;
-    closeModal('modal-pix-view');
+    // Pagamento já registrado: fecha sem perguntar "Descartar?".
+    if (typeof fecharModalSalvo === 'function') fecharModalSalvo('modal-pix-view');
+    else closeModal('modal-pix-view');
     await persistDB();
     renderFinanceiro && renderFinanceiro();
     renderDashboard && renderDashboard();

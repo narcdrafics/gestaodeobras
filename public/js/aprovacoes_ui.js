@@ -351,7 +351,9 @@
         }
         throw new Error(msg);
       }
-      if (typeof closeModal === 'function') closeModal('modal-aprovacao');
+      // Decisão já aplicada no servidor: fecha sem perguntar "Descartar?".
+      if (typeof fecharModalSalvo === 'function') fecharModalSalvo('modal-aprovacao');
+      else if (typeof closeModal === 'function') closeModal('modal-aprovacao');
       if (typeof toast === 'function') {
         toast(decisao === 'aprovado' ? 'Solicitação aprovada e aplicada.' : 'Solicitação rejeitada.', 'success');
       }
