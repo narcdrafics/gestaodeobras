@@ -3249,7 +3249,9 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   align-items: flex-end;
 }
 .relatorio-page .rel-filters .form-group { min-width: 0; margin-bottom: 0; padding-bottom: 0; }
-.relatorio-page .rel-obra-field { min-width: 220px; position: relative; padding-bottom: 22px; }
+/* Padding do hint: precisa vencer `.relatorio-page .rel-filters .form-group`,
+   senão o select da obra desce 22px em relação aos demais filtros. */
+.relatorio-page .rel-filters .rel-obra-field { min-width: 220px; position: relative; padding-bottom: 22px; }
 .relatorio-page .rel-filters-grid > .form-group:not(.rel-obra-field),
 .relatorio-page .rel-filter-action { padding-bottom: 22px; }
 .relatorio-page .form-label { font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ux-muted); margin-bottom: 6px; }
