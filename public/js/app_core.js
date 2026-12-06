@@ -7299,7 +7299,7 @@ async function openModal(id) {
 function closeModal(id) {
   // Pergunta antes de fechar: "Cancelar" mantém o modal aberto com os dados.
   if (id && !window.__salvarEmAndamento && modalEstaMudado()) {
-    if (!confirm('Descartar as alterações?')) return;
+    if (!confirm('Descartar as alterações?\n\nOK = descartar\nCancelar = continuar editando')) return;
   }
   document.getElementById('modal-container').classList.remove('open');
   _modalAbertoId = null;

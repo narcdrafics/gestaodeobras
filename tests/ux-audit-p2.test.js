@@ -152,7 +152,7 @@ describe('P2-038 — título do modal no modo edição', () => {
 describe('P2-040 — descartar alterações ao fechar modal', () => {
   it('closeModal pergunta antes de descartar mudanças não salvas', () => {
     expect(appSrc).toContain("if (id && !window.__salvarEmAndamento && modalEstaMudado())");
-    expect(appSrc).toContain("if (!confirm('Descartar as alterações?')) return;");
+    expect(appSrc).toContain("if (!confirm('Descartar as alterações?\\n\\nOK = descartar\\nCancelar = continuar editando')) return;");
     expect(appSrc).toContain('closeModal(_modalAbertoId); // Fecha qualquer modal que estiver aberto se clicar fora');
   });
 
