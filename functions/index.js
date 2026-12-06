@@ -15,6 +15,7 @@ const os = require('os');
 const crypto = require('crypto');
 
 const { detectarEtapas } = require('./whatsapp/obra-etapas');
+const { perguntarObra, resolverEscolhaObra } = require('./whatsapp/obra-pendente');
 const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado } = require('./whatsapp_auth');
 const { getStorage } = require('firebase-admin/storage');
 const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
@@ -274,7 +275,15 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     let dados = null;
     let usarGPT = true;
 
-    if (isTextoCurto) {
+    // Continuação de "em qual obra?" respondida com número/nome da obra.
+    const pendente = await resolverEscolhaObra({ db, tenantId, from, txt });
+    if (pendente) {
+      if (pendente.cancelado) { await responder(phoneId, 'Ok, cancelei o lançamento.'); return; }
+      if (pendente.aviso) { await responder(phoneId, pendente.aviso); return; }
+      dados = pendente.dados;
+    }
+
+    if (isTextoCurto && !dados) {
       const matchTarefa = txt.replace(/^(TAREFA| TAREFAS?)\s*-?\s*/i, '').trim();
       const matchPonto = txt
         .replace(/^(PONTO|PRESENÇA|ENTRADA|SAÍDA|FALTA)\s*/i, '')
@@ -361,6 +370,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       console.log(`🔍 Detecção local:`, JSON.stringify(dados));
     }
 
+    let obrasAtivasDaBusca = [];
     const buscarObra = async () => {
       const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome;
 
@@ -373,6 +383,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const listaAtivas = listaObras.filter(o => o && (
         ['ativa', 'em andamento', 'planejada', 'execucao'].includes(norm(o.status))
       ));
+      obrasAtivasDaBusca = listaAtivas;
 
       // Sem obra na mensagem: assume a única obra ativa; com várias, pede o nome.
       if (!nomeOuId || nomeOuId === 'nao_informada') {
@@ -405,6 +416,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const obraMatch = await buscarObra();
       if (!obraMatch) {
         const alvo = dados.tarefa?.obra_nome;
+        if (obrasAtivasDaBusca.length > 1) {
+          const pergunta = await perguntarObra({ db, tenantId, from, dados, obras: obrasAtivasDaBusca });
+          await responder(phoneId, pergunta);
+          return;
+        }
         const motivo = alvo ? `Obra "${alvo}" não encontrada.` : 'Não identifiquei a obra.';
         await responder(phoneId, `${motivo}\nEnvie: TAREFA <Obra> - <descrição>`);
         return;
@@ -450,6 +466,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const obraMatch = await buscarObra();
       if (!obraMatch) {
         const alvo = dados.ponto?.obra_nome;
+        if (obrasAtivasDaBusca.length > 1) {
+          const pergunta = await perguntarObra({ db, tenantId, from, dados, obras: obrasAtivasDaBusca });
+          await responder(phoneId, pergunta);
+          return;
+        }
         const motivo = alvo ? `Obra "${alvo}" não identificada.` : 'Não identifiquei a obra.';
         await responder(phoneId, `${motivo}\nEnvie: PONTO <Obra> - <nome> Presente`);
         return;
