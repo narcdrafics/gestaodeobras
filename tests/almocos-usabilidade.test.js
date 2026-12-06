@@ -62,7 +62,7 @@ function carregarModulo(DB, elementos = {}, retornos = {}) {
     'window', 'document', 'DB', 'escHtml', 'fmt', 'fmtDate', 'obName', 'statusBadge',
     'toast', 'persistDB', 'openModal', 'editAlmoco', 'toggleAlmocoModo',
     'escopoObrasDaSessao', 'obraNoEscopoAtual', 'trabNoEscopoAtual', 'trabsNoEscopoAtual',
-    'confirm', 'setTimeout', codigo
+    'confirm', 'setTimeout', 'parseMoney', codigo
   )(
     win, document, DB,
     (v) => String(v == null ? '' : v),
@@ -72,7 +72,8 @@ function carregarModulo(DB, elementos = {}, retornos = {}) {
     (v) => `<span class="badge">${v || '—'}</span>`,
     toast, persistDB, openModal, editAlmoco, vi.fn(),
     () => null, () => true, () => true, (lista) => (lista || []).filter(Boolean),
-    (typeof confirmar === 'function' ? confirmar : () => confirmar), (fn) => fn()
+    (typeof confirmar === 'function' ? confirmar : () => confirmar), (fn) => fn(),
+    (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; }
   );
   return { win, els, editAlmoco, persistDB, toast, openModal };
 }

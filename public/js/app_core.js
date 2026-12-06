@@ -206,6 +206,7 @@ window.renderDashboard = window.renderDashboard || function () {
   // Helpers locais: este trecho é isolado nos testes, então nada pode vir de
   // outras funções do app_core.js além dos utilitários já expostos no window.
   const num = (v) => {
+    if (typeof window.parseMoney === 'function') return window.parseMoney(v);
     const n = parseFloat(String(v == null ? '' : v).replace(',', '.'));
     return Number.isFinite(n) ? n : 0;
   };
@@ -800,6 +801,16 @@ document.addEventListener('focusout', (e) => {
   if (Number.isFinite(value)) el.value = formatMoneyBR(value);
 });
 
+// Preenche um campo de dinheiro já no padrão pt-BR (1.234,56). Use sempre que
+// um valor vindo do banco for escrito em input monetário (edição, seleção etc.).
+function setMoneyInput(id, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const raw = value == null ? '' : String(value).trim();
+  el.value = raw === '' ? '' : formatMoneyBR(raw);
+}
+window.setMoneyInput = setMoneyInput;
+
 // ==================== ROTAS (HASH) ====================
 // A URL reflete a página atual (#/dashboard). Isso permite recarregar, usar o
 // botão voltar do navegador e abrir um link direto para uma tela.
@@ -1136,8 +1147,8 @@ function renderHoje(targetDate) {
     const todasMedicoes = (DB.medicao || []).filter(m => m.pgtoStatus !== 'Pago' && m.pgtoStatus !== 'Quitado');
     const medicoes = [];
     todasMedicoes.forEach(m => {
-      const total = parseFloat(m.vtotal) || 0;
-      const pago = m.pgtoStatus === 'Parcial' ? (parseFloat(m.valpago) || 0) : 0;
+      const total = parseMoney(m.vtotal);
+      const pago = m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0;
       medicoes.push({ tipo: 'Medição', desc: m.servico, obra: m.obra, valor: Math.max(0, total - pago), status: m.pgtoStatus || 'Pendente' });
     });
     medicoesTbody.innerHTML = medicoes.length
@@ -1212,7 +1223,8 @@ function renderHoje(targetDate) {
     aditivosTbody.innerHTML = items.length
       ? items.map(f => {
         const isDesconto = (f.tipo || '').toLowerCase().includes('desconto');
-        const valor = parseFloat(isDesconto ? -Math.abs(f.real || f.prev) : (f.real || f.prev)) || 0;
+        const valorBase = parseMoney(f.real || f.prev);
+        const valor = isDesconto ? -Math.abs(valorBase) : valorBase;
         return `<tr>
             <td data-label="Tipo">${esc(f.tipo)}</td>
             <td data-label="Descrição">${esc(f.desc)}</td>
@@ -2237,7 +2249,7 @@ function renderAlmocosKPI(list) {
   const fim = dias[6].date;
   const semana = (list || []).filter(a => a && a.data >= ini && a.data <= fim && obraNoEscopoAtual(a.obra));
   const qtdSemana = semana.reduce((s, a) => s + (parseFloat(a.qtd) || 0), 0);
-  const custoSemana = semana.reduce((s, a) => s + (parseFloat(a.vtotal) || 0), 0);
+  const custoSemana = semana.reduce((s, a) => s + parseMoney(a.vtotal), 0);
   const pendente = semana.reduce((s, a) => s + almocoDevido(a), 0);
   const periodo = `${dias[0].display} – ${dias[6].display}`;
 
@@ -2263,7 +2275,7 @@ function renderFechamentosAlmocos(list) {
     if (!porEmpreiteiro[emp]) porEmpreiteiro[emp] = { qtd: 0, total: 0 };
     if (!pendentes[obra]) pendentes[obra] = { lancamentos: 0, valor: 0 };
     const qtd = parseFloat(a.qtd) || 0;
-    const total = parseFloat(a.vtotal) || 0;
+    const total = parseMoney(a.vtotal);
     porObra[obra].qtd += qtd; porObra[obra].total += total;
     porEmpreiteiro[emp].qtd += qtd; porEmpreiteiro[emp].total += total;
     const devido = almocoDevido(a);
@@ -2478,13 +2490,12 @@ async function editAlmoco(idx) {
   document.getElementById('al-obra').value = a.obra;
   document.getElementById('al-empreiteiro').value = a.empreiteiro;
   document.getElementById('al-qtd').value = a.qtd;
-  document.getElementById('al-vunit').value = a.vunit;
-  document.getElementById('al-vtotal').value = a.vtotal;
+  setMoneyInput('al-vunit', a.vunit);
+  setMoneyInput('al-vtotal', a.vtotal);
   document.getElementById('al-obs').value = a.obs || '';
   const statusEl = document.getElementById('al-status');
   if (statusEl) statusEl.value = a.pgtoStatus || 'Pendente';
-  const valpagoEl = document.getElementById('al-valpago');
-  if (valpagoEl) valpagoEl.value = a.valpago || '';
+  setMoneyInput('al-valpago', a.valpago);
   toggleAlmocoParcial();
 }
 
@@ -3326,7 +3337,7 @@ function abrirModalEntrada() {
       sel.innerHTML += `<option value="${e.cod}">${e.mat} (${e.unid}) — saldo: ${saldo}</option>`;
     });
   }
-  ['ent-quantidade', 'ent-vunit'].forEach(id => { const el = document.getElementById(id); if (el) el.value = id === 'ent-quantidade' ? '1' : '0'; });
+  ['ent-quantidade', 'ent-vunit'].forEach(id => { const el = document.getElementById(id); if (el) el.value = id === 'ent-quantidade' ? '1' : ''; });
   const motivo = document.getElementById('ent-motivo'); if (motivo) motivo.value = '';
   const obs = document.getElementById('ent-obs'); if (obs) obs.value = '';
   const el = document.getElementById('modal-entrada-estoque');
@@ -5141,9 +5152,9 @@ function renderMedicao() {
       const financeiro = financeiroPorChave.get(s.key) || {};
       const aprovado = medicoes
         .filter(m => (window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada') === 'Aprovada')
-        .reduce((a, m) => a + (parseFloat(m.vtotal) || 0), 0);
-      const pago = parseFloat(financeiro.pago) || 0;
-      const aPagar = parseFloat(financeiro.aPagar) || 0;
+        .reduce((a, m) => a + parseMoney(m.vtotal), 0);
+      const pago = parseMoney(financeiro.pago);
+      const aPagar = parseMoney(financeiro.aPagar);
       const pgtoTxt = pago > 0 && aPagar > 0 ? 'Parcial' : aPagar <= 0 && pago > 0 ? 'Pago' : 'Pendente';
       const aprovLista = medicoes.map(m => window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada');
       const aprov = aprovLista.includes('Rejeitada') ? 'Rejeitada'
@@ -5509,7 +5520,7 @@ function onMedicaoServicoChange() {
     const vunit = Number(line.vunit) > 0
       ? line.vunit
       : (Number(line.qtd) > 0 && Number(line.vtotal) > 0 ? Number(line.vtotal) / Number(line.qtd) : 0);
-    set('md-vunit', vunit);
+    setMoneyInput('md-vunit', vunit);
     medicaoSetInfo('md-info-etapa', line.etapa);
     medicaoSetInfo('md-info-subetapa', line.subEtapa || line.subetapa);
     medicaoSetInfo('md-info-equipe', line.empreiteiro || line.equipe);
@@ -5861,7 +5872,7 @@ async function renderSuperAdmin() {
       let pgtoInfo = '<span style="opacity:0.5;font-size:11px;">Nenhum</span>';
       if (ultimoPgto) {
         const dtPgto = ultimoPgto.data ? new Date(ultimoPgto.data).toLocaleDateString('pt-BR') : '';
-        const vlPgto = ultimoPgto.valor ? `R$ ${Number(ultimoPgto.valor).toFixed(2).replace('.', ',')}` : '';
+        const vlPgto = ultimoPgto.valor ? fmt(ultimoPgto.valor) : '';
         const statusPgto = ultimoPgto.status || ultimoPgto.eventType || '';
         pgtoInfo = `<div><b style="font-size:11px;color:var(--text);">${vlPgto}</b> <span style="font-size:10px;opacity:0.7;">(${dtPgto})</span></div>
                     <div style="font-size:10px;opacity:0.75;">${_escMaster(statusPgto)}</div>`;
@@ -6173,7 +6184,7 @@ function _renderKiwifyProducts(dados) {
       itens.map(p => `<tr>
         <td><b>${_escMaster(p.nome || p.id || '—')}</b><br><small style="opacity:0.6">${_escMaster(p.status || '')}</small></td>
         <td><span class="badge badge-gray">${_escMaster(p.planoNome || p.planoLocal || '—')}</span></td>
-        <td>${_escMaster(p.precoExibicao || (p.preco != null ? 'R$ ' + Number(p.preco).toFixed(2) : '—'))}</td>
+        <td>${_escMaster(p.precoExibicao || (p.preco != null ? fmt(p.preco) : '—'))}</td>
         <td>${_escMaster(p.recorrencia || '—')}</td>
         <td style="font-size:11px;">${_escMaster(p.limites ? `Obras ${p.limites.obras} · Usuários ${p.limites.usuarios}` : '—')}</td>
         <td>${p.checkout ? `<a href="${_escMaster(p.checkout)}" target="_blank" rel="noopener noreferrer">Abrir checkout</a>` : '—'}</td>
@@ -6210,7 +6221,7 @@ function _renderKiwifySales(dados) {
       <td>${_escMaster(v.clienteNome || '—')}<br><small style="opacity:0.6">${_escMaster(v.clienteEmail || '')}</small></td>
       <td>${_escMaster(v.produtoNome || '—')}</td>
       <td><span class="badge badge-gray">${_escMaster(v.planoLocal || '—')}</span></td>
-      <td>${v.valor != null ? 'R$ ' + _escMaster(Number(v.valor).toFixed(2).replace('.', ',')) : '—'}</td>
+      <td>${v.valor != null ? _escMaster(fmt(v.valor)) : '—'}</td>
       <td>${_escMaster(v.status || '—')}</td>
       <td><code>${_escMaster(v.tenantRef || '—')}</code></td>
     </tr>`)
@@ -7386,7 +7397,7 @@ function fillTrabInfo() {
 
   if (t) {
     document.getElementById('pr-funcao').value = t.funcao;
-    document.getElementById('pr-diaria').value = t.diaria;
+    setMoneyInput('pr-diaria', t.diaria);
     calcPresenca();
   }
 }
@@ -7396,7 +7407,7 @@ function fillMatInfo() {
   const e = DB.estoque.find(x => x.cod === sel);
   if (e) {
     document.getElementById('mv-matname').value = e.mat;
-    document.getElementById('mv-vunit').value = e.custo;
+    setMoneyInput('mv-vunit', e.custo);
     calcMovTotal();
   }
 }
@@ -7407,7 +7418,7 @@ function calcPresenca() {
   const presenca = document.getElementById('pr-presenca')?.value;
 
   if (presenca === 'Falta') {
-    document.getElementById('pr-total').value = 0;
+    document.getElementById('pr-total').value = formatMoneyBR(0);
     document.getElementById('pr-hnorm').value = 0;
     document.getElementById('pr-hextra').value = 0;
     return;
@@ -7421,7 +7432,7 @@ function calcPresenca() {
   if (presenca === 'Meio período') {
     document.getElementById('pr-hnorm').value = 4.0.toFixed(1);
     document.getElementById('pr-hextra').value = 0.0.toFixed(1);
-    document.getElementById('pr-total').value = calcularTotalPresenca(diaria, presenca, 4, 0, trabData?.vinculo).toFixed(2);
+    document.getElementById('pr-total').value = formatMoneyBR(calcularTotalPresenca(diaria, presenca, 4, 0, trabData?.vinculo));
     return;
   }
 
@@ -7437,7 +7448,7 @@ function calcPresenca() {
 
   // Regra única: diária proporcional às horas normais (8h = cheia).
   const total = calcularTotalPresenca(diaria, presenca, hnorm, hextra, trabData?.vinculo);
-  document.getElementById('pr-total').value = total.toFixed(2);
+  document.getElementById('pr-total').value = formatMoneyBR(total);
 }
 
 function calcTotalManual() {
@@ -7455,7 +7466,7 @@ function calcTotalManual() {
   }
 
   const total = calcularTotalPresenca(diaria, presenca, hnorm, hextra, trabData?.vinculo);
-  document.getElementById('pr-total').value = total.toFixed(2);
+  document.getElementById('pr-total').value = formatMoneyBR(total);
 }
 
 // calcAvanco, calcMovTotal, calcCompraTotal, calcFinDiff, calcOrcTotal
@@ -7514,7 +7525,7 @@ async function editObra(idx) {
   document.getElementById('ob-status').value = o.status;
   document.getElementById('ob-inicio').value = o.inicio;
   document.getElementById('ob-prazo').value = o.prazo;
-  document.getElementById('ob-orc').value = o.orc;
+  setMoneyInput('ob-orc', o.orc);
   document.getElementById('ob-mestre').value = o.mestre;
   document.getElementById('ob-eng').value = o.eng;
   document.getElementById('ob-cliente').value = o.cliente;
@@ -7715,7 +7726,7 @@ async function editTrabalhador(idx) {
     trObrasEl.value = t.obras || '';
   }
   if (typeof syncTrabObrasHint === 'function') syncTrabObrasHint();
-  document.getElementById('tr-diaria').value = t.diaria;
+  setMoneyInput('tr-diaria', t.diaria);
   document.getElementById('tr-pgto').value = t.pgto || 'PIX';
   document.getElementById('tr-pixtipo').value = t.pixtipo || 'cpf';
   document.getElementById('tr-pixkey').value = t.pixkey || '';
@@ -7860,7 +7871,7 @@ async function savePresenca(keepOpen = false) {
   try {
     await persistDB();
     let tmsg = editIdx >= 0 ? 'Presença atualizada!' : 'Presença registrada!';
-    if (lastSavedData?.pgtoStatus === 'Parcial') tmsg = `Status Parcial: Falta Pagar R$ ${((lastSavedData.total || 0) - (lastSavedData.valpago || 0)).toFixed(2).replace('.', ',')}`;
+    if (lastSavedData?.pgtoStatus === 'Parcial') tmsg = `Status Parcial: Falta Pagar R$ ${formatMoneyBR((lastSavedData.total || 0) - (lastSavedData.valpago || 0))}`;
     toast(tmsg);
   } catch (err) {
     // Mesmo que a nuvem falhe, os dados já estão no DB local em memória
@@ -7920,10 +7931,10 @@ async function editPresenca(idx) {
   const trabData = DB.trabalhadores.find(x => x.cod === trSelect.value);
   if (trabData) {
     document.getElementById('pr-funcao').value = trabData.funcao;
-    document.getElementById('pr-diaria').value = trabData.diaria;
+    setMoneyInput('pr-diaria', trabData.diaria);
   } else {
     document.getElementById('pr-funcao').value = p.funcao;
-    document.getElementById('pr-diaria').value = p.diaria;
+    setMoneyInput('pr-diaria', p.diaria);
   }
   document.getElementById('pr-frente').value = p.frente;
   document.getElementById('pr-entrada').value = p.entrada;
@@ -7933,10 +7944,10 @@ async function editPresenca(idx) {
   document.getElementById('pr-presenca').value = p.presenca;
   // pr-almoco removido
   document.getElementById('pr-obs').value = p.justif || p.obs || '';
-  document.getElementById('pr-diaria').value = p.diaria;
-  document.getElementById('pr-total').value = p.total;
+  setMoneyInput('pr-diaria', p.diaria);
+  setMoneyInput('pr-total', p.total);
   document.getElementById('pr-pgto-status').value = p.pgtoStatus || 'Pendente';
-  document.getElementById('pr-valpago').value = p.valpago || '';
+  setMoneyInput('pr-valpago', p.valpago);
   document.getElementById('pr-lancador').value = p.lancador;
   togglePresenca();
   toggleParcial('pr');
@@ -8138,7 +8149,7 @@ window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) 
     const codigo = String(p.trab || '').trim();
     const key = `${obra}::${codigo}::${nomeRegistro.toLowerCase()}`;
 
-    let devido = (parseFloat(p.total) || 0) - (p.pgtoStatus === 'Parcial' ? (parseFloat(p.valpago) || 0) : 0);
+    let devido = parseMoney(p.total) - (p.pgtoStatus === 'Parcial' ? parseMoney(p.valpago) : 0);
     if (devido > 0) {
       if (!saldos[key]) {
         saldos[key] = { chave: key, nome: nomeRegistro, cod: codigo, funcao: p.funcao, obra, diarias: 0, valor: 0, indices: [], datas: [], descontados: [] };
@@ -8405,7 +8416,7 @@ async function editEstoque(idx) {
   document.getElementById('es-obra').value = e.obra;
   document.getElementById('es-min').value = e.min;
   document.getElementById('es-entrada').value = e.entrada;
-  document.getElementById('es-custo').value = e.custo;
+  setMoneyInput('es-custo', e.custo);
   document.getElementById('es-obs').value = e.obs || '';
 }
 
@@ -8527,8 +8538,8 @@ async function editMovEstoque(idx) {
     document.getElementById('mv-retirado').value = m.retirado || '';
     document.getElementById('mv-autor').value = m.autor || '';
     document.getElementById('mv-nf').value = m.nf || '';
-    document.getElementById('mv-vunit').value = m.vunit || '';
-    document.getElementById('mv-vtotal').value = m.vtotal || '';
+    setMoneyInput('mv-vunit', m.vunit);
+    setMoneyInput('mv-vtotal', m.vtotal);
     document.getElementById('mv-obs').value = m.obs || '';
     return;
   }
@@ -8626,10 +8637,10 @@ async function editCompra(idx) {
     ? (window.dadoComercial(c, campo) ?? fallback)
     : (c[campo] ?? fallback);
   document.getElementById('cp-forn').value = comercial('forn', '') || '';
-  document.getElementById('cp-vunit').value = comercial('vunit', 0) || 0;
-  document.getElementById('cp-vtotal').value = comercial('vtotal', 0) || 0;
+  setMoneyInput('cp-vunit', comercial('vunit', 0));
+  setMoneyInput('cp-vtotal', comercial('vtotal', 0));
   document.getElementById('cp-pixkey').value = comercial('pixkey', '') || '';
-  document.getElementById('cp-vorc').value = comercial('vorc', 0) || 0;
+  setMoneyInput('cp-vorc', comercial('vorc', 0));
   document.getElementById('cp-prazo').value = comercial('prazo', '') || '';
   document.getElementById('cp-receb').value = c.receb;
   document.getElementById('cp-conf').value = c.conf;
@@ -8711,7 +8722,7 @@ async function saveFinanceiro() {
     if (status === 'Parcial') {
       const falta = (Number(real) > 0 ? real : prev) - valpago;
       tmsg = falta > 0
-        ? `Status Parcial: Falta Pagar R$ ${falta.toFixed(2).replace('.', ',')}`
+        ? `Status Parcial: Falta Pagar R$ ${formatMoneyBR(falta)}`
         : 'Status Parcial: Totalmente quitado.';
     }
     toast(tmsg);
@@ -8721,7 +8732,7 @@ async function saveFinanceiro() {
     if (status === 'Parcial') {
       const falta = (Number(real) > 0 ? real : prev) - valpago;
       tmsg = falta > 0
-        ? `Status Parcial: Falta Pagar R$ ${falta.toFixed(2).replace('.', ',')}`
+        ? `Status Parcial: Falta Pagar R$ ${formatMoneyBR(falta)}`
         : 'Status Parcial: Totalmente quitado.';
     }
     toast(tmsg);
@@ -8739,11 +8750,11 @@ async function editFinanceiro(idx) {
   document.getElementById('fn-tipo').value = f.tipo;
   document.getElementById('fn-desc').value = f.desc;
   document.getElementById('fn-forn').value = f.forn;
-  document.getElementById('fn-prev').value = f.prev;
-  document.getElementById('fn-real').value = f.real;
+  setMoneyInput('fn-prev', f.prev);
+  setMoneyInput('fn-real', f.real);
   document.getElementById('fn-pgto').value = f.pgto || 'PIX';
   document.getElementById('fn-status').value = f.status;
-  document.getElementById('fn-valpago').value = f.valpago || '';
+  setMoneyInput('fn-valpago', f.valpago);
   document.getElementById('fn-nf').value = f.nf || '';
   document.getElementById('fn-obs').value = f.obs || '';
   calcFinDiff(); // Atualiza o campo Diferença ao abrir
@@ -8832,8 +8843,8 @@ async function editOrcamento(idx) {
   set('oc-desc', o.desc);
   set('oc-qtd', o.qtd);
   set('oc-unid', o.unid);
-  set('oc-vunit', o.vunit);
-  set('oc-vtotal', o.vtotal);
+  setMoneyInput('oc-vunit', o.vunit);
+  setMoneyInput('oc-vtotal', o.vtotal);
   set('oc-obs', o.obs || '');
 }
 
@@ -8860,7 +8871,7 @@ async function saveMedicao() {
   const servico = linha ? (linha.desc || avulso) : avulso;
   const etapa = linha ? (linha.etapa || '') : (anterior.etapa || '');
   const qprev = num('md-qprev');
-  const vunit = num('md-vunit');
+  const vunit = parseMoney(val('md-vunit'));
   const qant = window.medicaoQuantidadeAnterior
     ? window.medicaoQuantidadeAnterior(DB, { obra, serviceId, servico, excludeIdx: editIdx })
     : 0;
@@ -8868,7 +8879,7 @@ async function saveMedicao() {
     ? window.normalizeAprovacao(anterior.aprovacao || 'Pendente')
     : (anterior.aprovacao || 'Pendente');
   const statusPgto = val('md-pgto-status') || anterior.pgtoStatus || 'Pendente';
-  let valPago = num('md-valpago');
+  let valPago = parseMoney(val('md-valpago'));
   const vtotalMed = (qreal * vunit) > 0 ? (qreal * vunit) : Number(anterior.vtotal || 0);
   if (statusPgto === 'Pago') valPago = vtotalMed > 0 ? vtotalMed : Number(anterior.valpago || 0);
   else if (statusPgto === 'Pendente' || statusPgto === 'Atrasado') valPago = 0;
@@ -8963,11 +8974,11 @@ async function editMedicao(idx) {
   if (!sel?.value) {
     set('md-unid', m.unid || '');
     set('md-qprev', m.qprev || 0);
-    set('md-vunit', m.vunit || 0);
+    setMoneyInput('md-vunit', m.vunit);
   }
   updateMedicaoAnterior();
   set('md-pgto-status', m.pgtoStatus || 'Pendente');
-  set('md-valpago', m.valpago || '');
+  setMoneyInput('md-valpago', m.valpago);
   if (typeof window.toggleParcial === 'function') window.toggleParcial('md');
 
   window._medicaoPhotos = Array.isArray(m.photos) ? m.photos.filter(Boolean) : (m.photoUrl ? [m.photoUrl] : []);
