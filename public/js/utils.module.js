@@ -774,6 +774,7 @@ const buildOrcamentoBoard = (db, options = {}) => {
   // aparecem na linha do orçamento do empreiteiro e somam ao valor pago.
   // Se o pago total passar do previsto da linha, o excedente é sinalizado.
   const adiantamentoPorBenef = new Map();
+  const benefsNoOrcamento = new Set(budget.map(o => normalizeText(o.empreiteiro)).filter(Boolean));
   (safeDb.financeiro || []).forEach(f => {
     if (!f || String(f.serviceId || '') !== '') return;
     if (normalizeText(f.tipo) !== 'adiantamento') return;
@@ -784,12 +785,16 @@ const buildOrcamentoBoard = (db, options = {}) => {
       ? parseMoney(f.valpago)
       : (parseMoney(f.valpago) || parseMoney(f.real) || parseMoney(f.prev));
     if (!(valor > 0)) return;
-    let nome = f.forn || '';
+    const nomeBenef = f.forn || '';
+    let nomeTrab = '';
     if (f.trab) {
       const t = (safeDb.trabalhadores || []).find(x => x && String(x.cod) === String(f.trab));
-      if (t && t.nome) nome = t.nome;
+      if (t && t.nome) nomeTrab = t.nome;
     }
-    const chave = normalizeText(nome);
+    // Prefere o nome que realmente existe no orçamento (trabalhador ou beneficiário).
+    const chave = [nomeTrab, nomeBenef].map(normalizeText)
+      .find(k => k && benefsNoOrcamento.has(k))
+      || normalizeText(nomeTrab || nomeBenef);
     if (!chave) return;
     adiantamentoPorBenef.set(chave, (adiantamentoPorBenef.get(chave) || 0) + valor);
   });
