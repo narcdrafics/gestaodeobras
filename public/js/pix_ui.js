@@ -19,8 +19,8 @@ async function initiatePixPayment(source, idx, opts = {}) {
         const p = DB.presenca[idx];
         if (!p) { toast('Registro não encontrado. Recarregue a página.', 'error'); return; }
         const t = DB.trabalhadores.find(x => x.cod === p.trab);
-        const total = window.getPresencaCusto ? window.getPresencaCusto(p) : (parseFloat(p.total) || 0);
-        const pago = p.pgtoStatus === 'Parcial' ? (parseFloat(p.valpago) || 0) : 0;
+        const total = window.getPresencaCusto ? window.getPresencaCusto(p) : parseMoney(p.total);
+        const pago = p.pgtoStatus === 'Parcial' ? parseMoney(p.valpago) : 0;
         amount = hasCustomAmount ? customAmount : Math.max(0, total - pago);
         receiver = t ? t.nome : (p.nome || 'TRABALHADOR');
         pixKey = t ? (t.pixkey || '') : '';
@@ -31,7 +31,7 @@ async function initiatePixPayment(source, idx, opts = {}) {
         const item = window.lotePendentes?.[idx];
         if (!item) { toast('Item de lote não encontrado.', 'error'); return; }
         const t = DB.trabalhadores.find(x => x.cod === item.chave);
-        amount = parseFloat(item.valor) || 0;
+        amount = parseMoney(item.valor);
         receiver = item.nome || 'TRABALHADOR';
         pixKey = t ? (t.pixkey || '') : '';
         keyType = t ? (t.pixtipo || null) : null;
@@ -40,8 +40,8 @@ async function initiatePixPayment(source, idx, opts = {}) {
     } else if (source === 'med') {
         const m = DB.medicao[idx];
         if (!m) { toast('Medição não encontrada. Recarregue a página.', 'error'); return; }
-        const total = parseFloat(m.vtotal) || 0;
-        const pago = m.pgtoStatus === 'Parcial' ? (parseFloat(m.valpago) || 0) : 0;
+        const total = parseMoney(m.vtotal);
+        const pago = m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0;
         amount = hasCustomAmount ? customAmount : Math.max(0, total - pago);
         receiver = m.equipe || 'EQUIPE';
         pixKey = '';
@@ -51,8 +51,8 @@ async function initiatePixPayment(source, idx, opts = {}) {
         const f = DB.financeiro[idx];
         if (!f) { toast('Lançamento não encontrado. Recarregue a página.', 'error'); return; }
         // Usa o valor realizado se > 0; caso contrário usa o previsto
-        const total = (parseFloat(f.real) > 0) ? parseFloat(f.real) : (parseFloat(f.prev) || 0);
-        const pago = f.status === 'Parcial' ? (parseFloat(f.valpago) || 0) : 0;
+        const total = (parseMoney(f.real) > 0) ? parseMoney(f.real) : parseMoney(f.prev);
+        const pago = f.status === 'Parcial' ? parseMoney(f.valpago) : 0;
         amount = hasCustomAmount ? customAmount : Math.max(0, total - pago);
         receiver = f.forn || 'FORNECEDOR';
         pixKey = f.pixkey || '';
@@ -66,8 +66,8 @@ async function initiatePixPayment(source, idx, opts = {}) {
     } else if (source === 'alm') {
         const a = DB.almocos[idx];
         if (!a) { toast('Almoço não encontrado. Recarregue a página.', 'error'); return; }
-        const total = parseFloat(a.vtotal) || 0;
-        const pago = a.pgtoStatus === 'Parcial' ? (parseFloat(a.valpago) || 0) : 0;
+        const total = parseMoney(a.vtotal);
+        const pago = a.pgtoStatus === 'Parcial' ? parseMoney(a.valpago) : 0;
         amount = hasCustomAmount ? customAmount : Math.max(0, total - pago);
         receiver = a.empreiteiro || 'EQUIPE';
         pixKey = '';
@@ -114,10 +114,12 @@ async function confirmPixPaid() {
     
     const { source, idx, amount, bulk } = activePixTransaction;
     
+    if (!confirm(`Confirmar o recebimento do PIX de R$ ${fmt(amount)}?`)) return;
+
     if (source === 'pre') {
         const p = DB.presenca[idx];
         if (p) {
-            const pago = p.pgtoStatus === 'Parcial' ? (parseFloat(p.valpago) || 0) : 0;
+            const pago = p.pgtoStatus === 'Parcial' ? parseMoney(p.valpago) : 0;
             p.pgtoStatus = 'Pago';
             p.valpago = pago + amount;
         }
@@ -131,21 +133,21 @@ async function confirmPixPaid() {
     } else if (source === 'med') {
         const m = DB.medicao[idx];
         if (m) {
-            const pago = m.pgtoStatus === 'Parcial' ? (parseFloat(m.valpago) || 0) : 0;
+            const pago = m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0;
             m.pgtoStatus = 'Pago';
             m.valpago = pago + amount;
         }
     } else if (source === 'fin') {
         const f = DB.financeiro[idx];
         if (f) {
-            const pago = f.status === 'Parcial' ? (parseFloat(f.valpago) || 0) : 0;
+            const pago = f.status === 'Parcial' ? parseMoney(f.valpago) : 0;
             f.status = 'Pago';
             f.valpago = pago + amount;
         }
     } else if (source === 'alm') {
         const a = DB.almocos[idx];
         if (a) {
-            const pago = a.pgtoStatus === 'Parcial' ? (parseFloat(a.valpago) || 0) : 0;
+            const pago = a.pgtoStatus === 'Parcial' ? parseMoney(a.valpago) : 0;
             a.pgtoStatus = 'Pago';
             a.valpago = pago + amount;
         }
@@ -153,7 +155,9 @@ async function confirmPixPaid() {
     
     toast('Pagamento confirmado com sucesso!');
     activePixTransaction = null;
-    closeModal('modal-pix-view');
+    // Pagamento já registrado: fecha sem perguntar "Descartar?".
+    if (typeof fecharModalSalvo === 'function') fecharModalSalvo('modal-pix-view');
+    else closeModal('modal-pix-view');
     await persistDB();
     renderFinanceiro && renderFinanceiro();
     renderDashboard && renderDashboard();

@@ -16,7 +16,7 @@
   const CSS = `
     #slug-onboarding{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:24px;font-family:var(--lp-font,'DM Sans',sans-serif)}
     #slug-onboarding .so-card{width:100%;max-width:440px;background:var(--lp-card,#141414);border:1px solid var(--lp-line,#222);border-radius:14px;padding:28px;color:var(--lp-ink,#E5E5E5);box-shadow:0 24px 60px rgba(15,23,42,.18)}
-    #slug-onboarding h2{font-family:var(--lp-display,'DM Serif Display',serif);font-weight:800;font-size:24px;color:var(--lp-ink,#fff);margin-bottom:6px;letter-spacing:-.5px}
+    #slug-onboarding h2{font-family:var(--lp-display,serif);font-weight:800;font-size:24px;color:var(--lp-ink,#fff);margin-bottom:6px;letter-spacing:-.5px}
     #slug-onboarding .so-sub{color:var(--lp-muted,#6B6B6B);font-size:14px;margin-bottom:22px;line-height:1.5}
     #slug-onboarding label{display:block;font-size:13px;font-weight:700;color:var(--lp-ink,#fff);margin:0 0 8px}
     #slug-onboarding input{width:100%;padding:13px 14px;border:1px solid var(--lp-line,#222);border-radius:8px;background:var(--lp-paper,#0D0D0D);color:var(--lp-ink,#fff);font-size:15px;outline:none}
@@ -56,7 +56,7 @@
     el.innerHTML = `
       <div class="so-card">
         <h2 id="so-title">Escolha o endereço da sua empresa</h2>
-        <p class="so-sub">Esse será o link de acesso da sua equipe. No teste grátis de 30 dias você pode mudar o endereço; para mantê-lo depois, assine o plano Pro.</p>
+        <p class="so-sub">Esse será o link de acesso da sua equipe. No teste grátis de 30 dias você pode mudar o endereço; para mantê-lo depois, assine o plano Pro. No novo endereço, você entra novamente com o mesmo e-mail e senha.</p>
         <div class="so-field">
           <label for="so-nome">Nome da empresa</label>
           <input id="so-nome" type="text" maxlength="80" autocomplete="organization">
@@ -232,7 +232,8 @@
     const email = params.get('email') || '';
     const banner = document.createElement('div');
     banner.className = 'so-welcome';
-    banner.textContent = 'Empresa criada! Entre com ' + (email || 'o mesmo e-mail do cadastro') + ' para abrir o seu painel.';
+    banner.textContent = 'Empresa criada! 1. Anote o endereço: ' + (window.location.host || 'seu endereço')
+      + '. 2. Entre novamente com ' + (email || 'o mesmo e-mail do cadastro') + ' para abrir o seu painel.';
     injectStyle();
     form.parentNode.insertBefore(banner, form);
 

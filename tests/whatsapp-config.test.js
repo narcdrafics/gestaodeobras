@@ -278,3 +278,98 @@ describe('WhatsApp — cadastro de números', () => {
     expect(formatarTelefone('1133334444')).toBe('(11) 3333-4444');
   });
 });
+
+describe('WhatsApp — vínculo número ↔ usuário', () => {
+  it('lista os números vinculados a usuários da empresa', async () => {
+    const db = criarDb(estadoBase({
+      users: {
+        'admin@alpha,com': { tenantId: 'alpha', nome: 'Admin', whatsappId: '11999999999' },
+        'chefe@beta,com': { tenantId: 'beta', whatsappId: '11888887777' }
+      }
+    }));
+    const dados = await acoesWhatsapp.whatsapp_vinculos({ db }, {}, CHAMADOR);
+    expect(dados.vinculos).toEqual([
+      { email: 'admin@alpha.com', nome: 'Admin', numero: '11999999999', formatado: '(11) 99999-9999' }
+    ]);
+  });
+
+  it('vincula um número ao usuário e grava no passaporte e no perfil', async () => {
+    const db = criarDb(estadoBase({ users: { 'admin@alpha,com': { tenantId: 'alpha', uid: 'u1' } } }));
+
+    const dados = await acoesWhatsapp.whatsapp_vincular(
+      { db }, { email: 'admin@alpha.com', telefone: '(11) 99999-9999' }, CHAMADOR
+    );
+
+    expect(dados.numero).toBe('11999999999');
+    expect(db.dados.users['admin@alpha,com'].whatsappId).toBe('11999999999');
+    expect(db.dados.profiles.u1.whatsappId).toBe('11999999999');
+  });
+
+  it('desvincula quando o telefone vem vazio', async () => {
+    const db = criarDb(estadoBase({
+      users: { 'admin@alpha,com': { tenantId: 'alpha', whatsappId: '11999999999' } }
+    }));
+
+    await acoesWhatsapp.whatsapp_vincular({ db }, { email: 'admin@alpha.com', telefone: '' }, CHAMADOR);
+
+    expect(db.dados.users['admin@alpha,com'].whatsappId).toBeNull();
+  });
+
+  it('vincula mesmo sem passaporte global, resolvendo o perfil pelo Auth', async () => {
+    const db = criarDb(estadoBase({
+      profiles: { u9: { email: 'novo@alpha.com', tenantId: 'alpha', role: 'admin', name: 'Novo Admin' } }
+    }));
+    const auth = { getUserByEmail: async (email) => (email === 'novo@alpha.com' ? { uid: 'u9' } : null) };
+
+    await acoesWhatsapp.whatsapp_vincular(
+      { db, auth }, { email: 'novo@alpha.com', telefone: '11999999999' }, CHAMADOR
+    );
+
+    expect(db.dados.users['novo@alpha,com']).toMatchObject({
+      uid: 'u9', tenantId: 'alpha', role: 'admin', whatsappId: '11999999999'
+    });
+    expect(db.dados.profiles.u9.whatsappId).toBe('11999999999');
+  });
+
+  it('recusa perfil de outra empresa mesmo sem passaporte global', async () => {
+    const db = criarDb(estadoBase({
+      profiles: { u7: { email: 'chefe@beta.com', tenantId: 'beta', role: 'admin' } }
+    }));
+    const auth = { getUserByEmail: async () => ({ uid: 'u7' }) };
+
+    await expect(
+      acoesWhatsapp.whatsapp_vincular({ db, auth }, { email: 'chefe@beta.com', telefone: '11999999999' }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 403, code: 'tenant_invalido' });
+  });
+
+  it('recusa usuário de outra empresa', async () => {
+    const db = criarDb(estadoBase({ users: { 'chefe@beta,com': { tenantId: 'beta' } } }));
+    await expect(
+      acoesWhatsapp.whatsapp_vincular({ db }, { email: 'chefe@beta.com', telefone: '11999999999' }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 403, code: 'tenant_invalido' });
+  });
+
+  it('recusa número já vinculado a outro usuário da mesma empresa', async () => {
+    const db = criarDb(estadoBase({
+      users: {
+        'admin@alpha,com': { tenantId: 'alpha' },
+        'outro@alpha,com': { tenantId: 'alpha', whatsappId: '11999999999' }
+      }
+    }));
+    await expect(
+      acoesWhatsapp.whatsapp_vincular({ db }, { email: 'admin@alpha.com', telefone: '11999999999' }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 409, code: 'numero_em_uso' });
+  });
+
+  it('recusa número de usuário de outra empresa', async () => {
+    const db = criarDb(estadoBase({
+      users: {
+        'admin@alpha,com': { tenantId: 'alpha' },
+        'chefe@beta,com': { tenantId: 'beta', whatsappId: '11999999999' }
+      }
+    }));
+    await expect(
+      acoesWhatsapp.whatsapp_vincular({ db }, { email: 'admin@alpha.com', telefone: '11999999999' }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 409, code: 'numero_de_outra_empresa' });
+  });
+});

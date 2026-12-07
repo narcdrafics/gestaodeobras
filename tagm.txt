@@ -1,0 +1,14 @@
+Agora no GTM (isso é no painel, só você pode fazer)
+No container GTM-W2VZZM2L:
+
+Variáveis → Nova → Variável da camada de dados para: method, project_type, plano, value, currency, transaction_id, tenant_id.
+Acionadores → Novo → Evento personalizado, um para cada evento:
+sign_up
+first_project_created
+purchase_confirmed
+Tags → Nova → Tag de evento do GA4 (measurement ID G-G67ZEEZ6L3):
+Nome do evento sign_up, parâmetro method → acionador sign_up
+Nome do evento first_project_created, parâmetro project_type → acionador correspondente
+Nome do evento purchase, parâmetros value, currency, transaction_id, plano → acionador purchase_confirmed
+Google Ads → criar ações de conversão "Cadastro" e "Compra" (Goals → Conversions) e, no GTM, adicionar a Google Ads Conversion Tracking tag com ID/rótulo da conversão, nos mesmos acionadores (ou importar as conversões do GA4 no Ads, que é mais simples).
+Testar com Visualizar (Preview) + Tag Assistant: fazer um cadastro, criar uma obra e abrir /obrigado, conferindo os eventos no dataLayer.

@@ -75,7 +75,7 @@ function makePersist(role, db = makeDB()) {
     'DB', '_getBillingSessionUser', '_currentTenantId', 'firebase', 'dbRef',
     'superAdminActiveTenant', 'buildCloudUpdate', 'ensureSchema',
     'sanitizeComprasForRole', '_sessionRole', 'localStorage', 'sessionStorage', 'window',
-    'CustomEvent', 'toast',
+    'CustomEvent', 'toast', 'setSalvarBtnsDisabled',
     `let _persistenceTimer = null, _isSaving = false, _saveScheduled = false, _ignoreNextEcho = false;
      ${persistSrc}
      return persistDB;`
@@ -96,7 +96,8 @@ function makePersist(role, db = makeDB()) {
     { getItem: () => JSON.stringify(session) },
     windowMock,
     CustomEventMock,
-    vi.fn()
+    vi.fn(),
+    () => false
   );
 
   return { persistDB, update, localStorageMock, windowMock, saved, db };

@@ -130,13 +130,50 @@ const parseMoney = (v) => {
   let s = String(v).replace(/\s/g, '').replace(/^R\$/i, '');
   // Formato pt-BR ("1.234,56"): remove os pontos de milhar e troca a
   // vírgula decimal por ponto. Sem vírgula ("1234.56"), mantém como está.
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  if (s.includes(',')) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    // "2.020" / "1.234.567": ponto de milhar sem vírgula (não é decimal).
+    s = s.replace(/\./g, '');
+  }
   const n = parseFloat(s);
   // Arredonda para centavos: evita que 1.2345600128173828 vaze para a tela.
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 };
 
 window.parseMoney = parseMoney;
+
+/**
+ * Formata um valor monetário no padrão pt-BR (1.234,56).
+ * Usado nos campos de dinheiro e nos totais calculados em tela.
+ */
+const formatMoneyBR = (v) => {
+  const n = parseMoney(v);
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+window.formatMoneyBR = formatMoneyBR;
+
+/**
+ * Regra única de presença usada por formulário, gravação e financeiro.
+ * - Falta: 0.
+ * - Meio período: metade da diária, sem extra.
+ * - Presente: diária proporcional às horas normais (8h = diária cheia),
+ *   mais hora extra a 1,5× o valor-hora. Informal nunca recebe extra.
+ */
+const calcularTotalPresenca = (diaria, presenca, hnorm, hextra, vinculo) => {
+  const d = parseMoney(diaria);
+  const p = normalizeText(presenca);
+  if (!(d > 0) || p === 'falta') return 0;
+  if (p === 'meio periodo' || p === 'meio-periodo') return Math.round((d / 2) * 100) / 100;
+
+  const h = parseMoney(hnorm);
+  if (!(h > 0)) return 0;
+  const base = d * (Math.min(h, 8) / 8);
+  const extraHoras = normalizeText(vinculo) === 'informal' ? 0 : Math.max(0, parseMoney(hextra));
+  const extra = extraHoras * (d / 8) * 1.5;
+  return Math.round((base + extra) * 100) / 100;
+};
+window.calcularTotalPresenca = calcularTotalPresenca;
 
 const normalizePgtoStatus = (status) => {
   const s = normalizeText(status);
@@ -452,10 +489,11 @@ const getPresencaCusto = (p) => {
   if (!(diariaGravada > 0)) return 0;
   if (presenca === 'meio periodo' || presenca === 'meio-periodo') return diariaGravada / 2;
 
+  // Registro legado sem status/horas: preserva o valor cheio da diária.
   const hnorm = parseMoney(p.hnorm);
-  const hextra = parseMoney(p.hextra);
-  const valorHora = hnorm > 0 ? diariaGravada / hnorm : 0;
-  return hnorm > 0 ? diariaGravada + (hextra * valorHora * 1.5) : diariaGravada;
+  if (!p.presenca && !(hnorm > 0)) return diariaGravada;
+
+  return calcularTotalPresenca(diariaGravada, p.presenca, p.hnorm, p.hextra, p.vinculo);
 };
 
 function buildFinanceDateFilter(options = {}) {
@@ -732,6 +770,42 @@ const buildOrcamentoBoard = (db, options = {}) => {
     outrosPorEtapa.set(e.etapa, outro);
   });
 
+  // Adiantamentos a empreiteiros (lançamentos manuais sem serviço vinculado):
+  // aparecem na linha do orçamento do empreiteiro e somam ao valor pago.
+  // Se o pago total passar do previsto da linha, o excedente é sinalizado.
+  const adiantamentoPorBenef = new Map();
+  const benefsNoOrcamento = new Set(budget.map(o => normalizeText(o.empreiteiro)).filter(Boolean));
+  (safeDb.financeiro || []).forEach(f => {
+    if (!f || String(f.serviceId || '') !== '') return;
+    if (normalizeText(f.tipo) !== 'adiantamento') return;
+    const status = normalizePgtoStatus(f.status);
+    if (status !== 'Pago' && status !== 'Parcial') return;
+    if (obra && f.obra && f.obra !== obra) return;
+    const valor = status === 'Parcial'
+      ? parseMoney(f.valpago)
+      : (parseMoney(f.valpago) || parseMoney(f.real) || parseMoney(f.prev));
+    if (!(valor > 0)) return;
+    const nomeBenef = f.forn || '';
+    let nomeTrab = '';
+    if (f.trab) {
+      const t = (safeDb.trabalhadores || []).find(x => x && String(x.cod) === String(f.trab));
+      if (t && t.nome) nomeTrab = t.nome;
+    }
+    // Prefere o nome que realmente existe no orçamento (trabalhador ou beneficiário).
+    const chave = [nomeTrab, nomeBenef].map(normalizeText)
+      .find(k => k && benefsNoOrcamento.has(k))
+      || normalizeText(nomeTrab || nomeBenef);
+    if (!chave) return;
+    adiantamentoPorBenef.set(chave, (adiantamentoPorBenef.get(chave) || 0) + valor);
+  });
+  const restanteAdiant = new Map(adiantamentoPorBenef);
+  // Última linha de cada empreiteiro recebe a sobra para o excesso aparecer.
+  const ultimaLinhaDoBenef = new Map();
+  budget.forEach(o => {
+    const k = normalizeText(o.empreiteiro);
+    if (k) ultimaLinhaDoBenef.set(k, o._idx);
+  });
+
   const linhas = budget.map(o => {
     const key = budgetServiceKey(o);
     const medido = medidoPorChave.get(key);
@@ -740,6 +814,23 @@ const buildOrcamentoBoard = (db, options = {}) => {
     const qtd = parseMoney(o.qtd);
     const vtotal = parseMoney(o.vtotal);
     const sid = String(o.id || key);
+    const pagoDireto = pagoPorServico.get(sid) || 0;
+
+    // Consome o adiantamento desta linha antes de passar à próxima do mesmo
+    // empreiteiro; na última, a sobra inteira vira excesso.
+    const benefKey = normalizeText(o.empreiteiro);
+    let adiantamento = 0;
+    const restante = benefKey ? (restanteAdiant.get(benefKey) || 0) : 0;
+    if (restante > 0) {
+      if (ultimaLinhaDoBenef.get(benefKey) === o._idx) {
+        adiantamento = restante;
+      } else {
+        adiantamento = Math.min(restante, Math.max(0, vtotal - pagoDireto));
+      }
+      restanteAdiant.set(benefKey, restante - adiantamento);
+    }
+    const pago = pagoDireto + adiantamento;
+
     return {
       ...o,
       id: sid,
@@ -749,10 +840,40 @@ const buildOrcamentoBoard = (db, options = {}) => {
       medidoValor,
       saldo: qtd - medidoQtd,
       pct: qtd > 0 ? (medidoQtd / qtd) * 100 : null,
-      pago: pagoPorServico.get(sid) || 0,
+      pago,
+      pagoDireto,
+      adiantamento,
+      excesso: Math.max(0, pago - vtotal),
       aPagar: aPagarPorServico.get(sid) || 0,
       diferenca: vtotal - medidoValor
     };
+  });
+
+  // Resumo por empreiteiro: pago (inclui adiantamento) x produção medida x
+  // orçado. Quando pago > medido, o excedente é adiantamento a compensar nas
+  // próximas medições (ou erro de lançamento a corrigir).
+  const porBenefResumo = new Map();
+  linhas.forEach(l => {
+    const k = normalizeText(l.empreiteiro);
+    if (!k) return;
+    const agg = porBenefResumo.get(k) || { empreiteiro: l.empreiteiro, pago: 0, medido: 0, orcado: 0 };
+    agg.pago += parseMoney(l.pago);
+    agg.medido += parseMoney(l.medidoValor);
+    agg.orcado += parseMoney(l.vtotal);
+    porBenefResumo.set(k, agg);
+  });
+  porBenefResumo.forEach(agg => {
+    agg.aCompensar = Math.max(0, agg.pago - agg.medido);
+    agg.excessoOrcamento = Math.max(0, agg.pago - agg.orcado);
+  });
+  const primeiraLinhaDoBenef = new Map();
+  linhas.forEach(l => {
+    const k = normalizeText(l.empreiteiro);
+    if (k && !primeiraLinhaDoBenef.has(k)) primeiraLinhaDoBenef.set(k, l._idx);
+  });
+  linhas.forEach(l => {
+    const k = normalizeText(l.empreiteiro);
+    if (k && primeiraLinhaDoBenef.get(k) === l._idx) l.resumoEmpreiteiro = porBenefResumo.get(k);
   });
 
   const gruposMap = new Map();
@@ -765,7 +886,7 @@ const buildOrcamentoBoard = (db, options = {}) => {
         subEtapa: o.subEtapa || '',
         servicos: [],
         semVinculo: null,
-        subtotais: { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0 }
+        subtotais: { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0, adiantamento: 0, excesso: 0 }
       });
     }
     const g = gruposMap.get(gk);
@@ -776,6 +897,8 @@ const buildOrcamentoBoard = (db, options = {}) => {
     g.subtotais.medido += parseMoney(o.medidoValor);
     g.subtotais.pago += parseMoney(o.pago);
     g.subtotais.aPagar += parseMoney(o.aPagar);
+    g.subtotais.adiantamento += parseMoney(o.adiantamento);
+    g.subtotais.excesso += parseMoney(o.excesso);
   });
 
   const grupos = [...gruposMap.values()].sort((a, b) =>
@@ -800,9 +923,9 @@ const buildOrcamentoBoard = (db, options = {}) => {
   const totais = grupos.reduce((acc, g) => {
     Object.keys(acc).forEach(k => { acc[k] += parseMoney(g.subtotais[k]); });
     return acc;
-  }, { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0 });
+  }, { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0, adiantamento: 0, excesso: 0 });
 
-  return { obra, grupos, linhas, totais };
+  return { obra, grupos, linhas, totais, resumoEmpreiteiros: [...porBenefResumo.values()] };
 };
 
 window.buildOrcamentoBoard = buildOrcamentoBoard;
@@ -914,9 +1037,10 @@ function getPeriodoOptions(options = {}) {
   const day = startOfWeek.getDay();
   const diff = day === 0 ? 6 : day - 1;
   startOfWeek.setDate(reference.getDate() - diff);
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   return {
-    dataInicio: startOfWeek.toISOString().split('T')[0],
-    dataFim: reference.toISOString().split('T')[0]
+    dataInicio: iso(startOfWeek),
+    dataFim: iso(reference)
   };
 }
 
@@ -1592,12 +1716,15 @@ window.safeSetInner = safeSetInner;
 
 const autoBindTableLabels = function(tbody) {
   try {
+    if (!tbody || typeof tbody.closest !== 'function') return;
     const table = tbody.closest('table');
     if (!table) return;
     const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
     if (!headers.length) return;
     Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+      if (tr.classList && tr.classList.contains('group-header')) return;
       Array.from(tr.children).forEach((td, i) => {
+        if (td.hasAttribute('colspan')) return;
         if (headers[i] && !td.hasAttribute('data-label')) {
           td.setAttribute('data-label', headers[i]);
         }
@@ -1609,6 +1736,57 @@ const autoBindTableLabels = function(tbody) {
 };
 
 window.autoBindTableLabels = autoBindTableLabels;
+
+// Garante data-label em toda tabela, inclusive nas renderizadas com innerHTML
+// direto (sem passar por safeSetInner), para os cards mobile não ficarem sem rótulo.
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+  const _labelObserver = new MutationObserver(function(mutations) {
+    const pendentes = new Set();
+    mutations.forEach(function(m) {
+      Array.from(m.addedNodes || []).forEach(function(node) {
+        if (!node || node.nodeType !== 1) return;
+        const tbody = node.tagName === 'TBODY' ? node : (node.closest ? node.closest('tbody') : null);
+        if (tbody) pendentes.add(tbody);
+      });
+    });
+    pendentes.forEach(function(tbody) { autoBindTableLabels(tbody); });
+  });
+  const iniciarLabelObserver = function() {
+    _labelObserver.observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.body) iniciarLabelObserver();
+  else document.addEventListener('DOMContentLoaded', iniciarLabelObserver);
+}
+
+// Valida um campo obrigatório: marca o campo, mostra a mensagem inline e um toast.
+// Retorna true quando o campo está preenchido.
+const exigir = function(id, mensagem) {
+  const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+  if (!el) return true;
+  const valor = String(el.value == null ? '' : el.value).trim();
+  if (valor) {
+    el.classList.remove('is-invalid');
+    el.removeAttribute('aria-invalid');
+    return true;
+  }
+  el.classList.add('is-invalid');
+  el.setAttribute('aria-invalid', 'true');
+  try { el.focus(); } catch (e) {}
+  if (typeof toast === 'function') toast(mensagem || 'Preencha os campos obrigatórios.', 'error');
+  return false;
+};
+
+window.exigir = exigir;
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', function(e) {
+    const el = e.target;
+    if (el && el.classList && el.classList.contains('is-invalid')) {
+      el.classList.remove('is-invalid');
+      el.removeAttribute('aria-invalid');
+    }
+  }, true);
+}
 
 const safeSetText = function(id, text) {
   const el = document.getElementById(id);

@@ -15,6 +15,7 @@ const os = require('os');
 const crypto = require('crypto');
 
 const { detectarEtapas } = require('./whatsapp/obra-etapas');
+const { perguntarObra, resolverEscolhaObra } = require('./whatsapp/obra-pendente');
 const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado } = require('./whatsapp_auth');
 const { getStorage } = require('firebase-admin/storage');
 const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
@@ -274,7 +275,15 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     let dados = null;
     let usarGPT = true;
 
-    if (isTextoCurto) {
+    // Continuação de "em qual obra?" respondida com número/nome da obra.
+    const pendente = await resolverEscolhaObra({ db, tenantId, from, txt });
+    if (pendente) {
+      if (pendente.cancelado) { await responder(phoneId, 'Ok, cancelei o lançamento.'); return; }
+      if (pendente.aviso) { await responder(phoneId, pendente.aviso); return; }
+      dados = pendente.dados;
+    }
+
+    if (isTextoCurto && !dados) {
       const matchTarefa = txt.replace(/^(TAREFA| TAREFAS?)\s*-?\s*/i, '').trim();
       const matchPonto = txt
         .replace(/^(PONTO|PRESENÇA|ENTRADA|SAÍDA|FALTA)\s*/i, '')
@@ -312,6 +321,26 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       } else if (txtUpper.includes('TAREFA') || txtUpper === 'LISTA' || txtUpper === 'MENU') {
         dados = { intencao: 'consultar' };
         usarGPT = false;
+      } else if (/\btrabalhador(?:a)?\b/i.test(txt) && /\b(adicionar|adiciona|incluir|inclui|cadastrar|cadastra|novo|nova|criar|cria)\b/i.test(txt)) {
+        // "adicionar trabalhador <nome> [como <função>] [na obra <obra>]"
+        let resto = txt.replace(/^[\s\S]*?\btrabalhador(?:a)?\b\s*[-:]?\s*/i, '').trim();
+        let obraNome = null;
+        const mObra = resto.match(/\s*(?:\b(?:na|da|em|para a|pra)\s+)?\bobra\s+(.+)$/i);
+        if (mObra) { obraNome = mObra[1].trim(); resto = resto.slice(0, mObra.index).trim(); }
+        let funcao = '';
+        const mFuncao = resto.match(/\s*\b(?:como|fun[cç][aã]o[:\s])\s+(.+)$/i);
+        if (mFuncao) { funcao = mFuncao[1].trim(); resto = resto.slice(0, mFuncao.index).trim(); }
+        let nome = resto
+          .replace(/^(?:um|uma|o|a|de|chamado|chamada)\s+/i, '')
+          .replace(/[,;.]+$/, '')
+          .trim();
+        // "Maria, servente" → nome Maria, função servente.
+        if (!funcao && nome.includes(',')) {
+          const partes = nome.split(',').map(p => p.trim()).filter(Boolean);
+          if (partes.length > 1) { nome = partes[0]; funcao = partes.slice(1).join(', '); }
+        }
+        dados = { intencao: 'cadastrar_trabalhador', trabalhador: { nome, funcao, obra_nome: obraNome } };
+        usarGPT = false;
       } else {
         const etapas = detectarEtapas(txt);
         if (etapas.length > 0) {
@@ -326,7 +355,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     if (!dados) {
       const prompt = `Você é um assistente de gestão de obras. Extraia as informações da mensagem para o seguinte formato JSON:
       { 
-        "intencao": "lancar_ponto" | "criar_tarefa" | "consultar", 
+        "intencao": "lancar_ponto" | "criar_tarefa" | "cadastrar_trabalhador" | "consultar", 
         "ponto": { 
           "trabalhadores": ["Nomes mencionados"], 
           "presenca": "Presente" | "Falta" | "Meio período", 
@@ -336,10 +365,19 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         "tarefa": { 
           "titulo": "Descrição clara da tarefa", 
           "obra_nome": "Nome da obra mencionado" 
-        } 
+        },
+        "trabalhador": {
+          "nome": "Nome do trabalhador",
+          "funcao": "Função/cargo mencionado (pedreiro, servente, etc.) ou vazio",
+          "obra_nome": "Nome da obra mencionado",
+          "diaria": 0
+        }
       }
       Instruções:
       - Se a mensagem for "Oi", "Bom dia", etc, intencao = "consultar".
+      - Se o usuário pedir para ADICIONAR/CADASTRAR/INCLUIR um trabalhador, funcionário, peão ou colaborador, intencao = "cadastrar_trabalhador" (NUNCA "criar_tarefa").
+      - Em "trabalhador teste", o nome do trabalhador é "teste" (a palavra após "trabalhador" é o nome).
+      - Use "criar_tarefa" apenas quando a mensagem descrever um serviço/atividade a executar (ex.: "fazer reboco no banheiro").
       - No campo "trabalhadores", se disser "toda a equipe", tente identificar se há nomes específicos ou use a frase.
       - Seja inteligente ao extrair o nome da obra, ignore preposições como "na", "da", "em".
       
@@ -361,8 +399,9 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       console.log(`🔍 Detecção local:`, JSON.stringify(dados));
     }
 
+    let obrasAtivasDaBusca = [];
     const buscarObra = async () => {
-      const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome;
+      const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome || dados.trabalhador?.obra_nome;
 
       const obrasSnap = await db.ref(`tenants/${tenantId}/obras`).once('value');
       console.log(`🔍 DB path: tenants/${tenantId}/obras`);
@@ -373,6 +412,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const listaAtivas = listaObras.filter(o => o && (
         ['ativa', 'em andamento', 'planejada', 'execucao'].includes(norm(o.status))
       ));
+      obrasAtivasDaBusca = listaAtivas;
 
       // Sem obra na mensagem: assume a única obra ativa; com várias, pede o nome.
       if (!nomeOuId || nomeOuId === 'nao_informada') {
@@ -405,6 +445,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const obraMatch = await buscarObra();
       if (!obraMatch) {
         const alvo = dados.tarefa?.obra_nome;
+        if (obrasAtivasDaBusca.length > 1) {
+          const pergunta = await perguntarObra({ db, tenantId, from, dados, obras: obrasAtivasDaBusca });
+          await responder(phoneId, pergunta);
+          return;
+        }
         const motivo = alvo ? `Obra "${alvo}" não encontrada.` : 'Não identifiquei a obra.';
         await responder(phoneId, `${motivo}\nEnvie: TAREFA <Obra> - <descrição>`);
         return;
@@ -446,10 +491,80 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const msgSucesso = `🎯 *Tarefa Registrada!* \n\n📋 *O que:* ${dados.tarefa.titulo}\n🏗️ *Obra:* ${obraMatch.nome.trim()}${etapaInfo}\n\nJá está no painel! ✅`;
       await responder(phoneId, msgSucesso);
 
+    } else if (dados.intencao === 'cadastrar_trabalhador') {
+      const nome = String(dados.trabalhador?.nome || '').trim();
+      if (!nome) {
+        await responder(phoneId, '👷 Qual o nome do trabalhador?\nEnvie: TRABALHADOR <nome> [como <função>] [na obra <obra>]');
+        return;
+      }
+      const obraMatch = await buscarObra();
+      if (dados.trabalhador?.obra_nome && !obraMatch) {
+        await responder(phoneId, `Obra "${dados.trabalhador.obra_nome}" não encontrada.`);
+        return;
+      }
+      const gateEscrita = await podeRegistrarEscrita(db, tenantId, user, obraMatch?.cod);
+      if (!gateEscrita.ok) {
+        await responder(phoneId, gateEscrita.motivo === 'obra_fora_do_escopo'
+          ? '⚠️ A ação foi bloqueada: a obra informada está fora do seu escopo de acesso.'
+          : '⚠️ A ação foi bloqueada pelo segurança do bot. Fale com o administrador.');
+        return;
+      }
+      // Cadastro de pessoas é sensível: no painel papéis de canteiro pedem aprovação.
+      // No bot só administradores gravam direto; os demais usam o painel.
+      const papelCadastro = String(user?.papelRole || user?.role || '').toLowerCase();
+      if (!['admin', 'super_admin'].includes(papelCadastro)) {
+        await responder(phoneId, '⚠️ O cadastro de trabalhador via WhatsApp exige administrador. Peça ao admin ou solicite pelo painel.');
+        return;
+      }
+      const trabRef = db.ref(`tenants/${tenantId}/trabalhadores`);
+      const trabSnap = await trabRef.once('value');
+      const listaTrabalhadores = Array.isArray(trabSnap.val()) ? trabSnap.val() : Object.values(trabSnap.val() || {});
+      const existente = listaTrabalhadores.find(t => t && norm(t.nome) === norm(nome));
+      if (existente) {
+        await responder(phoneId, `⚠️ *${existente.nome}* já está cadastrado (${existente.cod || 'sem código'}).`);
+        return;
+      }
+      // Presença e financeiro guardam o código do trabalhador mesmo depois da
+      // exclusão: reaproveitar um código herdaria saldos do cadastro antigo.
+      const codigosUsados = new Set(listaTrabalhadores.map(t => String(t?.cod || '')));
+      for (const caminho of [`tenants/${tenantId}/presenca`, `tenants/${tenantId}/financeiro`]) {
+        const snap = await db.ref(caminho).once('value');
+        const regs = snap.val() || [];
+        (Array.isArray(regs) ? regs : Object.values(regs)).forEach(r => {
+          if (r && r.trab) codigosUsados.add(String(r.trab));
+        });
+      }
+      let sequencia = listaTrabalhadores.length + 1;
+      while (codigosUsados.has(`TR${String(sequencia).padStart(3, '0')}`)) sequencia++;
+      const cod = `TR${String(sequencia).padStart(3, '0')}`;
+      const novoTrabalhador = {
+        cod, nome,
+        cpf: '',
+        funcao: String(dados.trabalhador?.funcao || '').trim(),
+        vinculo: 'Informal',
+        equipe: '',
+        obras: obraMatch ? String(obraMatch.cod || obraMatch._id || '') : '',
+        diaria: Number(dados.trabalhador?.diaria) || 0,
+        pgto: '', pixtipo: '', pixkey: '', contato: '',
+        status: 'Ativo',
+        admissao: dataHojeBR,
+        endereco: '', cidade: '', foto: null,
+        origem: 'WhatsApp',
+        criadoPor: user?.nome || 'WhatsApp'
+      };
+      listaTrabalhadores.push(novoTrabalhador);
+      await trabRef.set(listaTrabalhadores);
+      await responder(phoneId, `👷 *Trabalhador cadastrado!*\n\n📌 *${nome}*\n🆔 ${cod}${novoTrabalhador.funcao ? `\n🔧 ${novoTrabalhador.funcao}` : ''}${obraMatch ? `\n🏗️ Obra: ${obraMatch.nome.trim()}` : ''}\n\nJá está no painel! ✅`);
+
     } else if (dados.intencao === 'lancar_ponto') {
       const obraMatch = await buscarObra();
       if (!obraMatch) {
         const alvo = dados.ponto?.obra_nome;
+        if (obrasAtivasDaBusca.length > 1) {
+          const pergunta = await perguntarObra({ db, tenantId, from, dados, obras: obrasAtivasDaBusca });
+          await responder(phoneId, pergunta);
+          return;
+        }
         const motivo = alvo ? `Obra "${alvo}" não identificada.` : 'Não identifiquei a obra.';
         await responder(phoneId, `${motivo}\nEnvie: PONTO <Obra> - <nome> Presente`);
         return;

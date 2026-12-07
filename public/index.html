@@ -28,7 +28,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
 
   <!-- CSS local: substitui Tailwind CDN e não depende de hosts bloqueados -->
-  <link rel="stylesheet" href="css/landing.css?v=20261203003">
+  <link rel="stylesheet" href="css/landing.css?v=20261206009">
 </head>
 <body class="bg-paper font-sans text-graphite-900 antialiased selection:bg-safety-500 selection:text-white">
 
@@ -49,7 +49,18 @@
     <div class="flex items-center gap-3">
       <a href="login" class="hidden sm:inline-flex h-10 px-4 items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors">Entrar</a>
       <a href="login?mode=signup" class="h-10 px-4 inline-flex items-center rounded-lg bg-safety-500 hover:bg-safety-600 text-white text-sm font-semibold shadow-md shadow-safety-500/20 transition-all">Testar grátis</a>
+      <button type="button" id="landing-menu-btn" class="landing-menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="landing-menu" onclick="toggleLandingMenu()">
+        <span class="material-symbols-outlined">menu</span>
+      </button>
     </div>
+  </div>
+  <div id="landing-menu" class="landing-mobile-menu" hidden>
+    <a href="#features">Funcionalidades</a>
+    <a href="#whatsapp">WhatsApp</a>
+    <a href="#precos">Planos</a>
+    <a href="#faq">FAQ</a>
+    <a href="#depoimentos">Depoimentos</a>
+    <a href="login">Entrar</a>
   </div>
 </header>
 
@@ -97,7 +108,7 @@
             <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
           </div>
         </div>
-        <div class="mt-4 grid grid-cols-3 gap-3">
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
             <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Obras ativas</p>
             <p class="font-display text-2xl font-extrabold text-graphite-900 mt-1">8</p>
@@ -145,7 +156,7 @@
           <div class="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium"><span class="material-symbols-outlined">check_circle</span>Registrado em Presença e Almoços</div>
         </div>
         <div id="hero-evidence" class="hidden md:block shrink-0 w-44 rounded-xl bg-white shadow-xl shadow-black/30 p-2 rotate-2 border border-slate-100">
-          <div class="evidence-tile w-full aspect-[4/3] rounded-lg" role="img" aria-label="Evidência fotográfica da obra"><span class="material-symbols-outlined">photo_camera</span></div>
+          <div class="evidence-tile w-full aspect-[4/3] rounded-lg" aria-hidden="true"><span class="material-symbols-outlined">photo_camera</span></div>
           <p class="text-[11px] font-semibold text-graphite-900 mt-1.5 px-1">Evidências com marca d'água</p>
           <p class="text-[10px] text-slate-500 px-1 pb-1">Fotos datadas e organizadas por obra</p>
         </div>
@@ -218,8 +229,8 @@
           <p class="mt-2 text-sm text-slate-600 leading-relaxed">Fotos datadas com marca d&apos;água, organizadas por tarefa e obra, prontas para o cliente e auditoria.</p>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <div class="evidence-tile aspect-square rounded-xl border border-slate-100 shadow-sm" role="img" aria-label="Registro fotográfico da obra"><span class="material-symbols-outlined">photo_camera</span></div>
-          <div class="evidence-tile aspect-square rounded-xl border border-slate-100 shadow-sm" role="img" aria-label="Registro fotográfico da obra"><span class="material-symbols-outlined">description</span></div>
+          <div class="evidence-tile aspect-square rounded-xl border border-slate-100 shadow-sm" aria-hidden="true"><span class="material-symbols-outlined">photo_camera</span></div>
+          <div class="evidence-tile aspect-square rounded-xl border border-slate-100 shadow-sm" aria-hidden="true"><span class="material-symbols-outlined">description</span></div>
         </div>
       </div>
     </div>
@@ -568,9 +579,9 @@
 </footer>
 
 <!-- Scripts Core -->
-<script src="js/slug.js?v=20261124003"></script>
-<script src="js/plan_features.js?v=20261202001"></script>
-<script src="js/plans.js?v=20261203001"></script>
+<script src="js/slug.js?v=20261206009"></script>
+<script src="js/plan_features.js?v=20261206009"></script>
+<script src="js/plans.js?v=20261206009"></script>
 <script>
 (function() {
   var slug = document.getElementById('slug');
@@ -617,6 +628,25 @@
     });
   }
 })();
+</script>
+<script>
+function toggleLandingMenu() {
+  var menu = document.getElementById('landing-menu');
+  var btn = document.getElementById('landing-menu-btn');
+  if (!menu || !btn) return;
+  var abrir = menu.hasAttribute('hidden');
+  if (abrir) menu.removeAttribute('hidden'); else menu.setAttribute('hidden', '');
+  btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+  btn.setAttribute('aria-label', abrir ? 'Fechar menu' : 'Abrir menu');
+}
+document.querySelectorAll('#landing-menu a').forEach(function(a) {
+  a.addEventListener('click', function() {
+    var menu = document.getElementById('landing-menu');
+    var btn = document.getElementById('landing-menu-btn');
+    if (menu) menu.setAttribute('hidden', '');
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', 'Abrir menu'); }
+  });
+});
 </script>
 
 </body>
