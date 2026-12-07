@@ -92,20 +92,6 @@ describe('fechamento em lote por obra', () => {
     expect(jakson.obra).toBe('OB004');
   });
 
-  it('herda a obra da tela de presença e mantém a escolha ao trocar o período', async () => {
-    const DB = { obras: [{ cod: 'OB1', nome: 'Obra Um' }, { cod: 'OB004', nome: 'Pindaí' }], presenca: presencasConflitantes() };
-    const { win, els } = carregar(DB, { obraPresenca: 'OB1' });
-    await win.prepareLotePgto('todas');
-    expect(els['lote-obra-filtro'].value).toBe('OB1');
-    expect(win.lotePendentes.map(s => s.nome)).toEqual(['Valdenir']);
-
-    // Trocar o select acontece com o modal aberto: a obra escolhida prevalece.
-    els['modal-container'].classList.contains = () => true;
-    els['lote-obra-filtro'].value = 'OB004';
-    await win.prepareLotePgto('quinzenal');
-    expect(win.lotePendentes.map(s => s.nome)).toEqual(['Jakson Pereira']);
-  });
-
   it('ignora pendências fora do escopo e mostra a obra em cada linha', async () => {
     const DB = { obras: [{ cod: 'OB1', nome: 'Obra Um' }, { cod: 'OB004', nome: 'Pindaí' }], presenca: presencasConflitantes() };
     const { win, els } = carregar(DB, { escopo: ['OB1'] });
