@@ -4,8 +4,12 @@
 // material, recebimento, conferência, status e evidência — nada de preço,
 // fornecedor, PIX ou prazo.
 import { describe, it, expect, vi } from 'vitest';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const cacheBuster = require('../scripts/cache-buster.js');
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -108,7 +112,13 @@ describe('compras — segregação dos dados comerciais', () => {
 
 describe('compras — fiação no app e regras', () => {
   it('carrega o módulo com cache-bust e inicializa ao abrir a página', () => {
-    expect(appHtml).toContain('js/compras_ui.js?v=20261129001');
+    const verificado = cacheBuster.verifyHtml(
+      appHtml,
+      path.join(root, 'public/app.html'),
+      { publicRoot: path.join(root, 'public') }
+    );
+    expect(verificado.errors).toEqual([]);
+    expect(verificado.refs.some((ref) => ref.url === 'js/compras_ui.js')).toBe(true);
     expect(appSrc).toContain('window.prepareModalCompra(modalContent)');
     expect(appSrc).toContain('window.iniciarCompras()');
   });

@@ -1,8 +1,12 @@
 // Redesign do shell autenticado (header + sidebar) com a linguagem visual dos
 // exports UX Pilot. Garante que a camada visual não mexe nos handlers reais.
 import { describe, it, expect } from 'vitest';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const cacheBuster = require('../scripts/cache-buster.js');
 
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -44,10 +48,13 @@ describe('shell autenticado — redesign UX Pilot', () => {
   });
 
   it('mantém cache-busting consistente entre HTML e carregamento de páginas', () => {
-    expect(appJs).toContain("const HTML_CACHE_VERSION = '20261204002';");
-    expect(appHtml).toContain('css/app.css?v=20261204002');
-    expect(appHtml).toContain('js/app_core.js?v=20261204002');
-    expect(read('public/login.html')).toContain('js/data_core.js?v=20261129001');
-    expect(read('public/admin-login.html')).toContain('js/data_core.js?v=20261129001');
+    const result = cacheBuster.verifyReferences(
+      ['public/app.html', 'public/login.html', 'public/admin-login.html']
+        .map((rel) => path.join(root, rel)),
+      { publicRoot: path.join(root, 'public') }
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.refs.some((ref) => ref.url === 'js/app_core.js')).toBe(true);
+    expect(appJs).toContain('const HTML_CACHE_VERSION');
   });
 });

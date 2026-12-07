@@ -1,8 +1,12 @@
 // Marca d'água: texto = nome da empresa, com interruptores independentes para
 // o fundo do app e para relatórios/impressões (feature `relatorio.marca`).
 import { describe, it, expect, vi } from 'vitest';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const cacheBuster = require('../scripts/cache-buster.js');
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -197,9 +201,11 @@ describe('impressão', () => {
   });
 
   it('app e HTML servem a mesma versão de cache dos scripts', () => {
-    expect(app).toContain("const HTML_CACHE_VERSION = '20261204002';");
-    for (const html of ['public/app.html', 'public/login.html', 'public/admin-login.html']) {
-      expect(read(html)).toContain('?v=20261129001');
-    }
+    const result = cacheBuster.verifyReferences(
+      ['public/app.html', 'public/login.html', 'public/admin-login.html']
+        .map((rel) => path.join(root, rel)),
+      { publicRoot: path.join(root, 'public') }
+    );
+    expect(result.errors).toEqual([]);
   });
 });

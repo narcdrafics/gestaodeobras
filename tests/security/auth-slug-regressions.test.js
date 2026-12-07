@@ -1,8 +1,12 @@
 // Regressões do hardening de segurança que quebravam login e slug.
 // São testes de fonte porque o fluxo depende de Firebase Hosting/Auth em produção.
 import { describe, it, expect } from 'vitest';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const cacheBuster = require('../../scripts/cache-buster.js');
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -11,7 +15,6 @@ const auth = read('public/js/auth_core.js');
 const data = read('public/js/data_core.js');
 const firebaseJson = JSON.parse(read('firebase.json'));
 const wrangler = read('cloudflare-worker/wrangler.toml');
-const htmls = ['public/login.html', 'public/admin-login.html', 'public/app.html'].map(read);
 
 const cabecalho = (chave) => {
   const entry = firebaseJson.hosting.headers.find(h => h.headers.some(x => x.key === chave));
@@ -111,9 +114,14 @@ describe('deploy — headers, rotas e cache', () => {
   });
 
   it('as páginas de login e o app servem a mesma versão corrigida dos scripts', () => {
-    for (const html of htmls) {
-      expect(html).toContain('js/auth_core.js?v=20261129001');
-      expect(html).toContain('js/data_core.js?v=20261129001');
+    const result = cacheBuster.verifyReferences(
+      ['public/login.html', 'public/admin-login.html', 'public/app.html']
+        .map((rel) => path.join(root, rel)),
+      { publicRoot: path.join(root, 'public') }
+    );
+    expect(result.errors).toEqual([]);
+    for (const asset of ['js/auth_core.js', 'js/data_core.js']) {
+      expect(result.refs.some((ref) => ref.url === asset)).toBe(true);
     }
   });
 
