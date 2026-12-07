@@ -652,7 +652,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261206003';
+const HTML_CACHE_VERSION = '20261206007';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -4454,7 +4454,7 @@ function renderOrcamento() {
           <td class="num">${fmt(o.vunit)}</td>
           <td class="num">${fmt(o.vtotal)}</td>
           <td class="num">${fmt(o.medidoValor)}<small class="orc-med-qtd">${o.medidoQtd || 0} ${orcEsc(o.unid || '')}</small></td>
-          <td class="num">${fmt(o.pago)}</td>
+          <td class="num">${fmt(o.pago)}${o.adiantamento ? `<small class="orc-med-qtd">adiant. ${fmt(o.adiantamento)}</small>` : ''}${o.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(o.excesso)}</small>` : ''}</td>
           <td class="num">${fmt(o.aPagar)}</td>
           <td>${orcPct(o.pct)}</td>
           <td>
@@ -4470,7 +4470,7 @@ function renderOrcamento() {
       const subtotal = `<tr class="orc-subtotal" data-orc-group="${gk}">
         <td colspan="4">Subtotal ${orcEsc(g.etapa || 'Sem etapa')}${g.subEtapa ? ` · ${orcEsc(g.subEtapa)}` : ''}</td>
         <td class="num">${st.qtd}</td><td></td><td class="num">${fmt(st.prev)}</td>
-        <td class="num">${fmt(st.medido)}</td><td class="num">${fmt(st.pago)}</td><td class="num">${fmt(st.aPagar)}</td>
+        <td class="num">${fmt(st.medido)}</td><td class="num">${fmt(st.pago)}${st.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(st.excesso)}</small>` : ''}</td><td class="num">${fmt(st.aPagar)}</td>
         <td colspan="2"></td>
       </tr>`;
       return head + linhas + semVinculo + subtotal;
@@ -8823,19 +8823,25 @@ async function saveFinanceiro() {
 
   // Destino do valor: trabalhador cadastrado (código) ou empreiteiro do
   // orçamento (casado por nome). Sem seleção, tenta casar pelo beneficiário.
-  const destinoSel = document.getElementById('fn-destino');
-  const destinoVal = destinoSel ? destinoSel.value || '' : '';
-  let trabCod = '';
-  if (destinoVal.startsWith('trab:')) trabCod = destinoVal.slice(5);
-  else if (destinoVal.startsWith('emp:')) {
-    const alvo = destinoVal.slice(4);
-    const t = (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(alvo));
-    if (t) trabCod = t.cod;
-  }
   const fornDigitado = document.getElementById('fn-forn').value;
-  if (!trabCod && fornDigitado) {
-    const t = (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(fornDigitado));
-    if (t) trabCod = t.cod;
+  let trabCod = '';
+  try {
+    const destinoSel = document.getElementById('fn-destino');
+    const destinoVal = destinoSel ? destinoSel.value || '' : '';
+    if (destinoVal.startsWith('trab:')) trabCod = destinoVal.slice(5);
+    else if (destinoVal.startsWith('emp:')) {
+      const alvo = destinoVal.slice(4);
+      const t = (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(alvo));
+      if (t) trabCod = t.cod;
+    }
+    if (!trabCod && fornDigitado) {
+      const t = (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(fornDigitado));
+      if (t) trabCod = t.cod;
+    }
+  } catch (e) {
+    // O vínculo é opcional: nunca impede o salvamento do lançamento.
+    console.warn('[financeiro] destino do valor ignorado:', e);
+    trabCod = '';
   }
 
   const data = {
