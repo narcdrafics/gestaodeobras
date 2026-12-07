@@ -4459,7 +4459,7 @@ function renderOrcamento() {
           <td data-label="Vl. Unit." class="num">${fmt(o.vunit)}</td>
           <td data-label="Previsto" class="num">${fmt(o.vtotal)}</td>
           <td data-label="Medido" class="num">${fmt(o.medidoValor)}<small class="orc-med-qtd">${o.medidoQtd || 0} ${orcEsc(o.unid || '')}</small></td>
-          <td data-label="Pago" class="num">${fmt(o.pago)}${o.adiantamento ? `<small class="orc-med-qtd">adiant. ${fmt(o.adiantamento)}</small>` : ''}${o.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(o.excesso)}</small>` : ''}</td>
+          <td data-label="Pago" class="num">${fmt(o.pago)}${o.adiantamento ? `<small class="orc-med-qtd">adiant. ${fmt(o.adiantamento)}</small>` : ''}${o.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(o.excesso)}</small>` : ''}${o.resumoEmpreiteiro && o.resumoEmpreiteiro.aCompensar > 0 ? `<small class="orc-compensar" title="Pago (com adiantamentos) acima da produção medida">A compensar ${fmt(o.resumoEmpreiteiro.aCompensar)}</small>` : ''}</td>
           <td data-label="A pagar" class="num">${fmt(o.aPagar)}</td>
           <td data-label="% exec.">${orcPct(o.pct)}</td>
           <td>
