@@ -8891,9 +8891,11 @@ async function saveFinanceiro() {
   // orçamento (casado por nome). Sem seleção, tenta casar pelo beneficiário.
   const fornDigitado = document.getElementById('fn-forn').value;
   let trabCod = '';
+  let destinoSalvo = '';
   try {
     const destinoSel = document.getElementById('fn-destino');
     const destinoVal = destinoSel ? destinoSel.value || '' : '';
+    destinoSalvo = destinoVal;
     if (destinoVal.startsWith('trab:')) trabCod = destinoVal.slice(5);
     else if (destinoVal.startsWith('emp:')) {
       const alvo = destinoVal.slice(4);
@@ -8904,10 +8906,17 @@ async function saveFinanceiro() {
       const t = (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(fornDigitado));
       if (t) trabCod = t.cod;
     }
+    // Beneficiário digitado já é empreiteiro do orçamento: grava o vínculo.
+    if (!destinoSalvo && fornDigitado) {
+      const empMatch = [...new Set((DB.orcamento || []).map(o => o && o.empreiteiro).filter(Boolean))]
+        .find(n => normNome(n) === normNome(fornDigitado));
+      if (empMatch) destinoSalvo = 'emp:' + empMatch;
+    }
   } catch (e) {
     // O vínculo é opcional: nunca impede o salvamento do lançamento.
     console.warn('[financeiro] destino do valor ignorado:', e);
     trabCod = '';
+    destinoSalvo = '';
   }
 
   const data = {
@@ -8925,6 +8934,9 @@ async function saveFinanceiro() {
     obs: document.getElementById('fn-obs').value
   };
   if (trabCod) data.trab = trabCod;
+  // Guarda a escolha exata ("trab:TR001" / "emp:Edmilson") para reabrir o
+  // formulário com o mesmo destino mesmo sem cadastro de trabalhador.
+  if (destinoSalvo) data.destino = destinoSalvo;
 
   const editIdx = parseEditIdx(document.getElementById('fn-edit-idx').value);
 
@@ -8988,14 +9000,19 @@ async function editFinanceiro(idx) {
   setMoneyInput('fn-valpago', f.valpago);
   document.getElementById('fn-nf').value = f.nf || '';
   document.getElementById('fn-obs').value = f.obs || '';
-  // Destino do valor: código gravado ou casamento pelo beneficiário.
+  // Destino do valor: escolha gravada, código do trabalhador ou casamento
+  // pelo nome do beneficiário (trabalhador ou empreiteiro do orçamento).
   const destinoSel = document.getElementById('fn-destino');
   if (destinoSel) {
     popularDestinoFinanceiro();
-    const t = f.trab
-      ? (DB.trabalhadores || []).find(x => String(x.cod) === String(f.trab))
-      : (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(f.forn));
-    destinoSel.value = t ? 'trab:' + t.cod : '';
+    let desejado = f.destino || '';
+    if (!desejado) {
+      const t = f.trab
+        ? (DB.trabalhadores || []).find(x => String(x.cod) === String(f.trab))
+        : (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(f.forn));
+      desejado = t ? 'trab:' + t.cod : (f.forn ? 'emp:' + f.forn : '');
+    }
+    destinoSel.value = [...destinoSel.options].some(o => o.value === desejado) ? desejado : '';
   }
   calcFinDiff(); // Atualiza o campo Diferença ao abrir
   toggleParcial('fn'); // Mostra/oculta campo de valpago
