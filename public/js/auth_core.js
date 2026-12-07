@@ -129,6 +129,31 @@ function normalizeRole(role) {
 }
 window.normalizeRole = normalizeRole;
 
+// Fonte única das páginas bloqueadas por papel. Usada tanto para esconder o
+// menu quanto para o guarda de rotas (deep link / histórico).
+function paginasBloqueadasParaRole(role, user) {
+  const papel = normalizeRole(role);
+  const modulosRh = (papel === 'rh' && user && user.modulosPermitidos) ? user.modulosPermitidos : {};
+  if (papel === ROLE_ENCARREGADO) {
+    return ['obras', 'estoque', 'compras', 'financeiro', 'orcamento'];
+  }
+  if (papel === 'engenheiro') {
+    return ['trabalhadores', 'presenca', 'financeiro', 'orcamento'];
+  }
+  if (papel === 'rh') {
+    const paginaModulo = {
+      trabalhadores: 'funcionarios', presenca: 'presenca', almocos: 'almocos',
+      tarefas: 'tarefas', obras: 'obras', medicao: 'medicao', estoque: 'estoque',
+      compras: 'compras', financeiro: 'financeiro', orcamento: 'orcamento'
+    };
+    return Object.entries(paginaModulo)
+      .filter(([, modulo]) => modulosRh[modulo] !== true)
+      .map(([pagina]) => pagina);
+  }
+  return [];
+}
+window.paginasBloqueadasParaRole = paginasBloqueadasParaRole;
+
 /** Campos exclusivos do RH que precisam acompanhar a sessão. */
 function camposRhSessao(dados, role) {
   if (role !== 'rh') return {};
@@ -768,23 +793,10 @@ function setRestrictions(user) {
     });
   }
 
-  let hidePages = [];
+  let hidePages = paginasBloqueadasParaRole(role, user);
   if (role === ROLE_ENCARREGADO) {
-    hidePages = ['obras', 'estoque', 'compras', 'financeiro', 'orcamento'];
     const impBtn = document.getElementById('import-file');
     if (impBtn?.parentElement) impBtn.parentElement.style.display = 'none';
-  } else if (role === 'engenheiro') {
-    hidePages = ['trabalhadores', 'presenca', 'financeiro', 'orcamento'];
-  } else if (role === 'rh') {
-    // RH enxerga apenas os módulos marcados pelo admin no cadastro do usuário.
-    const paginaModulo = {
-      trabalhadores: 'funcionarios', presenca: 'presenca', almocos: 'almocos',
-      tarefas: 'tarefas', obras: 'obras', medicao: 'medicao', estoque: 'estoque',
-      compras: 'compras', financeiro: 'financeiro', orcamento: 'orcamento'
-    };
-    hidePages = Object.entries(paginaModulo)
-      .filter(([, modulo]) => modulosRh[modulo] !== true)
-      .map(([pagina]) => pagina);
   }
 
   hidePages.forEach(p => {
@@ -804,7 +816,20 @@ function setRestrictions(user) {
     const userStr = sessionStorage.getItem('gestaoUser');
     const activeUser = userStr ? JSON.parse(userStr) : {};
 
-    if (activeUser.role === 'super_admin') {
+    // Deep link: restaura a página do hash (#/presenca) antes do default do papel.
+    const paginasConhecidas = ['hoje', 'dashboard', 'presenca', 'aprovacoes', 'obras', 'obra-detalhe',
+      'tarefas', 'trabalhadores', 'almocos', 'medicao', 'fotos', 'estoque', 'movEstoque', 'compras',
+      'orcamento', 'financeiro', 'relatorios', 'admin', 'super_admin'];
+    const hashBruto = String(window.location.hash || '').replace(/^#\/?/, '').trim();
+    const paginaDoHash = hashBruto ? decodeURIComponent(hashBruto.split(/[?&]/)[0]) : '';
+    const bloqueadas = paginasBloqueadasParaRole(activeUser.role, activeUser);
+    const paginaInicialValida = paginaDoHash
+      && paginasConhecidas.includes(paginaDoHash)
+      && !bloqueadas.includes(paginaDoHash);
+
+    if (paginaInicialValida) {
+      showPage(paginaDoHash);
+    } else if (activeUser.role === 'super_admin') {
       showPage('super_admin');
     } else if (normalizeRole(activeUser.role) === ROLE_ENCARREGADO) {
       showPage('hoje');

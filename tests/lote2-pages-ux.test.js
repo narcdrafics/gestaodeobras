@@ -154,7 +154,7 @@ describe('LOTE 2 — renderização com dados reais', () => {
     document.body.innerHTML = paginas.trabalhadores;
     const codigo = slice('// ==================== TRABALHADORES ====================',
       '// ==================== ALMOÇOS ====================');
-    const { renderTrabalhadores } = new Function(codigo + '\nreturn { renderTrabalhadores };')();
+    const { renderTrabalhadores } = new Function('getTodayBR', codigo + '\nreturn { renderTrabalhadores };')(() => '2026-11');
     renderTrabalhadores();
 
     const linhas = [...document.querySelectorAll('#trab-tbody tr')];

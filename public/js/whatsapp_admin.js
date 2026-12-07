@@ -151,6 +151,70 @@
     aviso.innerHTML = '';
   }
 
+  // ---- Vínculo número ↔ usuário ----
+  var WA_VINCULOS = [];
+
+  function renderUsuariosSelect() {
+    var sel = document.getElementById('wa-vinc-usuario');
+    if (!sel) return;
+    var usuarios = (typeof DB !== 'undefined' && DB && Array.isArray(DB.usuarios)) ? DB.usuarios : [];
+    var atual = sel.value;
+    var opcoes = usuarios.map(function (u) {
+      var email = String(u.email || u.username || '').trim().toLowerCase();
+      if (!email) return '';
+      return '<option value="' + esc(email) + '">' + esc((u.name || email) + ' · ' + email) + '</option>';
+    }).join('');
+    sel.innerHTML = opcoes || '<option value="">Nenhum usuário cadastrado</option>';
+    if (atual && opcoes.indexOf('value="' + atual + '"') !== -1) sel.value = atual;
+  }
+
+  function renderVinculos() {
+    var alvo = document.getElementById('wa-vinculos-lista');
+    if (!alvo) return;
+    if (!WA_VINCULOS.length) {
+      alvo.innerHTML = '<span style="font-size:12px;color:var(--text3)">Nenhum número vinculado a usuários.</span>';
+      return;
+    }
+    alvo.innerHTML = WA_VINCULOS.map(function (v) {
+      var quem = esc(v.nome ? v.nome + ' (' + v.email + ')' : v.email);
+      return '<span class="badge badge-gray" style="display:inline-flex;align-items:center;gap:8px;padding:6px 10px;font-size:12px;">' +
+        esc(v.formatado) + ' → ' + quem +
+        '<button type="button" data-email="' + esc(v.email) + '" onclick="whatsappVincularNumero(this.dataset.email, \'\')" ' +
+        'title="Desvincular" aria-label="Desvincular ' + esc(v.formatado) + '" ' +
+        'style="background:none;border:none;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0;">&times;</button>' +
+        '</span>';
+    }).join('');
+  }
+
+  async function carregarVinculos() {
+    try {
+      var dados = await chamarApi('whatsapp_vinculos', {});
+      WA_VINCULOS = Array.isArray(dados.vinculos) ? dados.vinculos : [];
+    } catch (err) {
+      WA_VINCULOS = [];
+    }
+    renderVinculos();
+  }
+
+  window.whatsappVincularNumero = async function whatsappVincularNumero(email, telefone) {
+    var sel = document.getElementById('wa-vinc-usuario');
+    var input = document.getElementById('wa-vinc-numero');
+    var alvoEmail = email || (sel && sel.value) || '';
+    var numero = telefone != null ? telefone : ((input && input.value) || '');
+    if (!alvoEmail) {
+      notificar('Escolha o usuário.', 'error');
+      return;
+    }
+    try {
+      await chamarApi('whatsapp_vincular', { email: alvoEmail, telefone: numero });
+      if (input) input.value = '';
+      notificar(numero ? 'Número vinculado ao usuário.' : 'Número desvinculado.', 'success');
+      await carregarVinculos();
+    } catch (err) {
+      notificar(err && err.message ? err.message : 'Não foi possível vincular o número.', 'error');
+    }
+  };
+
   function renderLinkBot() {
     var link = document.getElementById('wa-link-bot');
     if (!link) return;
@@ -237,6 +301,8 @@
     if (!WA_DIRTY) WA_NUMEROS = listaDoDB();
     renderLista();
     renderAviso();
+    renderUsuariosSelect();
+    carregarVinculos();
     renderLinkBot();
     if (WA_ULTIMO_RESULTADO) renderResultado(WA_ULTIMO_RESULTADO, false);
   };

@@ -11,7 +11,7 @@
 </script>
 
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Entrar — Obra Real</title>
   <meta name="theme-color" content="#0E1014">
 
@@ -102,13 +102,16 @@
     function togglePasswordVisibility() {
       const input = document.getElementById('auth-pass');
       const icon = document.getElementById('toggle-pass-icon');
+      const btn = document.querySelector('button[aria-label="Mostrar senha"]');
       if (input) {
         if (input.type === 'password') {
           input.type = 'text';
           if (icon) icon.className = 'material-symbols-outlined md-16'; icon.textContent = 'visibility_off';
+          if (btn) btn.setAttribute('aria-pressed', 'true');
         } else {
           input.type = 'password';
           if (icon) icon.className = 'material-symbols-outlined md-16'; icon.textContent = 'visibility';
+          if (btn) btn.setAttribute('aria-pressed', 'false');
         }
       }
     }
@@ -232,7 +235,7 @@
               <div class="relative">
                 <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">lock</span>
                 <input id="auth-pass" type="password" placeholder="••••••••" required class="w-full h-11 pl-10 pr-10 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-safety-500/30 focus:border-safety-500">
-                <button type="button" onclick="togglePasswordVisibility()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-graphite-900 p-1">
+                <button type="button" onclick="togglePasswordVisibility()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-graphite-900 p-1" aria-label="Mostrar senha" aria-pressed="false">
                   <span id="toggle-pass-icon" class="material-symbols-outlined md-16 text-sm">visibility</span>
                 </button>
               </div>

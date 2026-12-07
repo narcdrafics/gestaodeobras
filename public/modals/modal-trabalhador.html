@@ -2,30 +2,30 @@
     onclick="closeModal('modal-trabalhador')"><span class="material-symbols-outlined md-18">close</span></button></div>
 <input type="hidden" id="tr-idx" value="-1">
 <div class="form-grid">
-  <div class="form-group"><label class="form-label">Cód. *</label><input class="form-control" id="tr-cod"
-      placeholder="TR001"></div>
-  <div class="form-group"><label class="form-label">Nome Completo *</label><input class="form-control" id="tr-nome">
+  <div class="form-group"><label class="form-label" for="tr-cod">Cód. *</label><input class="form-control" id="tr-cod"
+      placeholder="TR001" required></div>
+  <div class="form-group"><label class="form-label" for="tr-nome">Nome Completo *</label><input class="form-control" id="tr-nome" required>
   </div>
-  <div class="form-group"><label class="form-label">CPF</label><input class="form-control" id="tr-cpf"
+  <div class="form-group"><label class="form-label" for="tr-cpf">CPF</label><input class="form-control" id="tr-cpf"
       placeholder="***.456.789-**"></div>
-  <div class="form-group"><label class="form-label">Função</label><input class="form-control" id="tr-funcao"
+  <div class="form-group"><label class="form-label" for="tr-funcao">Função</label><input class="form-control" id="tr-funcao"
       placeholder="Pedreiro"></div>
-  <div class="form-group"><label class="form-label">Vínculo</label>
+  <div class="form-group"><label class="form-label" for="tr-vinculo">Vínculo</label>
     <select class="form-control" id="tr-vinculo">
       <option>CLT</option>
       <option>Informal</option>
       <option>Empreiteiro</option>
     </select>
   </div>
-  <div class="form-group"><label class="form-label">Empreiteiro/Equipe</label><input class="form-control" id="tr-equipe"
+  <div class="form-group"><label class="form-label" for="tr-equipe">Empreiteiro/Equipe</label><input class="form-control" id="tr-equipe"
       placeholder="Própria"></div>
-  <div class="form-group"><label class="form-label">Obra(s)</label>
+  <div class="form-group"><label class="form-label" for="tr-obras">Obra(s)</label>
     <select class="form-control" id="tr-obras" multiple size="3" onchange="syncTrabObrasHint()"></select>
     <small class="form-hint" id="tr-obras-hint">Selecione uma ou mais obras (Ctrl/Cmd + clique).</small>
   </div>
-  <div class="form-group"><label class="form-label">Diária/Salário (R$)</label><input type="number" class="form-control"
+  <div class="form-group"><label class="form-label" for="tr-diaria">Diária/Salário (R$)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
       id="tr-diaria"></div>
-  <div class="form-group"><label class="form-label">Forma Pgto</label>
+  <div class="form-group"><label class="form-label" for="tr-pgto">Forma Pgto</label>
     <select class="form-control" id="tr-pgto">
       <option>PIX</option>
       <option>Dinheiro</option>
@@ -33,7 +33,7 @@
       <option>Boleto</option>
     </select>
   </div>
-  <div class="form-group"><label class="form-label">Tipo Chave PIX</label>
+  <div class="form-group"><label class="form-label" for="tr-pixtipo">Tipo Chave PIX</label>
     <select class="form-control" id="tr-pixtipo">
       <option value="cpf">CPF</option>
       <option value="email">E-mail</option>
@@ -41,31 +41,31 @@
       <option value="aleatoria">Chave Aleatória</option>
     </select>
   </div>
-  <div class="form-group"><label class="form-label">Chave PIX</label><input class="form-control" id="tr-pixkey"
+  <div class="form-group"><label class="form-label" for="tr-pixkey">Chave PIX</label><input class="form-control" id="tr-pixkey"
       placeholder="000.000.000-00 ou e-mail"></div>
-  <div class="form-group"><label class="form-label">Contato</label><input class="form-control" id="tr-contato"></div>
-  <div class="form-group"><label class="form-label">Status</label>
+  <div class="form-group"><label class="form-label" for="tr-contato">Contato</label><input class="form-control" id="tr-contato"></div>
+  <div class="form-group"><label class="form-label" for="tr-status">Status</label>
     <select class="form-control" id="tr-status">
       <option>Ativo</option>
       <option>Inativo</option>
       <option>Afastado</option>
     </select>
   </div>
-  <div class="form-group"><label class="form-label">Data Admissão</label><input type="date" class="form-control"
+  <div class="form-group"><label class="form-label" for="tr-admissao">Data Admissão</label><input type="date" class="form-control"
       id="tr-admissao"></div>
   <div class="form-group form-full">
-    <label class="form-label">Foto do Trabalhador</label>
+    <label class="form-label" for="tr-foto">Foto do Trabalhador</label>
     <input type="file" class="form-control" id="tr-foto" accept="image/*" capture="camera"
       onchange="handleFileUpload(this, 'tr-foto-preview', 'tr-foto-url')">
     <input type="hidden" id="tr-foto-url">
     <div id="tr-foto-preview" style="margin-top:10px; display:none"><img src=""
         style="width:100px; height:100px; object-fit:cover; border-radius:10px; border:1px solid var(--border)"></div>
   </div>
-  <div class="form-group form-full"><label class="form-label">Endereço Residencial</label><input class="form-control"
+  <div class="form-group form-full"><label class="form-label" for="tr-endereco">Endereço Residencial</label><input class="form-control"
       id="tr-endereco" placeholder="Rua, Número, Bairro"></div>
-  <div class="form-group"><label class="form-label">Cidade / UF</label><input class="form-control" id="tr-cidade"
+  <div class="form-group"><label class="form-label" for="tr-cidade">Cidade / UF</label><input class="form-control" id="tr-cidade"
       placeholder="São Luís / MA"></div>
-  <div class="form-group"><label class="form-label">Último Pagamento</label><input class="form-control" id="tr-last-pay"
+  <div class="form-group"><label class="form-label" for="tr-last-pay">Último Pagamento</label><input class="form-control" id="tr-last-pay"
       readonly style="background:var(--bg3); cursor:not-allowed" placeholder="Calculado automaticamente"></div>
 </div>
 <div class="modal-footer">

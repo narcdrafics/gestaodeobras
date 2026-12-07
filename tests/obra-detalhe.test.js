@@ -136,7 +136,8 @@ describe('redesign da tela Obra Detalhe', () => {
       expect(html, id).toContain(`id="${id}"`);
     }
     expect(html).toMatch(/onclick="setObraDetalheTab\(this\.dataset\.odtab\)"/g);
-    expect(appHtml).toContain("onclick=\"showPage('obra-detalhe')\"");
+    // O detalhe só abre pela ação "Detalhes" do card da obra (TASK-UX-012).
+    expect(appHtml).not.toContain("onclick=\"showPage('obra-detalhe')\"");
     expect(app).toContain("'obra-detalhe': renderObraDetalhe");
     expect(css).toContain('.obra-detalhe-page {');
     expect(css).toContain('.od-cover {');

@@ -62,12 +62,13 @@ function carregar(DB, { obraPresenca = '', modalAberto = false, escopo = null } 
 
   new Function(
     'window', 'document', 'DB', 'openModal', 'toast', 'fmt', 'getCurrentWeekDates',
-    'obraNoEscopoAtual', 'popularFiltroObra', 'obraFiltroTela',
+    'obraNoEscopoAtual', 'popularFiltroObra', 'obraFiltroTela', 'parseMoney',
     codigo
   )(win, document, DB, openModal, toast, (v) => `R$ ${v}`,
     () => ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'],
     (obra) => escopo === null || escopo.includes(String(obra || '').trim()),
-    popularFiltroObra, obraFiltroTela);
+    popularFiltroObra, obraFiltroTela,
+    (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; });
 
   return { win, els, openModal, toast };
 }

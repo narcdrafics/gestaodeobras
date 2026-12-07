@@ -95,13 +95,13 @@ describe('Funcionários — lista filtrada com índice original', () => {
     const html = {};
     const h = helpersDeEscopo();
     const win = new Function('window', 'document', 'DB', 'safeSetInner', 'fmt', 'statusBadge',
-      'uiEmptyState', 'trabNoEscopoAtual', 'escopoObrasDaSessao',
+      'uiEmptyState', 'trabNoEscopoAtual', 'escopoObrasDaSessao', 'getTodayBR',
       codigo + '\nreturn { renderTrabalhadores };')(
       h.window,
       { getElementById: () => null }, DB,
       (id, conteudo) => { html[id] = conteudo; },
       (v) => `R$ ${v}`, (v) => v, () => '',
-      h.trabNoEscopoAtual, h.escopoObrasDaSessao
+      h.trabNoEscopoAtual, h.escopoObrasDaSessao, () => '2026-11'
     );
     win.renderTrabalhadores();
     expect(html['trab-tbody']).toContain('Na Obra');

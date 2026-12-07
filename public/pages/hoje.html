@@ -1,8 +1,8 @@
 <div class="ux-light-page hoje-page">
   <section class="ux-heading hj-heading">
     <div class="hj-heading-copy">
-      <p class="ux-breadcrumb">Operação <span>/</span> <b>Relatório do dia</b></p>
-      <h1>Relatório do dia</h1>
+      <p class="ux-breadcrumb">Principal <span>/</span> <b>Hoje</b></p>
+      <h1>Hoje</h1>
       <p id="hoje-data"></p>
     </div>
     <div class="hj-date-nav" role="group" aria-label="Navegação de data">
@@ -16,6 +16,8 @@
       <button type="button" class="ux-btn ux-btn-primary" onclick="renderHoje(document.getElementById('hoje-date-picker').value)"><span class="material-symbols-outlined">refresh</span> Atualizar</button>
     </div>
   </section>
+
+  <div id="hoje-actions" class="hj-actions" aria-label="Ações rápidas do dia"></div>
 
   <section class="hj-section">
     <div id="kpi-grid" class="kpi-grid hj-kpis"></div>
@@ -35,7 +37,7 @@
   <section class="db-card hj-summary-card">
     <div class="db-card-head">
       <div>
-        <h2>Presança por obra</h2>
+        <h2>Presença por obra</h2>
         <p>Participação dos trabalhadores no dia selecionado</p>
       </div>
       <span id="hj-count-presenca" class="hj-count"></span>
@@ -54,7 +56,7 @@
       </div>
       <div class="table-wrap hj-table-wrap">
         <table>
-          <thead><tr><th>Obra</th><th>Present</th><th>Faltas</th><th>Total</th></tr></thead>
+          <thead><tr><th>Obra</th><th>Presentes</th><th>Faltas</th><th>Total</th></tr></thead>
           <tbody id="hoje-obras-tbody"></tbody>
         </table>
       </div>

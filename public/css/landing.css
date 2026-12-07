@@ -7,7 +7,7 @@
   --tw-ring-color: rgba(226,232,240,1);
   /* Tokens claros compartilhados com o onboarding e as páginas do funil. */
   --lp-paper: #F6F5F2; --lp-card: #FFFFFF; --lp-ink: #14171C;
-  --lp-muted: #64748B; --lp-line: #E2E8F0;
+  --lp-muted: #475569; --lp-line: #E2E8F0;
   --lp-safety: #F26B1D; --lp-safety-dark: #D9560C;
   --lp-font: 'Inter', system-ui, sans-serif;
   --lp-display: 'Manrope', 'Inter', sans-serif;
@@ -340,8 +340,8 @@ details[open] summary .chevron-icon { transform: rotate(180deg); }
 [class~="text-safety-500"] { color: #F26B1D; }
 [class~="text-slate-200"] { color: #E2E8F0; }
 [class~="text-slate-300"] { color: #CBD5E1; }
-[class~="text-slate-400"] { color: #94A3B8; }
-[class~="text-slate-500"] { color: #64748B; }
+[class~="text-slate-400"] { color: #64748B; }
+[class~="text-slate-500"] { color: #475569; }
 [class~="text-slate-600"] { color: #475569; }
 [class~="text-slate-700"] { color: #334155; }
 [class~="text-slate-800"] { color: #1E293B; }
@@ -387,6 +387,7 @@ details[open] summary .chevron-icon { transform: rotate(180deg); }
 [class~="sm:flex"] { display: flex; }
 [class~="sm:flex-row"] { flex-direction: row; }
 [class~="sm:grid-cols-2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[class~="sm:grid-cols-3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 [class~="sm:inline-flex"] { display: inline-flex; }
 [class~="sm:p-8"] { padding: 2rem; }
 [class~="sm:px-10"] { padding-left: 2.5rem;padding-right: 2.5rem; }
@@ -424,4 +425,26 @@ details[open] summary .chevron-icon { transform: rotate(180deg); }
 @media (min-width: 1280px) {
 [class~="xl:text-5xl"] { font-size: 3rem; }
 [class~="xl:text-6xl"] { font-size: 3.75rem; }
+}
+
+/* Menu mobile da landing: o nav completo só aparece a partir de 768px. */
+.landing-menu-btn {
+  display: none; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0;
+  border: 1px solid rgba(255,255,255,.15); border-radius: 8px;
+  background: transparent; color: #fff; cursor: pointer;
+}
+.landing-mobile-menu {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px 16px 16px; background: #14171C;
+  border-top: 1px solid rgba(255,255,255,.06);
+}
+.landing-mobile-menu[hidden] { display: none; }
+.landing-mobile-menu a {
+  padding: 10px 8px; color: #E2E8F0; font-size: 14px; font-weight: 600;
+  border-radius: 6px;
+}
+.landing-mobile-menu a:hover { background: rgba(255,255,255,.06); color: #fff; }
+@media (max-width: 767px) {
+  .landing-menu-btn { display: inline-flex; }
 }

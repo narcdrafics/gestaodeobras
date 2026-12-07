@@ -206,6 +206,7 @@ window.renderDashboard = window.renderDashboard || function () {
   // Helpers locais: este trecho é isolado nos testes, então nada pode vir de
   // outras funções do app_core.js além dos utilitários já expostos no window.
   const num = (v) => {
+    if (typeof window.parseMoney === 'function') return window.parseMoney(v);
     const n = parseFloat(String(v == null ? '' : v).replace(',', '.'));
     return Number.isFinite(n) ? n : 0;
   };
@@ -629,6 +630,13 @@ function getTodayBR() {
   return tz.getFullYear() + '-' + String(tz.getMonth() + 1).padStart(2, '0') + '-' + String(tz.getDate()).padStart(2, '0');
 }
 
+// ISO local (YYYY-MM-DD) — new Date().toISOString() usa UTC e pode "atrasar" o dia no Brasil.
+function isoLocal(d = new Date()) {
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${dd}`;
+}
+
 const today = getTodayBR();
 
 
@@ -644,7 +652,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261204002';
+const HTML_CACHE_VERSION = '20261206003';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -743,6 +751,8 @@ function setNavGroupState(cls, open, persist) {
   });
   const icon = document.getElementById(NAV_GROUPS[cls]);
   if (icon) icon.textContent = open ? 'expand_more' : 'chevron_right';
+  const section = document.querySelector(`.nav-section[data-group="${cls}"]`);
+  if (section) section.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (persist) {
     const state = readNavGroupState();
     state[cls] = !!open;
@@ -768,22 +778,97 @@ window.toggleGroup = function (cls, icn) {
 
 document.addEventListener('DOMContentLoaded', () => {
   applyFeatureGates(document);
+  const stored = localStorage.getItem(NAV_GROUP_STORAGE_KEY);
   const state = readNavGroupState();
   Object.keys(NAV_GROUPS).forEach(cls => {
-    const icon = document.getElementById(NAV_GROUPS[cls]);
-    if (state[cls]) {
+    // Primeira visita: tudo aberto, para o usuário ver o produto inteiro.
+    if (!stored) {
       setNavGroupState(cls, true, false);
-    } else if (icon) {
-      icon.textContent = 'chevron_right';
+    } else {
+      setNavGroupState(cls, !!state[cls], false);
     }
   });
 });
 
+// Dinheiro é exibido em pt-BR ao sair do campo; o valor numérico é lido com
+// parseMoney() na gravação, então aceitar "1.234,56" e "1234.56" é seguro.
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (!el || typeof el.matches !== 'function' || !el.matches('[data-money="1"]')) return;
+  const raw = String(el.value || '').trim();
+  if (!raw) { return; }
+  const value = parseMoney(raw);
+  if (Number.isFinite(value)) el.value = formatMoneyBR(value);
+});
+
+// Preenche um campo de dinheiro já no padrão pt-BR (1.234,56). Use sempre que
+// um valor vindo do banco for escrito em input monetário (edição, seleção etc.).
+function setMoneyInput(id, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const raw = value == null ? '' : String(value).trim();
+  el.value = raw === '' ? '' : formatMoneyBR(raw);
+}
+window.setMoneyInput = setMoneyInput;
+
+// ==================== ROTAS (HASH) ====================
+// A URL reflete a página atual (#/dashboard). Isso permite recarregar, usar o
+// botão voltar do navegador e abrir um link direto para uma tela.
+function pageFromHash() {
+  const raw = String(window.location.hash || '').replace(/^#\/?/, '').trim();
+  if (!raw) return '';
+  return decodeURIComponent(raw.split(/[?&]/)[0]);
+}
+
+let _routingPopstate = false;
+
+function syncPageHash(id) {
+  if (_routingPopstate || !id) return;
+  const desired = '#/' + id;
+  if (window.location.hash === desired) return;
+  try {
+    history.pushState({ page: id }, '', desired);
+  } catch (e) {
+    window.location.hash = desired;
+  }
+}
+
+window.addEventListener('popstate', () => {
+  const page = pageFromHash();
+  if (!page) return;
+  _routingPopstate = true;
+  Promise.resolve(window.showPage(page)).finally(() => { _routingPopstate = false; });
+});
+
+
+function sessionUserSafe() {
+  try { return JSON.parse(sessionStorage.getItem('gestaoUser') || '{}') || {}; }
+  catch (e) { return {}; }
+}
+
+function homePageForRole(role) {
+  if (role === 'super_admin') return 'super_admin';
+  if (role === 'encarregado') return 'hoje';
+  return 'dashboard';
+}
+
 window.showPage = async function (id) {
+  // Guarda central de papel: uma URL/atalho não abre tela fora do escopo.
+  const sessUser = sessionUserSafe();
+  const role = typeof window.normalizeRole === 'function'
+    ? window.normalizeRole(sessUser.role)
+    : (sessUser.role || 'admin');
+  if (typeof window.paginasBloqueadasParaRole === 'function') {
+    const bloqueadas = window.paginasBloqueadasParaRole(role, sessUser);
+    if (Array.isArray(bloqueadas) && bloqueadas.includes(id)) id = homePageForRole(role);
+  }
+
   // Atualiza o menu lateral (Estilos)
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => { if (n.getAttribute('onclick')?.includes(id)) n.classList.add('active'); });
-  document.querySelector('.sidebar').classList.remove('open');
+  const sidebar = document.querySelector('.sidebar');
+  if (sidebar) sidebar.classList.remove('open');
+  document.body.classList.remove('sidebar-open');
 
   // Adiciona um loading simples enquanto busca
   const mainEl = document.getElementById("conteudo-principal");
@@ -810,6 +895,7 @@ window.showPage = async function (id) {
   // Chama a lógica de renderização e reaplica cadeados no HTML recém-injetado
   renderPage(id);
   applyFeatureGates(document);
+  syncPageHash(id);
 }
 
 function renderPage(id) {
@@ -910,6 +996,20 @@ function renderHoje(targetDate) {
   if (picker) {
     picker.value = hoje;
     picker.max = getTodayBR(); // Não permite datas futuras
+  }
+
+  // Ações rápidas do dia, com as mesmas regras de papel do Dashboard.
+  const hojeActions = document.getElementById('hoje-actions');
+  if (hojeActions) {
+    const papelAtual = typeof role !== 'undefined' ? role : '';
+    const pode = (modulo) => (typeof podeModulo === 'function' ? podeModulo(modulo) : true);
+    const acoes = [];
+    if (papelAtual !== 'engenheiro' && pode('presenca')) acoes.push(['modal-presenca', '+ Lançar Presença']);
+    if (pode('tarefas')) acoes.push(['modal-tarefa', '+ Nova Tarefa']);
+    if (papelAtual !== 'encarregado' && papelAtual !== 'mestre' && pode('compras')) acoes.push(['modal-compra', '+ Nova Compra']);
+    hojeActions.innerHTML = acoes
+      .map(([modal, label]) => `<button type="button" class="btn btn-primary btn-sm" onclick="openModal('${modal}')">${label}</button>`)
+      .join('');
   }
 
   const dataEl = document.getElementById('hoje-data');
@@ -1047,8 +1147,8 @@ function renderHoje(targetDate) {
     const todasMedicoes = (DB.medicao || []).filter(m => m.pgtoStatus !== 'Pago' && m.pgtoStatus !== 'Quitado');
     const medicoes = [];
     todasMedicoes.forEach(m => {
-      const total = parseFloat(m.vtotal) || 0;
-      const pago = m.pgtoStatus === 'Parcial' ? (parseFloat(m.valpago) || 0) : 0;
+      const total = parseMoney(m.vtotal);
+      const pago = m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0;
       medicoes.push({ tipo: 'Medição', desc: m.servico, obra: m.obra, valor: Math.max(0, total - pago), status: m.pgtoStatus || 'Pendente' });
     });
     medicoesTbody.innerHTML = medicoes.length
@@ -1123,7 +1223,8 @@ function renderHoje(targetDate) {
     aditivosTbody.innerHTML = items.length
       ? items.map(f => {
         const isDesconto = (f.tipo || '').toLowerCase().includes('desconto');
-        const valor = parseFloat(isDesconto ? -Math.abs(f.real || f.prev) : (f.real || f.prev)) || 0;
+        const valorBase = parseMoney(f.real || f.prev);
+        const valor = isDesconto ? -Math.abs(valorBase) : valorBase;
         return `<tr>
             <td data-label="Tipo">${esc(f.tipo)}</td>
             <td data-label="Descrição">${esc(f.desc)}</td>
@@ -1283,8 +1384,9 @@ function setObraDetalheTab(tab) {
   Array.from(botoes || []).forEach(btn => {
     if (btn && btn.classList) btn.classList.toggle('is-active', btn.dataset && btn.dataset.odtab === tab);
   });
+  const alvoId = tab === 'visao-geral' ? 'od-cover' : `od-${tab}`;
   const alvo = typeof document !== 'undefined' && document.getElementById
-    ? document.getElementById(`od-${tab}`) : null;
+    ? document.getElementById(alvoId) : null;
   if (alvo && typeof alvo.scrollIntoView === 'function') {
     alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -1905,7 +2007,7 @@ window.obrasFiltradasParaTela = obrasFiltradasParaTela;
 
 // ==================== TRABALHADORES ====================
 function renderTrabalhadores() {
-  const currentMonth = new Date().toISOString().substring(0, 7); // ISO YYYY-MM
+  const currentMonth = getTodayBR().substring(0, 7); // ISO YYYY-MM
   if (typeof popularFiltroObra === 'function') popularFiltroObra('trab-obra-filtro');
   const obraFiltro = typeof obraFiltroTela === 'function' ? obraFiltroTela('trab-obra-filtro') : '';
   // Índice original preservado: editar/excluir continuam agindo no registro correto.
@@ -2150,7 +2252,7 @@ function renderAlmocosKPI(list) {
   const fim = dias[6].date;
   const semana = (list || []).filter(a => a && a.data >= ini && a.data <= fim && obraNoEscopoAtual(a.obra));
   const qtdSemana = semana.reduce((s, a) => s + (parseFloat(a.qtd) || 0), 0);
-  const custoSemana = semana.reduce((s, a) => s + (parseFloat(a.vtotal) || 0), 0);
+  const custoSemana = semana.reduce((s, a) => s + parseMoney(a.vtotal), 0);
   const pendente = semana.reduce((s, a) => s + almocoDevido(a), 0);
   const periodo = `${dias[0].display} – ${dias[6].display}`;
 
@@ -2176,7 +2278,7 @@ function renderFechamentosAlmocos(list) {
     if (!porEmpreiteiro[emp]) porEmpreiteiro[emp] = { qtd: 0, total: 0 };
     if (!pendentes[obra]) pendentes[obra] = { lancamentos: 0, valor: 0 };
     const qtd = parseFloat(a.qtd) || 0;
-    const total = parseFloat(a.vtotal) || 0;
+    const total = parseMoney(a.vtotal);
     porObra[obra].qtd += qtd; porObra[obra].total += total;
     porEmpreiteiro[emp].qtd += qtd; porEmpreiteiro[emp].total += total;
     const devido = almocoDevido(a);
@@ -2251,9 +2353,12 @@ window.fecharSemanaAlmocos = fecharSemanaAlmocos;
 
 function calcAlmocoTotal() {
   const q = parseFloat(document.getElementById('al-qtd').value) || 0;
-  const u = parseFloat(document.getElementById('al-vunit').value) || 0;
+  const u = parseMoney(document.getElementById('al-vunit').value) || 0;
   const target = document.getElementById('al-vtotal');
-  if (target) target.value = (q * u).toFixed(2);
+  if (target) target.value = typeof formatMoneyBR === 'function' ? formatMoneyBR(q * u) : (q * u).toFixed(2);
+  if (document.getElementById('al-status')?.value === 'Parcial' && typeof window.calcParcial === 'function') {
+    window.calcParcial('al');
+  }
 }
 
 function toggleAlmocoModo() {
@@ -2296,7 +2401,11 @@ function selectAllAlmoco(check) {
 window.toggleAlmocoParcial = function () {
   const statusEl = document.getElementById('al-status');
   const grp = document.getElementById('al-parcial-grp');
-  if (grp) grp.style.display = statusEl && statusEl.value === 'Parcial' ? '' : 'none';
+  const msg = document.getElementById('al-parcial-msg');
+  const isParcial = statusEl && statusEl.value === 'Parcial';
+  if (grp) grp.style.display = isParcial ? '' : 'none';
+  if (msg) msg.style.display = isParcial ? '' : 'none';
+  if (isParcial && typeof window.calcParcial === 'function') window.calcParcial('al');
 };
 
 async function saveAlmoco(keepOpen = false) {
@@ -2305,18 +2414,22 @@ async function saveAlmoco(keepOpen = false) {
   const obraVal = document.getElementById('al-obra').value;
   const editIdx = parseEditIdx(document.getElementById('al-edit-idx').value);
   const qtd = parseFloat(document.getElementById('al-qtd').value) || 0;
-  const vunit = parseFloat(document.getElementById('al-vunit').value) || 0;
+  const vunit = parseMoney(document.getElementById('al-vunit').value) || 0;
   const vtotal = qtd * vunit;
   const obs = document.getElementById('al-obs').value;
   const statusEl = document.getElementById('al-status');
   const valpagoEl = document.getElementById('al-valpago');
   const pgtoStatus = statusEl ? statusEl.value : 'Pendente';
-  let valpago = parseFloat(valpagoEl?.value) || 0;
+  let valpago = parseMoney(valpagoEl?.value) || 0;
+  const valpagoDigitado = valpago;
   if (pgtoStatus === 'Pago') valpago = vtotal;
   else if (pgtoStatus !== 'Parcial') valpago = 0;
 
   if (!dataVal || !obraVal) { toast('Preencha data e obra!', 'error'); return; }
   if (!obraNoEscopoAtual(obraVal)) { toast('Esta obra não está no seu escopo de acesso.', 'error'); return; }
+  if (valpagoDigitado > 0 && valpagoDigitado !== valpago) {
+    toast(`Valor pago informado (${fmt(valpagoDigitado)}) ajustado para ${fmt(valpago)} pelo status "${pgtoStatus}".`, 'warning');
+  }
 
   let empreiteiros = [];
   if (modoMassa) {
@@ -2355,8 +2468,12 @@ async function saveAlmoco(keepOpen = false) {
     salvos++;
   }
 
-  closeModal('modal-almoco');
+  fecharModalSalvo('modal-almoco');
   await persistDB();
+  const ignorados = Math.max(0, empreiteiros.length - salvos);
+  let resumo = `${salvos} almoço(s) salvo(s)`;
+  if (ignorados > 0) resumo += `; ${ignorados} ignorado(s) (já lançado nesta data ou fora da obra)`;
+  toast(resumo + '.', salvos > 0 ? 'success' : 'error');
   if (typeof renderAlmocos === 'function') renderAlmocos();
   if (keepOpen) {
     const lastMode = modoMassa ? 'massa' : 'individual';
@@ -2376,13 +2493,12 @@ async function editAlmoco(idx) {
   document.getElementById('al-obra').value = a.obra;
   document.getElementById('al-empreiteiro').value = a.empreiteiro;
   document.getElementById('al-qtd').value = a.qtd;
-  document.getElementById('al-vunit').value = a.vunit;
-  document.getElementById('al-vtotal').value = a.vtotal;
+  setMoneyInput('al-vunit', a.vunit);
+  setMoneyInput('al-vtotal', a.vtotal);
   document.getElementById('al-obs').value = a.obs || '';
   const statusEl = document.getElementById('al-status');
   if (statusEl) statusEl.value = a.pgtoStatus || 'Pendente';
-  const valpagoEl = document.getElementById('al-valpago');
-  if (valpagoEl) valpagoEl.value = a.valpago || '';
+  setMoneyInput('al-valpago', a.valpago);
   toggleAlmocoParcial();
 }
 
@@ -2497,7 +2613,9 @@ function renderQuadroSemanal() {
       }
 
       html += `<td>
-        <div class="presence-cell" title="${title}" onclick="openPresenceModal('${w.cod}', '${d.date}', ${pIdx})">
+        <div class="presence-cell" role="button" tabindex="0" title="${title}" aria-label="${title} em ${d.date}"
+             onclick="openPresenceModal('${w.cod}', '${d.date}', ${pIdx})"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPresenceModal('${w.cod}','${d.date}',${pIdx});}">
           <div class="pres-icon ${iconClass}">${icon}</div>
         </div>
       </td>`;
@@ -2545,23 +2663,14 @@ function renderPresenca() {
   console.log('Iniciando renderPresenca...');
   const allPres = (DB.presenca || []).filter(p => p && p.data && obraNoEscopoAtual(p.obra));
 
-  // Normaliza total para registros com diária setada mas total ausente/zero
+  // Normaliza total para registros com diária setada mas total ausente/zero,
+  // sempre pela mesma regra usada no formulário e no financeiro.
   allPres.forEach(p => {
-    if (!p || !p.data) return;
+    if (!p || !p.data || !p.presenca) return;
     const diaria = Number(p.diaria) || 0;
     const total = Number(p.total) || 0;
-    if (diaria > 0 && total <= 0 && p.presenca && p.presenca !== 'Falta') {
-      if (p.presenca === 'Meio período') {
-        p.total = diaria / 2;
-      } else if (p.vinculo === 'Informal') {
-        p.total = diaria;
-      } else {
-        const hnorm = Number(p.hnorm) || 0;
-        if (hnorm > 0) {
-          const hextra = Number(p.hextra) || 0;
-          p.total = diaria + (hextra * (diaria / 8) * 1.5);
-        }
-      }
+    if (diaria > 0 && total <= 0) {
+      p.total = calcularTotalPresenca(diaria, p.presenca, p.hnorm, p.hextra, p.vinculo);
     }
   });
 
@@ -3188,7 +3297,7 @@ function renderKanban(tasks) {
             return `
             <div class="kanban-card ${atrasada ? 'tarefa-atrasada' : (t.prazo === getTodayBR() ? 'tarefa-hoje' : '')}"
                  draggable="true" ondragstart="onTaskDragStart(event, ${t._idx})" ondragend="this.classList.remove('dragging')"
-                 onclick="editTarefa(${t._idx})" title="Arraste para mudar o status">
+                 onclick="editTarefa(${t._idx})" title="Arraste ou use &quot;Mover para…&quot; para mudar o status">
               ${thumbsHtml}
               <div class="kanban-card-title">${t.desc}</div>
               <div class="kanban-card-meta">
@@ -3204,13 +3313,17 @@ function renderKanban(tasks) {
                 </div>
               </div>
               <div class="kanban-card-actions" onclick="event.stopPropagation()">
+                <select class="form-control kanban-move-select" onchange="moverTarefaStatus(${t._idx}, this.value)" aria-label="Mover tarefa para outro status">
+                  <option value="">Mover para…</option>
+                  ${['A fazer', 'Em andamento', 'Pausada', 'Atrasada', 'Concluída'].filter(s => s !== t.status).map(s => `<option value="${s}">${s}</option>`).join('')}
+                </select>
                 ${fotosDeRegistro(t).length ? `<button type="button" class="btn btn-secondary btn-sm" data-photo="${escHtml(String(fotosDeRegistro(t)[0]))}" onclick="openLightbox(this.dataset.photo)" title="Ver evidência"><span class="material-symbols-outlined md-16">photo_camera</span></button>` : ''}
                 ${t.status === 'Concluída'
                   ? `<button class="btn btn-secondary btn-sm" onclick="toggleTarefaConcluida(${t._idx})">Reabrir</button>`
                   : `<button class="btn btn-primary btn-sm" onclick="concluirTarefaRapida(${t._idx})">Concluir</button>`}
               </div>
             </div>`;
-          }).join('') : '<div style="text-align:center; padding:30px; color:var(--text3); font-size:12px; font-style:italic">Vazio — arraste uma tarefa para cá</div>'}
+          }).join('') : '<div style="text-align:center; padding:30px; color:var(--text3); font-size:12px; font-style:italic">Vazio — arraste um cartão ou use "Mover para…"</div>'}
         </div>
       </div>`;
   });
@@ -3227,7 +3340,7 @@ function abrirModalEntrada() {
       sel.innerHTML += `<option value="${e.cod}">${e.mat} (${e.unid}) — saldo: ${saldo}</option>`;
     });
   }
-  ['ent-quantidade', 'ent-vunit'].forEach(id => { const el = document.getElementById(id); if (el) el.value = id === 'ent-quantidade' ? '1' : '0'; });
+  ['ent-quantidade', 'ent-vunit'].forEach(id => { const el = document.getElementById(id); if (el) el.value = id === 'ent-quantidade' ? '1' : ''; });
   const motivo = document.getElementById('ent-motivo'); if (motivo) motivo.value = '';
   const obs = document.getElementById('ent-obs'); if (obs) obs.value = '';
   const el = document.getElementById('modal-entrada-estoque');
@@ -3253,7 +3366,7 @@ async function confirmarEntrada() {
     const obs = document.getElementById('ent-obs')?.value || '';
     const desviado = await window.desviarParaAprovacao('movimentacao_estoque', {
       movimentacao: {
-        data: new Date().toISOString().slice(0, 10), codMat,
+        data: isoLocal(), codMat,
         mat: e?.mat || codMat, obra: e?.obra || '', tipo: 'Entrada', qtd,
         obs: obs ? `${motivo} — ${obs}` : motivo
       }
@@ -3298,7 +3411,7 @@ function renderEstoque() {
 function renderEstoqueKpis() {
   const sumEl = document.getElementById('est-summary');
   if (!sumEl) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayBR();
   const itens = (DB.estoque || []).length;
   const alertas = (DB.estoque || []).filter(e => window.calcSaldo(e) <= e.min).length;
   const valor = (DB.estoque || []).reduce((acc, e) => acc + (window.calcSaldo(e) * (e.custo || 0)), 0);
@@ -3455,10 +3568,10 @@ window.toggleFinCustomDates = function () {
     if (iniEl && !iniEl.value) {
       const hoje = new Date();
       const ini = new Date(hoje); ini.setDate(hoje.getDate() - 30);
-      iniEl.value = ini.toISOString().split('T')[0];
+      iniEl.value = isoLocal(ini);
     }
     if (fimEl && !fimEl.value) {
-      fimEl.value = new Date().toISOString().split('T')[0];
+      fimEl.value = isoLocal();
     }
   } else {
     customDiv.style.display = 'none';
@@ -4129,6 +4242,10 @@ async function finAfterPayment() {
 
 window.markFinEntryPaid = async function (key) {
   const entry = finEntriesMap().get(key);
+  if (!entry) { toast('Lançamento não encontrado.', 'error'); return; }
+  const amount = Number(entry.pendente || 0);
+  const alvo = entry.desc ? `${entry.desc}` : 'este lançamento';
+  if (!confirm(`Marcar como pago ${alvo} (R$ ${fmt(amount)})?`)) return;
   if (!finApplyPaid(entry)) { toast('Este lançamento não está pendente.', 'info'); return; }
   await finAfterPayment();
   toast('Lançamento marcado como pago.');
@@ -4147,6 +4264,8 @@ window.markFinUnitPaid = async function (unitIndex) {
 window.bulkMarcarPago = async function () {
   const entries = finSelectedEntries().filter(e => e.status !== 'Pago' && e.pendente > 0);
   if (!entries.length) { toast('Nenhum lançamento pendente selecionado.', 'info'); return; }
+  const total = entries.reduce((a, e) => a + (Number(e.pendente) || 0), 0);
+  if (!confirm(`Marcar ${entries.length} pagamento(s) (R$ ${fmt(total)}) como pagos?`)) return;
   let changed = 0;
   entries.forEach(e => { if (finApplyPaid(e)) changed++; });
   await finAfterPayment();
@@ -4577,7 +4696,7 @@ function generateAuditReport() {
                   ${photos.map((p, i) => {
                     const legenda = window.taskPhotoCaption ? window.taskPhotoCaption(t, i, photos.length) : t.desc;
                     return `
-                    <figure class="audit-task-photo-card" data-photo="${esc(p)}" onclick="openLightbox(this.dataset.photo)">
+                    <figure class="audit-task-photo-card" data-photo="${esc(p)}" role="button" tabindex="0" aria-label="Ampliar foto: ${esc(legenda)}" onclick="openLightbox(this.dataset.photo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox(this.dataset.photo);}">
                       <div class="audit-task-photo-frame">
                         <img src="${esc(p)}" class="audit-task-photo-img" alt="${esc(legenda)}" loading="eager">
                         <div class="audit-task-photo-zoom"><span class="material-symbols-outlined md-16">zoom_in</span> Ampliar</div>
@@ -5036,9 +5155,9 @@ function renderMedicao() {
       const financeiro = financeiroPorChave.get(s.key) || {};
       const aprovado = medicoes
         .filter(m => (window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada') === 'Aprovada')
-        .reduce((a, m) => a + (parseFloat(m.vtotal) || 0), 0);
-      const pago = parseFloat(financeiro.pago) || 0;
-      const aPagar = parseFloat(financeiro.aPagar) || 0;
+        .reduce((a, m) => a + parseMoney(m.vtotal), 0);
+      const pago = parseMoney(financeiro.pago);
+      const aPagar = parseMoney(financeiro.aPagar);
       const pgtoTxt = pago > 0 && aPagar > 0 ? 'Parcial' : aPagar <= 0 && pago > 0 ? 'Pago' : 'Pendente';
       const aprovLista = medicoes.map(m => window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada');
       const aprov = aprovLista.includes('Rejeitada') ? 'Rejeitada'
@@ -5404,7 +5523,7 @@ function onMedicaoServicoChange() {
     const vunit = Number(line.vunit) > 0
       ? line.vunit
       : (Number(line.qtd) > 0 && Number(line.vtotal) > 0 ? Number(line.vtotal) / Number(line.qtd) : 0);
-    set('md-vunit', vunit);
+    setMoneyInput('md-vunit', vunit);
     medicaoSetInfo('md-info-etapa', line.etapa);
     medicaoSetInfo('md-info-subetapa', line.subEtapa || line.subetapa);
     medicaoSetInfo('md-info-equipe', line.empreiteiro || line.equipe);
@@ -5442,7 +5561,7 @@ function updateMedicaoAnterior() {
 window.updateMedicaoAnterior = updateMedicaoAnterior;
 
 function recalcMedicao() {
-  const num = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+  const num = (id) => parseMoney(document.getElementById(id)?.value) || 0;
   const qprev = num('md-qprev');
   const qant = num('md-qant');
   const qreal = num('md-qreal');
@@ -5453,7 +5572,10 @@ function recalcMedicao() {
   set('md-qacum', qacum);
   set('md-qsaldo', saldo);
   set('md-avanco', qprev > 0 ? (qacum / qprev * 100).toFixed(1) : '');
-  set('md-vtotal', (qreal * vunit).toFixed(2));
+  set('md-vtotal', (typeof formatMoneyBR === 'function' ? formatMoneyBR(qreal * vunit) : (qreal * vunit).toFixed(2).replace('.', ',')));
+  if (document.getElementById('md-pgto-status')?.value === 'Parcial' && typeof window.calcParcial === 'function') {
+    window.calcParcial('md');
+  }
 }
 window.recalcMedicao = recalcMedicao;
 
@@ -5638,7 +5760,7 @@ function renderFotos() {
 
   grid.innerHTML = allPhotos.length
     ? allPhotos.map(p => `
-      <div class="photo-card" data-photo="${auditEsc(p.url)}" onclick="openLightbox(this.dataset.photo)">
+      <div class="photo-card" data-photo="${auditEsc(p.url)}" role="button" tabindex="0" aria-label="Ampliar foto: ${auditEsc(p.legenda || p.desc)}" onclick="openLightbox(this.dataset.photo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox(this.dataset.photo);}">
         <img src="${p.url}" class="photo-card-img" alt="${auditEsc(p.legenda || p.desc)}" loading="lazy" onerror="this.onerror=null;this.style.opacity='0.5'">
         <div class="photo-card-info">
           <div class="photo-card-title" title="${auditEsc(p.legenda || p.desc)}">${auditEsc(p.legenda || p.desc)}</div>
@@ -5753,7 +5875,7 @@ async function renderSuperAdmin() {
       let pgtoInfo = '<span style="opacity:0.5;font-size:11px;">Nenhum</span>';
       if (ultimoPgto) {
         const dtPgto = ultimoPgto.data ? new Date(ultimoPgto.data).toLocaleDateString('pt-BR') : '';
-        const vlPgto = ultimoPgto.valor ? `R$ ${Number(ultimoPgto.valor).toFixed(2).replace('.', ',')}` : '';
+        const vlPgto = ultimoPgto.valor ? fmt(ultimoPgto.valor) : '';
         const statusPgto = ultimoPgto.status || ultimoPgto.eventType || '';
         pgtoInfo = `<div><b style="font-size:11px;color:var(--text);">${vlPgto}</b> <span style="font-size:10px;opacity:0.7;">(${dtPgto})</span></div>
                     <div style="font-size:10px;opacity:0.75;">${_escMaster(statusPgto)}</div>`;
@@ -6065,7 +6187,7 @@ function _renderKiwifyProducts(dados) {
       itens.map(p => `<tr>
         <td><b>${_escMaster(p.nome || p.id || '—')}</b><br><small style="opacity:0.6">${_escMaster(p.status || '')}</small></td>
         <td><span class="badge badge-gray">${_escMaster(p.planoNome || p.planoLocal || '—')}</span></td>
-        <td>${_escMaster(p.precoExibicao || (p.preco != null ? 'R$ ' + Number(p.preco).toFixed(2) : '—'))}</td>
+        <td>${_escMaster(p.precoExibicao || (p.preco != null ? fmt(p.preco) : '—'))}</td>
         <td>${_escMaster(p.recorrencia || '—')}</td>
         <td style="font-size:11px;">${_escMaster(p.limites ? `Obras ${p.limites.obras} · Usuários ${p.limites.usuarios}` : '—')}</td>
         <td>${p.checkout ? `<a href="${_escMaster(p.checkout)}" target="_blank" rel="noopener noreferrer">Abrir checkout</a>` : '—'}</td>
@@ -6102,7 +6224,7 @@ function _renderKiwifySales(dados) {
       <td>${_escMaster(v.clienteNome || '—')}<br><small style="opacity:0.6">${_escMaster(v.clienteEmail || '')}</small></td>
       <td>${_escMaster(v.produtoNome || '—')}</td>
       <td><span class="badge badge-gray">${_escMaster(v.planoLocal || '—')}</span></td>
-      <td>${v.valor != null ? 'R$ ' + _escMaster(Number(v.valor).toFixed(2).replace('.', ',')) : '—'}</td>
+      <td>${v.valor != null ? _escMaster(fmt(v.valor)) : '—'}</td>
       <td>${_escMaster(v.status || '—')}</td>
       <td><code>${_escMaster(v.tenantRef || '—')}</code></td>
     </tr>`)
@@ -6930,6 +7052,85 @@ async function applySuperAdminTenant() {
   toast('Empresa ' + nome + ' carregada! Agora você pode salvar.', 'success');
 }
 
+let _modalAbertoId = null;
+let _snapshotModal = null;
+
+// Valor comparável de um campo: checkbox guarda o estado marcado, o resto o value.
+function valorDoCampo(el) {
+  return el.type === 'checkbox' ? (el.checked ? '1' : '0') : String(el.value);
+}
+
+function capturarSnapshotModal(m) {
+  const snap = {};
+  const radios = {};
+  m.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.type === 'hidden') return;
+    // Radios compartilham o name: agrupa por grupo para não comparar um contra o outro.
+    if (el.type === 'radio') {
+      if (!el.name) return;
+      if (!radios[el.name]) radios[el.name] = {};
+      radios[el.name][el.value] = !!el.checked;
+      return;
+    }
+    snap[el.id || el.name] = valorDoCampo(el);
+  });
+  Object.keys(radios).forEach(nome => { snap['radio:' + nome] = radios[nome]; });
+  _snapshotModal = snap;
+}
+
+function modalEstaMudado() {
+  const m = document.getElementById('modal-content');
+  if (!m || !_snapshotModal) return false;
+  let mudou = false;
+  m.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.type === 'hidden') return;
+    if (el.type === 'radio') {
+      const grupo = el.name ? _snapshotModal['radio:' + el.name] : null;
+      if (grupo && String(grupo[el.value] ? '1' : '0') !== String(el.checked ? '1' : '0')) mudou = true;
+      return;
+    }
+    const key = el.id || el.name;
+    if (key in _snapshotModal && valorDoCampo(el) !== String(_snapshotModal[key])) mudou = true;
+  });
+  return mudou;
+}
+
+function handleModalKeydown(e) {
+  const overlay = document.getElementById('modal-container');
+  if (!overlay || !overlay.classList.contains('open')) return;
+  const modal = document.getElementById('modal-content');
+  if (e.key === 'Escape') { e.preventDefault(); closeModal(_modalAbertoId); return; }
+  if (e.key !== 'Tab') return;
+  if (!modal) return;
+  const focaveis = modal.querySelectorAll('input, select, textarea, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+  if (!focaveis.length) return;
+  const primeiro = focaveis[0];
+  const ultimo = focaveis[focaveis.length - 1];
+  const ativo = document.activeElement;
+  const dentro = modal.contains(ativo);
+  if (e.shiftKey) { if (!dentro || ativo === primeiro) { e.preventDefault(); ultimo.focus(); } }
+  else if (!dentro || ativo === ultimo) { e.preventDefault(); primeiro.focus(); }
+}
+
+document.addEventListener('keydown', handleModalKeydown);
+
+function atualizarTituloEdicao(modalContent) {
+  const idxEl = modalContent.querySelector('input[id$="-edit-idx"], input#tr-idx');
+  const idx = idxEl ? parseInt(idxEl.value, 10) : -1;
+  if (!(idx >= 0)) return;
+  const title = modalContent.querySelector('.modal-title');
+  if (!title) return;
+  let textNode = null;
+  for (const node of title.childNodes) {
+    if (node.nodeType === 3 && node.textContent.trim()) textNode = node;
+  }
+  if (!textNode) return;
+  const raw = textNode.textContent.replace(/\s+/g, ' ').trim();
+  if (/^Editar\b/i.test(raw)) return;
+  const label = raw.replace(/^(?:Novo|Nova|Lançar|Registrar|Adicionar)\s+/i, '');
+  textNode.textContent = ' Editar ' + label;
+}
+
 async function openModal(id) {
   const modalContainer = document.getElementById('modal-container');
   const modalContent = document.getElementById('modal-content');
@@ -6941,6 +7142,17 @@ async function openModal(id) {
 
   const html = await carregarHTML(`modals/${id}.html`);
   modalContent.innerHTML = html;
+  modalContent.setAttribute('role', 'dialog');
+  modalContent.setAttribute('aria-modal', 'true');
+  const modalTitleEl = modalContent.querySelector('.modal-title');
+  if (modalTitleEl) {
+    if (!modalTitleEl.id) modalTitleEl.id = `modal-title-${id}`;
+    modalContent.setAttribute('aria-labelledby', modalTitleEl.id);
+  }
+  modalContent.setAttribute('tabindex', '-1');
+  modalContent.querySelectorAll('.modal-close, .modal-close-btn').forEach(btn => {
+    if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', 'Fechar');
+  });
 
   if (id === 'modal-compra' && typeof window.prepareModalCompra === 'function') {
     window.prepareModalCompra(modalContent);
@@ -7096,10 +7308,23 @@ async function openModal(id) {
       toggleUsrObras();
     }
   }
+  setTimeout(() => atualizarTituloEdicao(modalContent), 0);
+  setTimeout(() => {
+    const modal = document.getElementById('modal-content');
+    const focaveis = modal ? modal.querySelectorAll('input, select, textarea, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') : [];
+    if (focaveis.length) focaveis[0].focus();
+  }, 0);
+  setTimeout(() => capturarSnapshotModal(modalContent), 0);
+  _modalAbertoId = id;
 }
 
 function closeModal(id) {
+  // Pergunta antes de fechar: "Cancelar" mantém o modal aberto com os dados.
+  if (id && !window.__salvarEmAndamento && modalEstaMudado()) {
+    if (!confirm('Descartar as alterações?\n\nOK = descartar\nCancelar = continuar editando')) return;
+  }
   document.getElementById('modal-container').classList.remove('open');
+  _modalAbertoId = null;
   const editIdx = document.getElementById('usr-edit-idx');
   if (id === 'modal-usuario' && editIdx) editIdx.value = '-1';
   const alEditIdx = document.getElementById('al-edit-idx');
@@ -7137,6 +7362,16 @@ function closeModal(id) {
   if (id === 'modal-trabalhador' && trEditIdx) trEditIdx.value = '-1';
 }
 
+// Fecha o modal depois de salvar: renova o snapshot antes do close para a
+// checagem de alterações não perguntar "Descartar?" sobre dados já gravados
+// (o que fazia o botão "Cancelar" parecer salvar).
+function fecharModalSalvo(id) {
+  const conteudo = document.getElementById('modal-content');
+  if (conteudo) capturarSnapshotModal(conteudo);
+  closeModal(id);
+}
+window.fecharModalSalvo = fecharModalSalvo;
+
 function filterTrabByObra() {
   const tsel = document.getElementById('pr-trab');
   const osel = document.getElementById('pr-obra');
@@ -7163,7 +7398,10 @@ function filterTrabByObra() {
       ? filtered.map(t => `
         <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; background: rgba(var(--accent-rgb), 0.03); padding: 5px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);">
           <input type="checkbox" class="pr-massa-check" value="${t.cod}">
-          <span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.nome}</span>
+          <span style="display:flex;flex-direction:column;min-width:0;line-height:1.25;">
+            <span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.nome}</span>
+            <span style="font-size: 10px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.funcao || 'Sem função'} · ${fmt(t.diaria)}</span>
+          </span>
         </label>
       `).join('')
       : '<p style="font-size: 12px; color: var(--text3); padding: 5px;">Nenhum funcionário ativo na obra.</p>';
@@ -7192,7 +7430,7 @@ function fillTrabInfo() {
 
   if (t) {
     document.getElementById('pr-funcao').value = t.funcao;
-    document.getElementById('pr-diaria').value = t.diaria;
+    setMoneyInput('pr-diaria', t.diaria);
     calcPresenca();
   }
 }
@@ -7202,7 +7440,7 @@ function fillMatInfo() {
   const e = DB.estoque.find(x => x.cod === sel);
   if (e) {
     document.getElementById('mv-matname').value = e.mat;
-    document.getElementById('mv-vunit').value = e.custo;
+    setMoneyInput('mv-vunit', e.custo);
     calcMovTotal();
   }
 }
@@ -7213,7 +7451,7 @@ function calcPresenca() {
   const presenca = document.getElementById('pr-presenca')?.value;
 
   if (presenca === 'Falta') {
-    document.getElementById('pr-total').value = 0;
+    document.getElementById('pr-total').value = formatMoneyBR(0);
     document.getElementById('pr-hnorm').value = 0;
     document.getElementById('pr-hextra').value = 0;
     return;
@@ -7221,15 +7459,13 @@ function calcPresenca() {
 
   const trabCod = document.getElementById('pr-trab')?.value;
   const trabData = (window.DB && DB.trabalhadores) ? DB.trabalhadores.find(t => t.cod === trabCod) : {};
-  const isInformal = trabData && trabData.vinculo === 'Informal';
 
-  const diaria = parseFloat(document.getElementById('pr-diaria').value) || 0;
-  const valorHora = diaria / 8;
+  const diaria = parseMoney(document.getElementById('pr-diaria').value) || 0;
 
   if (presenca === 'Meio período') {
     document.getElementById('pr-hnorm').value = 4.0.toFixed(1);
     document.getElementById('pr-hextra').value = 0.0.toFixed(1);
-    document.getElementById('pr-total').value = (diaria / 2).toFixed(2);
+    document.getElementById('pr-total').value = formatMoneyBR(calcularTotalPresenca(diaria, presenca, 4, 0, trabData?.vinculo));
     return;
   }
 
@@ -7243,35 +7479,27 @@ function calcPresenca() {
   document.getElementById('pr-hnorm').value = hnorm.toFixed(1);
   document.getElementById('pr-hextra').value = hextra.toFixed(1);
 
-  // O total automático agora considera apenas a diária básica (8h ou proporcional se < 8h)
-  const total = hTrabalhadas > 0 ? diaria : 0;
-  document.getElementById('pr-total').value = total.toFixed(2);
+  // Regra única: diária proporcional às horas normais (8h = cheia).
+  const total = calcularTotalPresenca(diaria, presenca, hnorm, hextra, trabData?.vinculo);
+  document.getElementById('pr-total').value = formatMoneyBR(total);
 }
 
 function calcTotalManual() {
-  const hnorm = parseFloat(document.getElementById('pr-hnorm').value) || 0;
-  let hextra = parseFloat(document.getElementById('pr-hextra').value) || 0;
-  const diaria = parseFloat(document.getElementById('pr-diaria').value) || 0;
+  const hnorm = parseMoney(document.getElementById('pr-hnorm').value) || 0;
+  let hextra = parseMoney(document.getElementById('pr-hextra').value) || 0;
+  const diaria = parseMoney(document.getElementById('pr-diaria').value) || 0;
   const presenca = document.getElementById('pr-presenca')?.value;
 
   const trabCod = document.getElementById('pr-trab')?.value;
   const trabData = (window.DB && DB.trabalhadores) ? DB.trabalhadores.find(t => t.cod === trabCod) : {};
-  const isInformal = trabData && trabData.vinculo === 'Informal';
 
-  if (isInformal) {
+  if (trabData && trabData.vinculo === 'Informal') {
     hextra = 0; // Tranca horas extras de Informais quando ditam manualmente
     document.getElementById('pr-hextra').value = '0.0';
   }
 
-  let total = 0;
-  if (presenca === 'Meio período') {
-    total = diaria / 2;
-  } else {
-    const valorHora = diaria / 8;
-    total = hnorm > 0 ? diaria + (hextra * valorHora * 1.5) : 0;
-  }
-
-  document.getElementById('pr-total').value = total.toFixed(2);
+  const total = calcularTotalPresenca(diaria, presenca, hnorm, hextra, trabData?.vinculo);
+  document.getElementById('pr-total').value = formatMoneyBR(total);
 }
 
 // calcAvanco, calcMovTotal, calcCompraTotal, calcFinDiff, calcOrcTotal
@@ -7281,7 +7509,8 @@ function calcTotalManual() {
 async function saveObra() {
 
   const cod = document.getElementById('ob-cod').value.trim();
-  if (!cod) { toast('Informe o código da obra', 'error'); return; }
+  if (!exigir('ob-cod', 'Informe o código da obra')) return;
+  if (!exigir('ob-nome', 'Informe o nome da obra')) return;
   const editIdx = parseEditIdx(document.getElementById('ob-edit-idx').value);
   // Verifica unicidade do código (exceto ao editar o próprio registro)
   const duplicado = DB.obras.some((o, i) => o.cod === cod && i !== editIdx);
@@ -7293,7 +7522,7 @@ async function saveObra() {
     status: document.getElementById('ob-status').value,
     inicio: document.getElementById('ob-inicio').value,
     prazo: document.getElementById('ob-prazo').value,
-    orc: parseFloat(document.getElementById('ob-orc').value) || 0,
+    orc: parseMoney(document.getElementById('ob-orc').value) || 0,
     mestre: document.getElementById('ob-mestre').value,
     eng: document.getElementById('ob-eng').value,
     cliente: document.getElementById('ob-cliente').value,
@@ -7317,7 +7546,7 @@ async function saveObra() {
     DB.obras.push(data);
     toast('Obra cadastrada!');
   }
-  closeModal('modal-obra'); await persistDB(); renderObras(); renderDashboard();
+  fecharModalSalvo('modal-obra'); await persistDB(); renderObras(); renderDashboard();
   if (typeof document !== 'undefined' && document.getElementById('page-obra-detalhe')) renderObraDetalhe();
 }
 
@@ -7332,7 +7561,7 @@ async function editObra(idx) {
   document.getElementById('ob-status').value = o.status;
   document.getElementById('ob-inicio').value = o.inicio;
   document.getElementById('ob-prazo').value = o.prazo;
-  document.getElementById('ob-orc').value = o.orc;
+  setMoneyInput('ob-orc', o.orc);
   document.getElementById('ob-mestre').value = o.mestre;
   document.getElementById('ob-eng').value = o.eng;
   document.getElementById('ob-cliente').value = o.cliente;
@@ -7348,7 +7577,8 @@ async function saveTrabalhador() {
   const editIdx = parseInt(hiddenIdxVal) >= 0 ? parseInt(hiddenIdxVal) : -1;
 
   const cod = document.getElementById('tr-cod').value.trim();
-  if (!cod) { toast('Informe o código', 'error'); return; }
+  if (!exigir('tr-cod', 'Informe o código')) return;
+  if (!exigir('tr-nome', 'Informe o nome completo')) return;
 
   // Verifica unicidade do código (desconsiderando o registro em edição)
   const duplicado = DB.trabalhadores.some((t, i) => t.cod === cod && i !== editIdx);
@@ -7372,7 +7602,7 @@ async function saveTrabalhador() {
     vinculo: document.getElementById('tr-vinculo').value,
     equipe: document.getElementById('tr-equipe').value,
     obras: obrasTrab.join(', '),
-    diaria: parseFloat(document.getElementById('tr-diaria').value) || 0,
+    diaria: parseMoney(document.getElementById('tr-diaria').value) || 0,
     pgto: document.getElementById('tr-pgto').value,
     pixtipo: document.getElementById('tr-pixtipo').value,
     pixkey: window.cleanPixKey ? window.cleanPixKey(document.getElementById('tr-pixkey').value, document.getElementById('tr-pixtipo').value) : document.getElementById('tr-pixkey').value,
@@ -7392,7 +7622,7 @@ async function saveTrabalhador() {
     }
     const desviado = await window.desviarParaAprovacao('trabalhador_add', { trabalhador: data },
       `Incluir trabalhador ${data.nome || cod} (${cod})`);
-    if (desviado) { closeModal('modal-trabalhador'); return; }
+    if (desviado) { fecharModalSalvo('modal-trabalhador'); return; }
   }
 
   if (editIdx >= 0 && DB.trabalhadores[editIdx]) {
@@ -7492,7 +7722,7 @@ async function saveTrabalhador() {
     toast('Novo trabalhador cadastrado!');
   }
 
-  closeModal('modal-trabalhador');
+  fecharModalSalvo('modal-trabalhador');
 
   // Atualizações Globais na UI (antes do sync para UX mais rápida)
   if (typeof renderTrabalhadores === 'function') renderTrabalhadores();
@@ -7532,7 +7762,7 @@ async function editTrabalhador(idx) {
     trObrasEl.value = t.obras || '';
   }
   if (typeof syncTrabObrasHint === 'function') syncTrabObrasHint();
-  document.getElementById('tr-diaria').value = t.diaria;
+  setMoneyInput('tr-diaria', t.diaria);
   document.getElementById('tr-pgto').value = t.pgto || 'PIX';
   document.getElementById('tr-pixtipo').value = t.pixtipo || 'cpf';
   document.getElementById('tr-pixkey').value = t.pixkey || '';
@@ -7615,6 +7845,11 @@ async function savePresenca(keepOpen = false) {
     }
 
     const isInformal = t && t.vinculo === 'Informal';
+    const presencaVal = document.getElementById('pr-presenca').value;
+    const hnormVal = parseMoney(document.getElementById('pr-hnorm').value) || 0;
+    const hextraVal = isInformal ? 0 : (parseMoney(document.getElementById('pr-hextra').value) || 0);
+    const diariaBase = parseMoney(t ? t.diaria : document.getElementById('pr-diaria').value) || 0;
+    const totalVal = calcularTotalPresenca(diariaBase, presencaVal, hnormVal, hextraVal, t ? t.vinculo : '');
 
     const data = {
       data: dataVal,
@@ -7627,27 +7862,15 @@ async function savePresenca(keepOpen = false) {
       frente: document.getElementById('pr-frente').value,
       entrada: document.getElementById('pr-entrada').value,
       saida: document.getElementById('pr-saida').value,
-      hnorm: parseFloat(document.getElementById('pr-hnorm').value) || 0,
-      hextra: isInformal ? 0 : (parseFloat(document.getElementById('pr-hextra').value) || 0),
-      presenca: document.getElementById('pr-presenca').value,
+      hnorm: hnormVal,
+      hextra: hextraVal,
+      presenca: presencaVal,
       justif: document.getElementById('pr-obs').value,
-      diaria: t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0),
-      total: (() => {
-        const presencaVal = document.getElementById('pr-presenca').value;
-        if (presencaVal === 'Falta') return 0;
-        if (presencaVal === 'Meio período') {
-          const diariaBase = t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0);
-          return diariaBase / 2;
-        }
-        if (isInformal) return t ? t.diaria : 0;
-        const totalForm = parseFloat(document.getElementById('pr-total').value);
-        if (totalForm > 0) return totalForm;
-        const diariaBase = t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0);
-        return diariaBase > 0 ? diariaBase : 0;
-      })(),
+      diaria: diariaBase,
+      total: totalVal,
 
       pgtoStatus: document.getElementById('pr-pgto-status').value || 'Pendente',
-      valpago: parseFloat(document.getElementById('pr-valpago').value) || 0,
+      valpago: parseMoney(document.getElementById('pr-valpago').value) || 0,
       // Almoco agora é captado na tela de Gestão de Almoços
       lancador: document.getElementById('pr-lancador').value,
       hrLanc: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
@@ -7678,13 +7901,13 @@ async function savePresenca(keepOpen = false) {
     document.getElementById('pr-edit-idx').value = '-1';
     togglePresenca();
   } else {
-    closeModal('modal-presenca');
+    fecharModalSalvo('modal-presenca');
   }
 
   try {
     await persistDB();
     let tmsg = editIdx >= 0 ? 'Presença atualizada!' : 'Presença registrada!';
-    if (lastSavedData?.pgtoStatus === 'Parcial') tmsg = `Status Parcial: Falta Pagar R$ ${((lastSavedData.total || 0) - (lastSavedData.valpago || 0)).toFixed(2).replace('.', ',')}`;
+    if (lastSavedData?.pgtoStatus === 'Parcial') tmsg = `Status Parcial: Falta Pagar R$ ${formatMoneyBR((lastSavedData.total || 0) - (lastSavedData.valpago || 0))}`;
     toast(tmsg);
   } catch (err) {
     // Mesmo que a nuvem falhe, os dados já estão no DB local em memória
@@ -7744,10 +7967,10 @@ async function editPresenca(idx) {
   const trabData = DB.trabalhadores.find(x => x.cod === trSelect.value);
   if (trabData) {
     document.getElementById('pr-funcao').value = trabData.funcao;
-    document.getElementById('pr-diaria').value = trabData.diaria;
+    setMoneyInput('pr-diaria', trabData.diaria);
   } else {
     document.getElementById('pr-funcao').value = p.funcao;
-    document.getElementById('pr-diaria').value = p.diaria;
+    setMoneyInput('pr-diaria', p.diaria);
   }
   document.getElementById('pr-frente').value = p.frente;
   document.getElementById('pr-entrada').value = p.entrada;
@@ -7757,10 +7980,10 @@ async function editPresenca(idx) {
   document.getElementById('pr-presenca').value = p.presenca;
   // pr-almoco removido
   document.getElementById('pr-obs').value = p.justif || p.obs || '';
-  document.getElementById('pr-diaria').value = p.diaria;
-  document.getElementById('pr-total').value = p.total;
+  setMoneyInput('pr-diaria', p.diaria);
+  setMoneyInput('pr-total', p.total);
   document.getElementById('pr-pgto-status').value = p.pgtoStatus || 'Pendente';
-  document.getElementById('pr-valpago').value = p.valpago || '';
+  setMoneyInput('pr-valpago', p.valpago);
   document.getElementById('pr-lancador').value = p.lancador;
   togglePresenca();
   toggleParcial('pr');
@@ -7791,35 +8014,45 @@ window.toggleParcial = function (prefix) {
 
 window.calcParcial = function (prefix) {
   let total = 0;
-  let valPago = parseFloat(document.getElementById(prefix + '-valpago').value) || 0;
-  if (prefix === 'fn') total = parseFloat(document.getElementById('fn-real').value) || parseFloat(document.getElementById('fn-prev').value) || 0;
-  if (prefix === 'md') total = parseFloat(document.getElementById('md-vtotal').value) || 0;
-  if (prefix === 'pr') total = parseFloat(document.getElementById('pr-total').value) || 0;
+  let valPago = parseMoney(document.getElementById(prefix + '-valpago')?.value) || 0;
+  if (prefix === 'fn') total = parseMoney(document.getElementById('fn-real')?.value) || parseMoney(document.getElementById('fn-prev')?.value) || 0;
+  if (prefix === 'md') {
+    total = parseMoney(document.getElementById('md-vtotal')?.value) || 0;
+    // Fallback: o total da medição é sempre quantidade × valor unitário.
+    if (!(total > 0)) {
+      const qreal = parseMoney(document.getElementById('md-qreal')?.value) || 0;
+      const vunit = parseMoney(document.getElementById('md-vunit')?.value) || 0;
+      total = qreal * vunit;
+    }
+  }
+  if (prefix === 'pr') total = parseMoney(document.getElementById('pr-total')?.value) || 0;
+  if (prefix === 'al') total = parseMoney(document.getElementById('al-vtotal')?.value) || 0;
 
   let faltante = total - valPago;
   const msg = document.getElementById(prefix + '-parcial-msg');
   if (msg) {
-    if (faltante > 0) msg.textContent = `Aviso: Falta Pagar R$ ${faltante.toFixed(2).replace('.', ',')}`;
-    else if (faltante < 0) msg.textContent = `Aviso: Cuidado, excede o total (R$ ${Math.abs(faltante).toFixed(2).replace('.', ',')})`;
-    else msg.textContent = 'Aviso: Totalmente quitado.';
+    const brl = (v) => (typeof formatMoneyBR === 'function' ? formatMoneyBR(v) : v.toFixed(2).replace('.', ','));
+    if (faltante > 0.005) msg.textContent = `Falta Pagar R$ ${brl(faltante)}`;
+    else if (faltante < -0.005) msg.textContent = `Valor pago excede o total em R$ ${brl(Math.abs(faltante))}.`;
+    else msg.textContent = 'Totalmente quitado.';
   }
 };
 
 // ==================== CÁLCULOS DE FORMULÁRIO ====================
 function calcMovTotal() {
   const q = parseFloat(document.getElementById('mv-qtd').value) || 0;
-  const v = parseFloat(document.getElementById('mv-vunit').value) || 0;
-  document.getElementById('mv-vtotal').value = (q * v).toFixed(2);
+  const v = parseMoney(document.getElementById('mv-vunit').value) || 0;
+  document.getElementById('mv-vtotal').value = formatMoneyBR(q * v);
 }
 function calcCompraTotal() {
   const q = parseFloat(document.getElementById('cp-qtd').value) || 0;
-  const v = parseFloat(document.getElementById('cp-vunit').value) || 0;
-  document.getElementById('cp-vtotal').value = (q * v).toFixed(2);
+  const v = parseMoney(document.getElementById('cp-vunit').value) || 0;
+  document.getElementById('cp-vtotal').value = formatMoneyBR(q * v);
 }
 function calcFinDiff() {
-  const p = parseFloat(document.getElementById('fn-prev').value) || 0;
-  const r = parseFloat(document.getElementById('fn-real').value) || 0;
-  document.getElementById('fn-diff').value = (r - p).toFixed(2);
+  const p = parseMoney(document.getElementById('fn-prev').value) || 0;
+  const r = parseMoney(document.getElementById('fn-real').value) || 0;
+  document.getElementById('fn-diff').value = formatMoneyBR(r - p);
 }
 function calcAvanco() {
   // Mantido por compatibilidade: o cálculo agora é acumulado.
@@ -7843,6 +8076,7 @@ window.getSemanaRange = function () {
 window.getQuinzenaRange = function () {
   const hoje = new Date();
   const dia = hoje.getDate();
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const ini = new Date(hoje);
   const fim = new Date(hoje);
   if (dia <= 15) {
@@ -7852,14 +8086,15 @@ window.getQuinzenaRange = function () {
     ini.setDate(16);
     fim.setDate(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate());
   }
-  return { ini: ini.toISOString().split('T')[0], fim: fim.toISOString().split('T')[0] };
+  return { ini: iso(ini), fim: iso(fim) };
 };
 
 window.getMesRange = function () {
   const hoje = new Date();
-  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString().split('T')[0];
-  const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).toISOString().split('T')[0];
-  return { ini, fim };
+  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return { ini: iso(ini), fim: iso(fim) };
 };
 
 window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) {
@@ -7950,7 +8185,7 @@ window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) 
     const codigo = String(p.trab || '').trim();
     const key = `${obra}::${codigo}::${nomeRegistro.toLowerCase()}`;
 
-    let devido = (parseFloat(p.total) || 0) - (p.pgtoStatus === 'Parcial' ? (parseFloat(p.valpago) || 0) : 0);
+    let devido = parseMoney(p.total) - (p.pgtoStatus === 'Parcial' ? parseMoney(p.valpago) : 0);
     if (devido > 0) {
       if (!saldos[key]) {
         saldos[key] = { chave: key, nome: nomeRegistro, cod: codigo, funcao: p.funcao, obra, diarias: 0, valor: 0, indices: [], datas: [], descontados: [] };
@@ -8060,8 +8295,8 @@ window.changeLotePeriodoCustom = function (el) {
     const hoje = new Date();
     const ini = new Date(hoje);
     ini.setDate(hoje.getDate() - 7);
-    document.getElementById('lote-data-ini').value = ini.toISOString().split('T')[0];
-    document.getElementById('lote-data-fim').value = hoje.toISOString().split('T')[0];
+    document.getElementById('lote-data-ini').value = isoLocal(ini);
+    document.getElementById('lote-data-fim').value = isoLocal(hoje);
   } else {
     document.getElementById('lote-custom-dates').style.display = 'none';
     window.prepareLotePgto(el.value);
@@ -8080,6 +8315,10 @@ window.processLotePgto = async function () {
   const cks = document.querySelectorAll('.ck-lote-item:checked');
   if (cks.length === 0) { toast('Nenhum trabalhador selecionado!', 'error'); return; }
 
+  const pendentes = cks.map(ck => window.lotePendentes[parseInt(ck.value)]).filter(Boolean);
+  const total = pendentes.reduce((s, i) => s + (Number(i.total) || 0), 0);
+  if (!confirm(`Marcar ${cks.length} pagamento(s) (R$ ${fmt(total)}) como pagos?`)) return;
+
   cks.forEach(ck => {
     const item = window.lotePendentes[parseInt(ck.value)];
     if (item) {
@@ -8091,7 +8330,7 @@ window.processLotePgto = async function () {
   });
 
   toast(`${cks.length} pagamentos realizados com sucesso!`);
-  closeModal('modal-lote');
+  fecharModalSalvo('modal-lote');
   await persistDB();
 
   renderPresenca();
@@ -8102,6 +8341,8 @@ window.processLotePgto = async function () {
 
 
 async function saveTarefa() {
+  if (!exigir('tf-obra', 'Selecione a obra')) return;
+  if (!exigir('tf-desc', 'Informe a descrição')) return;
   const editIdx = parseEditIdx(document.getElementById('tf-edit-idx').value);
   const photos = (Array.isArray(window._tarefaPhotos) ? window._tarefaPhotos : []).filter(Boolean);
 
@@ -8130,7 +8371,7 @@ async function saveTarefa() {
     DB.tarefas.push(data);
     toast('Tarefa criada!');
   }
-  closeModal('modal-tarefa'); await persistDB(); renderTarefas();
+  fecharModalSalvo('modal-tarefa'); await persistDB(); renderTarefas();
 }
 
 async function editTarefa(idx) {
@@ -8185,7 +8426,7 @@ async function saveEstoque() {
     min: parseFloat(document.getElementById('es-min').value) || 0,
     entrada: parseFloat(document.getElementById('es-entrada').value) || 0,
     saida: 0,
-    custo: parseFloat(document.getElementById('es-custo').value) || 0,
+    custo: parseMoney(document.getElementById('es-custo').value) || 0,
     obs: document.getElementById('es-obs').value
   };
   if (editIdx >= 0) {
@@ -8198,7 +8439,7 @@ async function saveEstoque() {
     DB.estoque.push(data);
     toast('Item de estoque cadastrado!');
   }
-  closeModal('modal-estoque'); await persistDB(); renderEstoque();
+  fecharModalSalvo('modal-estoque'); await persistDB(); renderEstoque();
 }
 
 async function editEstoque(idx) {
@@ -8211,7 +8452,7 @@ async function editEstoque(idx) {
   document.getElementById('es-obra').value = e.obra;
   document.getElementById('es-min').value = e.min;
   document.getElementById('es-entrada').value = e.entrada;
-  document.getElementById('es-custo').value = e.custo;
+  setMoneyInput('es-custo', e.custo);
   document.getElementById('es-obs').value = e.obs || '';
 }
 
@@ -8259,8 +8500,8 @@ async function saveMovEstoque() {
       retirado: document.getElementById('mv-retirado').value,
       autor: document.getElementById('mv-autor').value,
       nf: document.getElementById('mv-nf').value,
-      vunit: parseFloat(document.getElementById('mv-vunit').value) || 0,
-      vtotal: parseFloat(document.getElementById('mv-vtotal').value) || 0,
+      vunit: parseMoney(document.getElementById('mv-vunit').value) || 0,
+      vtotal: parseMoney(document.getElementById('mv-vtotal').value) || 0,
       obs: 'Destino: ' + obraDestino + '. ' + document.getElementById('mv-obs').value
     };
     DB.movEstoque.push(dataSaida);
@@ -8291,8 +8532,8 @@ async function saveMovEstoque() {
       retirado: document.getElementById('mv-retirado').value,
       autor: document.getElementById('mv-autor').value,
       nf: document.getElementById('mv-nf').value,
-      vunit: parseFloat(document.getElementById('mv-vunit').value) || 0,
-      vtotal: parseFloat(document.getElementById('mv-vtotal').value) || 0,
+      vunit: parseMoney(document.getElementById('mv-vunit').value) || 0,
+      vtotal: parseMoney(document.getElementById('mv-vtotal').value) || 0,
       obs: document.getElementById('mv-obs').value
     };
     const editIdx = parseEditIdx(document.getElementById('mv-edit-idx').value);
@@ -8305,7 +8546,7 @@ async function saveMovEstoque() {
     }
   }
 
-  closeModal('modal-movest'); await persistDB(); renderMovEstoque(); renderEstoque();
+  fecharModalSalvo('modal-movest'); await persistDB(); renderMovEstoque(); renderEstoque();
 }
 
 async function editMovEstoque(idx) {
@@ -8333,8 +8574,8 @@ async function editMovEstoque(idx) {
     document.getElementById('mv-retirado').value = m.retirado || '';
     document.getElementById('mv-autor').value = m.autor || '';
     document.getElementById('mv-nf').value = m.nf || '';
-    document.getElementById('mv-vunit').value = m.vunit || '';
-    document.getElementById('mv-vtotal').value = m.vtotal || '';
+    setMoneyInput('mv-vunit', m.vunit);
+    setMoneyInput('mv-vtotal', m.vtotal);
     document.getElementById('mv-obs').value = m.obs || '';
     return;
   }
@@ -8357,6 +8598,8 @@ async function editMovEstoque(idx) {
 }
 
 async function saveCompra() {
+  if (!exigir('cp-obra', 'Selecione a obra')) return;
+  if (!exigir('cp-mat', 'Informe o material/serviço')) return;
 
   const data = {
     num: document.getElementById('cp-num').value,
@@ -8368,10 +8611,10 @@ async function saveCompra() {
     unid: document.getElementById('cp-unid').value,
     status: document.getElementById('cp-status').value,
     forn: document.getElementById('cp-forn').value,
-    vunit: parseFloat(document.getElementById('cp-vunit').value) || 0,
-    vtotal: parseFloat(document.getElementById('cp-vtotal').value) || 0,
+    vunit: parseMoney(document.getElementById('cp-vunit').value) || 0,
+    vtotal: parseMoney(document.getElementById('cp-vtotal').value) || 0,
     pixkey: window.cleanPixKey ? window.cleanPixKey(document.getElementById('cp-pixkey').value) : document.getElementById('cp-pixkey').value,
-    vorc: parseFloat(document.getElementById('cp-vorc').value) || 0,
+    vorc: parseMoney(document.getElementById('cp-vorc').value) || 0,
     prazo: document.getElementById('cp-prazo').value,
     receb: document.getElementById('cp-receb').value,
     conf: document.getElementById('cp-conf').value,
@@ -8390,7 +8633,7 @@ async function saveCompra() {
     const desviado = await window.desviarParaAprovacao('compra_criacao', {
       compra: { ...publicas, id: data.num || undefined }
     }, `Compra ${data.mat} (${data.qtd} ${data.unid || ''})`);
-    if (desviado) { closeModal('modal-compra'); return; }
+    if (desviado) { fecharModalSalvo('modal-compra'); return; }
   }
 
   // Admin/comprador: registro público sem dados comerciais; os campos
@@ -8406,7 +8649,7 @@ async function saveCompra() {
     DB.compras.push(publica);
     toast('Compra registrada!');
   }
-  closeModal('modal-compra');
+  fecharModalSalvo('modal-compra');
   await persistDB();
   if (typeof window.salvarDadosComerciais === 'function') {
     await window.salvarDadosComerciais(id, data);
@@ -8430,10 +8673,10 @@ async function editCompra(idx) {
     ? (window.dadoComercial(c, campo) ?? fallback)
     : (c[campo] ?? fallback);
   document.getElementById('cp-forn').value = comercial('forn', '') || '';
-  document.getElementById('cp-vunit').value = comercial('vunit', 0) || 0;
-  document.getElementById('cp-vtotal').value = comercial('vtotal', 0) || 0;
+  setMoneyInput('cp-vunit', comercial('vunit', 0));
+  setMoneyInput('cp-vtotal', comercial('vtotal', 0));
   document.getElementById('cp-pixkey').value = comercial('pixkey', '') || '';
-  document.getElementById('cp-vorc').value = comercial('vorc', 0) || 0;
+  setMoneyInput('cp-vorc', comercial('vorc', 0));
   document.getElementById('cp-prazo').value = comercial('prazo', '') || '';
   document.getElementById('cp-receb').value = c.receb;
   document.getElementById('cp-conf').value = c.conf;
@@ -8441,6 +8684,9 @@ async function editCompra(idx) {
 }
 
 async function saveFinanceiro() {
+  if (!exigir('fn-data', 'Informe a data')) return;
+  if (!exigir('fn-obra', 'Selecione a obra')) return;
+  if (!exigir('fn-desc', 'Informe a descrição')) return;
   const prevEl = document.getElementById('fn-prev');
   const realEl = document.getElementById('fn-real');
   const statusEl = document.getElementById('fn-status');
@@ -8451,10 +8697,11 @@ async function saveFinanceiro() {
     return;
   }
 
-  const prev = parseFloat(prevEl.value) || 0;
-  const real = parseFloat(realEl.value) || 0;
+  const prev = parseMoney(document.getElementById('fn-prev')?.value) || 0;
+  const real = parseMoney(document.getElementById('fn-real')?.value) || 0;
   const status = statusEl.value;
-  let valpago = parseFloat(valpagoEl.value) || 0;
+  let valpago = parseMoney(document.getElementById('fn-valpago')?.value) || 0;
+  const valpagoDigitado = valpago;
 
   // Regras de integridade para valpago:
   // - Status "Pago": valpago deve ser o valor total (real > 0 ? real : prev)
@@ -8464,6 +8711,9 @@ async function saveFinanceiro() {
     valpago = Number(real) > 0 ? real : prev;
   } else if (status === 'Pendente' || status === 'Atrasado') {
     valpago = 0;
+  }
+  if (valpagoDigitado > 0 && valpagoDigitado !== valpago) {
+    toast(`Valor pago informado (${fmt(valpagoDigitado)}) ajustado para ${fmt(valpago)} pelo status "${status}".`, 'warning');
   }
 
   const data = {
@@ -8499,7 +8749,7 @@ async function saveFinanceiro() {
         ...(editIdx >= 0 ? { indice: editIdx } : {})
       }, `${data.desc || 'Lançamento'} — ${data.obra}`);
     }
-    if (desviado) { closeModal('modal-financeiro'); return; }
+    if (desviado) { fecharModalSalvo('modal-financeiro'); return; }
   }
 
   if (editIdx >= 0) {
@@ -8508,7 +8758,7 @@ async function saveFinanceiro() {
     if (status === 'Parcial') {
       const falta = (Number(real) > 0 ? real : prev) - valpago;
       tmsg = falta > 0
-        ? `Status Parcial: Falta Pagar R$ ${falta.toFixed(2).replace('.', ',')}`
+        ? `Status Parcial: Falta Pagar R$ ${formatMoneyBR(falta)}`
         : 'Status Parcial: Totalmente quitado.';
     }
     toast(tmsg);
@@ -8518,12 +8768,12 @@ async function saveFinanceiro() {
     if (status === 'Parcial') {
       const falta = (Number(real) > 0 ? real : prev) - valpago;
       tmsg = falta > 0
-        ? `Status Parcial: Falta Pagar R$ ${falta.toFixed(2).replace('.', ',')}`
+        ? `Status Parcial: Falta Pagar R$ ${formatMoneyBR(falta)}`
         : 'Status Parcial: Totalmente quitado.';
     }
     toast(tmsg);
   }
-  closeModal('modal-financeiro'); await persistDB(); renderFinanceiro(); renderDashboard();
+  fecharModalSalvo('modal-financeiro'); await persistDB(); renderFinanceiro(); renderDashboard();
 }
 
 async function editFinanceiro(idx) {
@@ -8536,11 +8786,11 @@ async function editFinanceiro(idx) {
   document.getElementById('fn-tipo').value = f.tipo;
   document.getElementById('fn-desc').value = f.desc;
   document.getElementById('fn-forn').value = f.forn;
-  document.getElementById('fn-prev').value = f.prev;
-  document.getElementById('fn-real').value = f.real;
+  setMoneyInput('fn-prev', f.prev);
+  setMoneyInput('fn-real', f.real);
   document.getElementById('fn-pgto').value = f.pgto || 'PIX';
   document.getElementById('fn-status').value = f.status;
-  document.getElementById('fn-valpago').value = f.valpago || '';
+  setMoneyInput('fn-valpago', f.valpago);
   document.getElementById('fn-nf').value = f.nf || '';
   document.getElementById('fn-obs').value = f.obs || '';
   calcFinDiff(); // Atualiza o campo Diferença ao abrir
@@ -8550,15 +8800,18 @@ async function editFinanceiro(idx) {
 
 function calcOrcTotal() {
   const q = parseFloat(document.getElementById('oc-qtd').value) || 0;
-  const u = parseFloat(document.getElementById('oc-vunit').value) || 0;
+  const u = parseMoney(document.getElementById('oc-vunit').value) || 0;
   const target = document.getElementById('oc-vtotal');
-  if (target) target.value = (q * u).toFixed(2);
+  if (target) target.value = formatMoneyBR(q * u);
 }
 
 async function saveOrcamento() {
+  if (!exigir('oc-obra', 'Selecione a obra')) return;
+  if (!exigir('oc-etapa', 'Informe a etapa')) return;
+  if (!exigir('oc-desc', 'Informe a descrição')) return;
   const val = (id) => (document.getElementById(id)?.value || '').trim();
   const qtd = parseFloat(val('oc-qtd')) || 0;
-  const vunit = parseFloat(val('oc-vunit')) || 0;
+  const vunit = parseMoney(document.getElementById('oc-vunit')?.value) || 0;
   const editIdx = parseEditIdx(val('oc-edit-idx'));
   const anterior = editIdx >= 0 ? (DB.orcamento[editIdx] || {}) : {};
 
@@ -8597,7 +8850,7 @@ async function saveOrcamento() {
       ...(editIdx >= 0 ? { indice: editIdx } : { criar: true }),
       item: data
     }, `Orçamento — ${data.desc || data.id || ''} (${data.obra})`);
-    if (desviado) { closeModal('modal-orcamento'); return; }
+    if (desviado) { fecharModalSalvo('modal-orcamento'); return; }
   }
 
   if (editIdx >= 0) {
@@ -8607,7 +8860,7 @@ async function saveOrcamento() {
     DB.orcamento.push(data);
     toast('Serviço de orçamento salvo!');
   }
-  closeModal('modal-orcamento'); await persistDB(); renderOrcamento();
+  fecharModalSalvo('modal-orcamento'); await persistDB(); renderOrcamento();
 }
 
 async function editOrcamento(idx) {
@@ -8626,8 +8879,8 @@ async function editOrcamento(idx) {
   set('oc-desc', o.desc);
   set('oc-qtd', o.qtd);
   set('oc-unid', o.unid);
-  set('oc-vunit', o.vunit);
-  set('oc-vtotal', o.vtotal);
+  setMoneyInput('oc-vunit', o.vunit);
+  setMoneyInput('oc-vtotal', o.vtotal);
   set('oc-obs', o.obs || '');
 }
 
@@ -8654,7 +8907,7 @@ async function saveMedicao() {
   const servico = linha ? (linha.desc || avulso) : avulso;
   const etapa = linha ? (linha.etapa || '') : (anterior.etapa || '');
   const qprev = num('md-qprev');
-  const vunit = num('md-vunit');
+  const vunit = parseMoney(val('md-vunit'));
   const qant = window.medicaoQuantidadeAnterior
     ? window.medicaoQuantidadeAnterior(DB, { obra, serviceId, servico, excludeIdx: editIdx })
     : 0;
@@ -8662,7 +8915,7 @@ async function saveMedicao() {
     ? window.normalizeAprovacao(anterior.aprovacao || 'Pendente')
     : (anterior.aprovacao || 'Pendente');
   const statusPgto = val('md-pgto-status') || anterior.pgtoStatus || 'Pendente';
-  let valPago = num('md-valpago');
+  let valPago = parseMoney(val('md-valpago'));
   const vtotalMed = (qreal * vunit) > 0 ? (qreal * vunit) : Number(anterior.vtotal || 0);
   if (statusPgto === 'Pago') valPago = vtotalMed > 0 ? vtotalMed : Number(anterior.valpago || 0);
   else if (statusPgto === 'Pendente' || statusPgto === 'Atrasado') valPago = 0;
@@ -8711,7 +8964,7 @@ async function saveMedicao() {
       item
     }, `Medição — ${data.servico || data.obra} (${data.semana})`);
     if (desviado) {
-      closeModal('modal-medicao');
+      fecharModalSalvo('modal-medicao');
       window._medicaoPhotos = [];
       return;
     }
@@ -8725,7 +8978,7 @@ async function saveMedicao() {
     toast('Medição registrada!');
   }
 
-  closeModal('modal-medicao');
+  fecharModalSalvo('modal-medicao');
   window._medicaoPhotos = [];
   await persistDB();
   if (typeof renderMedicao === 'function') renderMedicao();
@@ -8757,11 +9010,11 @@ async function editMedicao(idx) {
   if (!sel?.value) {
     set('md-unid', m.unid || '');
     set('md-qprev', m.qprev || 0);
-    set('md-vunit', m.vunit || 0);
+    setMoneyInput('md-vunit', m.vunit);
   }
   updateMedicaoAnterior();
   set('md-pgto-status', m.pgtoStatus || 'Pendente');
-  set('md-valpago', m.valpago || '');
+  setMoneyInput('md-valpago', m.valpago);
   if (typeof window.toggleParcial === 'function') window.toggleParcial('md');
 
   window._medicaoPhotos = Array.isArray(m.photos) ? m.photos.filter(Boolean) : (m.photoUrl ? [m.photoUrl] : []);
@@ -8915,7 +9168,7 @@ async function saveUsuario() {
     if (btnSalvar) { btnSalvar.disabled = false; btnSalvar.textContent = textoBotao; }
     DB.usuarios[editIdx] = { email, name, role, ...escopoObras, ...(modulosRh ? { modulosPermitidos: modulosRh } : {}) };
     toast('Permissões de Usuário atualizadas!');
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     renderAdmin();
     persistDB();
     return;
@@ -8963,10 +9216,10 @@ async function saveUsuario() {
     abrirModalCredenciaisUsuario(credencial, name);
   } else if (credencial && credencial.contaExistente) {
     // Conta já existia no Firebase Auth: a senha atual foi preservada.
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     toast('Convite salvo. Este e-mail já possui conta; o usuário deve usar a senha atual.', 'success');
   } else {
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     toast('Convite salvo. Não foi possível gerar a senha automática; o usuário poderá criar a senha no primeiro acesso.', 'warning');
   }
 }
@@ -9069,6 +9322,13 @@ function filterTable(tbodyId, query, cols) {
 }
 
 // ==================== TOAST ====================
+const TOAST_META = {
+  success: { icon: 'check_circle', duration: 3000 },
+  error: { icon: 'error', duration: 5000 },
+  warning: { icon: 'warning', duration: 4500 },
+  info: { icon: 'info', duration: 4000 },
+};
+
 function toast(msg, type = 'success') {
   let c = document.getElementById('toast-container');
   if (!c) {
@@ -9077,11 +9337,15 @@ function toast(msg, type = 'success') {
     c.className = 'toast-container';
     document.body.appendChild(c);
   }
+  const meta = TOAST_META[type] || TOAST_META.success;
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `${type === 'success' ? '<span class="material-symbols-outlined md-18">check_circle</span>' : '<span class="material-symbols-outlined md-18">error</span>'} ${msg}`;
+  el.innerHTML = `<span class="material-symbols-outlined md-18">${meta.icon}</span> <span class="toast-msg">${msg}</span>`
+    + '<button type="button" class="toast-close" aria-label="Fechar">&times;</button>';
+  const btn = el.querySelector('.toast-close');
+  if (btn) btn.onclick = () => el.remove();
   c.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+  setTimeout(() => el.remove(), meta.duration);
 }
 
 // ==================== INIT ====================
@@ -9094,7 +9358,7 @@ window.onclick = function (e) {
       cancelPixPayment();
       return;
     }
-    closeModal(); // Fecha qualquer modal que estiver aberto se clicar fora
+    closeModal(_modalAbertoId); // Fecha qualquer modal que estiver aberto se clicar fora
   }
 };
 
