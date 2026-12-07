@@ -82,13 +82,26 @@ describe('CSP / headers (firebase.json)', () => {
     firebase.hosting.headers[0].headers.map((h) => [h.key.toLowerCase(), h.value])
   );
   const csp = headers['content-security-policy'];
+  const diretiva = (nome) => csp.split(';').map((s) => s.trim()).find((s) => s.startsWith(nome)) || '';
 
   it('não permite unsafe-eval nem img-src curinga', () => {
     expect(csp).not.toContain("'unsafe-eval'");
-    const imgSrc = csp.split(';').map((s) => s.trim()).find((s) => s.startsWith('img-src'));
+    const imgSrc = diretiva('img-src');
     // Nenhum source pode ser o curinga nu `https:` (qualquer host).
     expect(/(?:^|\s)https:(?:\s|$)/.test(imgSrc)).toBe(false);
     expect(imgSrc).toContain('https://www.gstatic.com');
+  });
+
+  it('permite GTM/GA4 no CSP (img-src e connect-src) sem curinga em img-src', () => {
+    const imgSrc = diretiva('img-src');
+    const connectSrc = diretiva('connect-src');
+    expect(imgSrc).toContain('https://www.googletagmanager.com');
+    expect(connectSrc).toContain('https://www.googletagmanager.com');
+    expect(connectSrc).toContain('https://www.google-analytics.com');
+    expect(connectSrc).toContain('https://*.google-analytics.com');
+    // Sem curinga amplo em img-src (ex.: "https:" ou "*")
+    expect(/(?:^|\s)https:(?:\s|$)/.test(imgSrc)).toBe(false);
+    expect(/(?:^|\s)\*(?:\s|$)/.test(imgSrc)).toBe(false);
   });
 
   it('fixa base-uri, form-action, frame-ancestors e object-src', () => {
