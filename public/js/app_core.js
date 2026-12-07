@@ -2020,7 +2020,11 @@ function renderTrabalhadores() {
 
   safeSetInner('trab-tbody', lista.length
     ? lista.map(({ t, i }) => {
-      const pres = (DB.presenca || []).filter(p => (p.trab === t.cod || p.nome === t.nome));
+      // Códigos de trabalhador podem ser reaproveitados depois de uma exclusão;
+      // registros anteriores à admissão pertencem ao cadastro antigo e não contam.
+      const aposAdmissao = (data) => !t.admissao || !data || String(data) >= String(t.admissao);
+      const pres = (DB.presenca || []).filter(p =>
+        (p.trab === t.cod || p.nome === t.nome) && aposAdmissao(p.data));
       const totalAtend = pres.filter(p => (p.presenca === 'Presente' || p.presenca === 'Falta')).length;
       const presentCnt = pres.filter(p => p.presenca === 'Presente').length;
       const assid = totalAtend > 0 ? ((presentCnt / totalAtend) * 100).toFixed(0) : 0;
@@ -2028,7 +2032,8 @@ function renderTrabalhadores() {
 
       // Cálculo de Saldo Acumulado (Simplificado: Total Gerado - Saldo Pago no Financeiro)
       const earned = pres.reduce((acc, p) => acc + (Number(p.total) || 0), 0);
-      const paid = (DB.financeiro || []).filter(f => f.source === 'pre' && f.forn === t.nome && f.status === 'Pago')
+      const paid = (DB.financeiro || []).filter(f => f.source === 'pre' && f.forn === t.nome
+        && f.status === 'Pago' && aposAdmissao(f.data))
         .reduce((acc, f) => acc + (Number(f.real) || 0), 0);
       const saldo = earned - paid;
 
@@ -7615,7 +7620,9 @@ async function saveTrabalhador() {
   };
 
   // Cadastro de pessoas é sensível: canteiro solicita, admin decide e aplica.
-  if (typeof window.desviarParaAprovacao === 'function') {
+  // Admin (requerAprovacao() === false) edita direto.
+  if (typeof window.desviarParaAprovacao === 'function'
+    && typeof window.requerAprovacao === 'function' && window.requerAprovacao()) {
     if (editIdx >= 0) {
       toast('Alteração de cadastro exige aprovação. Solicite ao administrador.', 'warning');
       return;
@@ -7785,7 +7792,8 @@ async function editTrabalhador(idx) {
 
   // Cálculo Último Pagamento
   const ultPgto = DB.financeiro
-    .filter(f => f.trab === t.cod && (f.status === 'Pago' || f.pgtoStatus === 'Pago'))
+    .filter(f => f.trab === t.cod && (f.status === 'Pago' || f.pgtoStatus === 'Pago')
+      && (!t.admissao || !f.data || String(f.data) >= String(t.admissao)))
     .sort((a, b) => new Date(b.data) - new Date(a.data))[0];
   document.getElementById('tr-last-pay').value = ultPgto ? fmtDate(ultPgto.data) : 'Nenhum pagamento registrado';
 }

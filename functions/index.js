@@ -524,7 +524,16 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         await responder(phoneId, `⚠️ *${existente.nome}* já está cadastrado (${existente.cod || 'sem código'}).`);
         return;
       }
+      // Presença e financeiro guardam o código do trabalhador mesmo depois da
+      // exclusão: reaproveitar um código herdaria saldos do cadastro antigo.
       const codigosUsados = new Set(listaTrabalhadores.map(t => String(t?.cod || '')));
+      for (const caminho of [`tenants/${tenantId}/presenca`, `tenants/${tenantId}/financeiro`]) {
+        const snap = await db.ref(caminho).once('value');
+        const regs = snap.val() || [];
+        (Array.isArray(regs) ? regs : Object.values(regs)).forEach(r => {
+          if (r && r.trab) codigosUsados.add(String(r.trab));
+        });
+      }
       let sequencia = listaTrabalhadores.length + 1;
       while (codigosUsados.has(`TR${String(sequencia).padStart(3, '0')}`)) sequencia++;
       const cod = `TR${String(sequencia).padStart(3, '0')}`;
