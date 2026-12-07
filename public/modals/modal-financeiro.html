@@ -9,6 +9,12 @@
   </div>
   <div class="form-group form-full"><label class="form-label" for="fn-desc">Descrição *</label><input class="form-control" id="fn-desc" required></div>
   <div class="form-group"><label class="form-label" for="fn-forn">Fornec./Benef.</label><input class="form-control" id="fn-forn"></div>
+  <div class="form-group"><label class="form-label" for="fn-destino">Destino do valor (trabalhador/empreiteiro)</label>
+    <select class="form-control" id="fn-destino" onchange="onFinDestinoChange()">
+      <option value="">— Avulso (sem vínculo) —</option>
+    </select>
+    <small class="form-hint">Vincula o lançamento às entradas do trabalhador. Sem orçamento, continue avulso.</small>
+  </div>
   <div class="form-group"><label class="form-label" for="fn-prev">Vl. Previsto (R$)</label><input type="text" inputmode="decimal" data-money="1" class="form-control" id="fn-prev" oninput="calcFinDiff()"></div>
   <div class="form-group"><label class="form-label" for="fn-real">Vl. Realizado (R$)</label><input type="text" inputmode="decimal" data-money="1" class="form-control" id="fn-real" oninput="calcFinDiff()"></div>
   <div class="form-group"><label class="form-label" for="fn-diff">Diferença (R$)</label><input type="text" inputmode="decimal" data-money="1" class="form-control" id="fn-diff" readonly></div>
