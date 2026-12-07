@@ -485,26 +485,26 @@
 <!-- Trial CTA Section -->
 <section id="trial" class="py-16 lg:py-24">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="relative overflow-hidden rounded-3xl bg-safety-500 text-white px-6 py-14 sm:px-12 lg:px-16 grid lg:grid-cols-2 gap-10 items-center shadow-2xl shadow-safety-500/20">
+    <div class="relative overflow-hidden rounded-3xl bg-safety-500 text-white px-6 py-14 sm:px-12 lg:px-16 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center shadow-2xl shadow-safety-500/20">
       <div class="absolute inset-0 opacity-10 bg-[repeating-linear-gradient(45deg,#14171C_0,#14171C_24px,transparent_24px,transparent_48px)] pointer-events-none"></div>
-      <div class="relative">
+      <div class="relative min-w-0">
         <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Teste grátis por 30 dias.</h2>
         <p class="mt-4 text-lg text-white/90 max-w-lg leading-relaxed">
           Crie o endereço da sua construtora, cadastre a primeira obra e organize seu canteiro hoje mesmo. Sem necessidade de cartão de crédito.
         </p>
         <ul class="mt-6 space-y-2.5 text-sm font-semibold">
-          <li class="flex items-center gap-2"><span class="material-symbols-outlined">check_circle</span>Acesso completo durante o período de avaliação</li>
-          <li class="flex items-center gap-2"><span class="material-symbols-outlined">check_circle</span>Importação de planilhas de obras e materiais</li>
-          <li class="flex items-center gap-2"><span class="material-symbols-outlined">check_circle</span>Suporte técnico em português pelo WhatsApp</li>
+          <li class="flex items-center gap-2 min-w-0"><span class="material-symbols-outlined shrink-0">check_circle</span>Acesso completo durante o período de avaliação</li>
+          <li class="flex items-center gap-2 min-w-0"><span class="material-symbols-outlined shrink-0">check_circle</span>Importação de planilhas de obras e materiais</li>
+          <li class="flex items-center gap-2 min-w-0"><span class="material-symbols-outlined shrink-0">check_circle</span>Suporte técnico em português pelo WhatsApp</li>
         </ul>
       </div>
 
       <!-- Quick Signup Box -->
-      <form id="trial-form" class="relative bg-white text-graphite-900 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-graphite-900/30" onsubmit="event.preventDefault(); var cta = document.getElementById('trial-submit-btn'); window.location.href = (cta && cta.getAttribute('href')) || 'login?mode=signup';">
+      <form id="trial-form" class="relative min-w-0 bg-white text-graphite-900 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-graphite-900/30" onsubmit="event.preventDefault(); var cta = document.getElementById('trial-submit-btn'); window.location.href = (cta && cta.getAttribute('href')) || 'login?mode=signup';">
         <label class="text-sm font-bold text-graphite-900 block" for="slug">Endereço da sua empresa</label>
         <div class="mt-2 flex items-stretch rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-safety-500/30 focus-within:border-safety-500 overflow-hidden">
           <input id="slug" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="minhaconstrutora" value="" class="flex-1 min-w-0 h-11 px-3 text-sm focus:outline-none">
-          <span class="px-3 flex items-center bg-slate-50 border-l border-slate-200 text-sm text-slate-500 font-medium">.obrareal.com</span>
+          <span class="px-3 flex items-center shrink-0 bg-slate-50 border-l border-slate-200 text-sm text-slate-500 font-medium whitespace-nowrap">.obrareal.com</span>
         </div>
         <p id="slug-status" class="mt-2 text-xs text-slate-500 font-medium"><span class="material-symbols-outlined mr-1">info</span>Digite o nome desejado para o seu endereço</p>
 
