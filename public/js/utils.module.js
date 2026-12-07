@@ -776,6 +776,37 @@ const buildOrcamentoBoard = (db, options = {}) => {
     outrosPorEtapa.set(e.etapa, outro);
   });
 
+  // Adiantamentos a empreiteiros (lançamentos manuais sem serviço vinculado):
+  // aparecem na linha do orçamento do empreiteiro e somam ao valor pago.
+  // Se o pago total passar do previsto da linha, o excedente é sinalizado.
+  const adiantamentoPorBenef = new Map();
+  (safeDb.financeiro || []).forEach(f => {
+    if (!f || String(f.serviceId || '') !== '') return;
+    if (normalizeText(f.tipo) !== 'adiantamento') return;
+    const status = normalizePgtoStatus(f.status);
+    if (status !== 'Pago' && status !== 'Parcial') return;
+    if (obra && f.obra && f.obra !== obra) return;
+    const valor = status === 'Parcial'
+      ? parseMoney(f.valpago)
+      : (parseMoney(f.valpago) || parseMoney(f.real) || parseMoney(f.prev));
+    if (!(valor > 0)) return;
+    let nome = f.forn || '';
+    if (f.trab) {
+      const t = (safeDb.trabalhadores || []).find(x => x && String(x.cod) === String(f.trab));
+      if (t && t.nome) nome = t.nome;
+    }
+    const chave = normalizeText(nome);
+    if (!chave) return;
+    adiantamentoPorBenef.set(chave, (adiantamentoPorBenef.get(chave) || 0) + valor);
+  });
+  const restanteAdiant = new Map(adiantamentoPorBenef);
+  // Última linha de cada empreiteiro recebe a sobra para o excesso aparecer.
+  const ultimaLinhaDoBenef = new Map();
+  budget.forEach(o => {
+    const k = normalizeText(o.empreiteiro);
+    if (k) ultimaLinhaDoBenef.set(k, o._idx);
+  });
+
   const linhas = budget.map(o => {
     const key = budgetServiceKey(o);
     const medido = medidoPorChave.get(key);
@@ -784,6 +815,23 @@ const buildOrcamentoBoard = (db, options = {}) => {
     const qtd = parseMoney(o.qtd);
     const vtotal = parseMoney(o.vtotal);
     const sid = String(o.id || key);
+    const pagoDireto = pagoPorServico.get(sid) || 0;
+
+    // Consome o adiantamento desta linha antes de passar à próxima do mesmo
+    // empreiteiro; na última, a sobra inteira vira excesso.
+    const benefKey = normalizeText(o.empreiteiro);
+    let adiantamento = 0;
+    const restante = benefKey ? (restanteAdiant.get(benefKey) || 0) : 0;
+    if (restante > 0) {
+      if (ultimaLinhaDoBenef.get(benefKey) === o._idx) {
+        adiantamento = restante;
+      } else {
+        adiantamento = Math.min(restante, Math.max(0, vtotal - pagoDireto));
+      }
+      restanteAdiant.set(benefKey, restante - adiantamento);
+    }
+    const pago = pagoDireto + adiantamento;
+
     return {
       ...o,
       id: sid,
@@ -793,7 +841,10 @@ const buildOrcamentoBoard = (db, options = {}) => {
       medidoValor,
       saldo: qtd - medidoQtd,
       pct: qtd > 0 ? (medidoQtd / qtd) * 100 : null,
-      pago: pagoPorServico.get(sid) || 0,
+      pago,
+      pagoDireto,
+      adiantamento,
+      excesso: Math.max(0, pago - vtotal),
       aPagar: aPagarPorServico.get(sid) || 0,
       diferenca: vtotal - medidoValor
     };
@@ -809,7 +860,7 @@ const buildOrcamentoBoard = (db, options = {}) => {
         subEtapa: o.subEtapa || '',
         servicos: [],
         semVinculo: null,
-        subtotais: { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0 }
+        subtotais: { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0, adiantamento: 0, excesso: 0 }
       });
     }
     const g = gruposMap.get(gk);
@@ -820,6 +871,8 @@ const buildOrcamentoBoard = (db, options = {}) => {
     g.subtotais.medido += parseMoney(o.medidoValor);
     g.subtotais.pago += parseMoney(o.pago);
     g.subtotais.aPagar += parseMoney(o.aPagar);
+    g.subtotais.adiantamento += parseMoney(o.adiantamento);
+    g.subtotais.excesso += parseMoney(o.excesso);
   });
 
   const grupos = [...gruposMap.values()].sort((a, b) =>
@@ -844,7 +897,7 @@ const buildOrcamentoBoard = (db, options = {}) => {
   const totais = grupos.reduce((acc, g) => {
     Object.keys(acc).forEach(k => { acc[k] += parseMoney(g.subtotais[k]); });
     return acc;
-  }, { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0 });
+  }, { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0, adiantamento: 0, excesso: 0 });
 
   return { obra, grupos, linhas, totais };
 };
