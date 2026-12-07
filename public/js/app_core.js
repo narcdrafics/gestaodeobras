@@ -652,7 +652,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261206008';
+const HTML_CACHE_VERSION = '20261206009';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -4454,7 +4454,7 @@ function renderOrcamento() {
           <td class="num">${fmt(o.vunit)}</td>
           <td class="num">${fmt(o.vtotal)}</td>
           <td class="num">${fmt(o.medidoValor)}<small class="orc-med-qtd">${o.medidoQtd || 0} ${orcEsc(o.unid || '')}</small></td>
-          <td class="num">${fmt(o.pago)}${o.adiantamento ? `<small class="orc-med-qtd">adiant. ${fmt(o.adiantamento)}</small>` : ''}${o.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(o.excesso)}</small>` : ''}</td>
+          <td class="num">${fmt(o.pago)}${o.adiantamento ? `<small class="orc-med-qtd">adiant. ${fmt(o.adiantamento)}</small>` : ''}${o.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(o.excesso)}</small>` : ''}${o.resumoEmpreiteiro && o.resumoEmpreiteiro.aCompensar > 0 ? `<small class="orc-compensar" title="Pago (com adiantamentos) acima da produção medida">A compensar ${fmt(o.resumoEmpreiteiro.aCompensar)}</small>` : ''}</td>
           <td class="num">${fmt(o.aPagar)}</td>
           <td>${orcPct(o.pct)}</td>
           <td>

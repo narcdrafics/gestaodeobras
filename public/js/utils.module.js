@@ -849,6 +849,33 @@ const buildOrcamentoBoard = (db, options = {}) => {
     };
   });
 
+  // Resumo por empreiteiro: pago (inclui adiantamento) x produção medida x
+  // orçado. Quando pago > medido, o excedente é adiantamento a compensar nas
+  // próximas medições (ou erro de lançamento a corrigir).
+  const porBenefResumo = new Map();
+  linhas.forEach(l => {
+    const k = normalizeText(l.empreiteiro);
+    if (!k) return;
+    const agg = porBenefResumo.get(k) || { empreiteiro: l.empreiteiro, pago: 0, medido: 0, orcado: 0 };
+    agg.pago += parseMoney(l.pago);
+    agg.medido += parseMoney(l.medidoValor);
+    agg.orcado += parseMoney(l.vtotal);
+    porBenefResumo.set(k, agg);
+  });
+  porBenefResumo.forEach(agg => {
+    agg.aCompensar = Math.max(0, agg.pago - agg.medido);
+    agg.excessoOrcamento = Math.max(0, agg.pago - agg.orcado);
+  });
+  const primeiraLinhaDoBenef = new Map();
+  linhas.forEach(l => {
+    const k = normalizeText(l.empreiteiro);
+    if (k && !primeiraLinhaDoBenef.has(k)) primeiraLinhaDoBenef.set(k, l._idx);
+  });
+  linhas.forEach(l => {
+    const k = normalizeText(l.empreiteiro);
+    if (k && primeiraLinhaDoBenef.get(k) === l._idx) l.resumoEmpreiteiro = porBenefResumo.get(k);
+  });
+
   const gruposMap = new Map();
   linhas.forEach(o => {
     const gk = `${o.etapa || ''}|${o.subEtapa || ''}`;
@@ -898,7 +925,7 @@ const buildOrcamentoBoard = (db, options = {}) => {
     return acc;
   }, { qtd: 0, medidoQtd: 0, prev: 0, medido: 0, pago: 0, aPagar: 0, adiantamento: 0, excesso: 0 });
 
-  return { obra, grupos, linhas, totais };
+  return { obra, grupos, linhas, totais, resumoEmpreiteiros: [...porBenefResumo.values()] };
 };
 
 window.buildOrcamentoBoard = buildOrcamentoBoard;
