@@ -67,6 +67,10 @@
       placeholder="São Luís / MA"></div>
   <div class="form-group"><label class="form-label">Último Pagamento</label><input class="form-control" id="tr-last-pay"
       readonly style="background:var(--bg3); cursor:not-allowed" placeholder="Calculado automaticamente"></div>
+  <div class="form-group form-full" id="tr-fin-historico-grp" style="display:none">
+    <label class="form-label">Entradas financeiras vinculadas</label>
+    <div id="tr-fin-historico" style="max-height:180px;overflow:auto;padding:4px 2px;"></div>
+  </div>
 </div>
 <div class="modal-footer">
   <button class="btn btn-secondary" onclick="closeModal('modal-trabalhador')">Cancelar</button>

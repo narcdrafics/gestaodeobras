@@ -1998,6 +1998,78 @@ window.obrasKpis = obrasKpis;
 window.obrasFiltradasParaTela = obrasFiltradasParaTela;
 
 // ==================== TRABALHADORES ====================
+// ==================== VÍNCULO FINANCEIRO ↔ TRABALHADOR ====================
+// Lançamentos manuais (adiantamento, empreiteiro etc.) podem apontar para um
+// trabalhador pelo código (`trab`). Registros antigos sem código continuam
+// casando pelo nome do beneficiário.
+function normNome(v) {
+  return String(v == null ? '' : v).normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+window.normNome = normNome;
+
+function finVinculadoAoTrabalhador(f, t) {
+  if (!f || !t) return false;
+  const admissaoOk = !t.admissao || !f.data || String(f.data) >= String(t.admissao);
+  if (!admissaoOk) return false;
+  if (f.trab) return String(f.trab) === String(t.cod);
+  if (f.source === 'pre') return normNome(f.forn) === normNome(t.nome);
+  return ['adiantamento', 'empreiteiro'].includes(normNome(f.tipo))
+    && normNome(f.forn) === normNome(t.nome);
+}
+window.finVinculadoAoTrabalhador = finVinculadoAoTrabalhador;
+
+function finValorEntrada(f) {
+  if (!f) return 0;
+  if (f.status === 'Parcial') return Number(f.valpago) || 0;
+  return Number(f.valpago) || Number(f.real) || Number(f.prev) || 0;
+}
+window.finValorEntrada = finValorEntrada;
+
+function finEntradaPaga(f) {
+  return !!f && (f.status === 'Pago' || f.status === 'Parcial' || f.pgtoStatus === 'Pago');
+}
+
+function popularDestinoFinanceiro() {
+  const sel = document.getElementById('fn-destino');
+  if (!sel) return;
+  const atual = sel.value;
+  const esc = window.escHtml || ((v) => String(v == null ? '' : v));
+  const trab = (DB.trabalhadores || []).filter(t => t && normNome(t.status) !== 'inativo');
+  const nomesTrab = new Set(trab.map(t => normNome(t.nome)));
+  const empreiteiros = [...new Set((DB.orcamento || [])
+    .map(o => String(o && o.empreiteiro || '').trim())
+    .filter(nome => nome && !nomesTrab.has(normNome(nome))))];
+  let html = '<option value="">— Avulso (sem vínculo) —</option>';
+  if (trab.length) {
+    html += '<optgroup label="Trabalhadores">' + trab.map(t =>
+      `<option value="trab:${esc(t.cod)}">${esc(t.nome)}${t.funcao ? ' — ' + esc(t.funcao) : ''}</option>`
+    ).join('') + '</optgroup>';
+  }
+  if (empreiteiros.length) {
+    html += '<optgroup label="Empreiteiros do orçamento">' + empreiteiros.map(nome =>
+      `<option value="emp:${esc(nome)}">${esc(nome)}</option>`
+    ).join('') + '</optgroup>';
+  }
+  sel.innerHTML = html;
+  if (atual && [...sel.options].some(o => o.value === atual)) sel.value = atual;
+}
+window.popularDestinoFinanceiro = popularDestinoFinanceiro;
+
+function onFinDestinoChange() {
+  const sel = document.getElementById('fn-destino');
+  const forn = document.getElementById('fn-forn');
+  if (!sel || !forn) return;
+  const v = sel.value || '';
+  if (v.startsWith('trab:')) {
+    const t = (DB.trabalhadores || []).find(x => String(x.cod) === v.slice(5));
+    if (t) forn.value = t.nome || '';
+  } else if (v.startsWith('emp:')) {
+    forn.value = v.slice(4);
+  }
+}
+window.onFinDestinoChange = onFinDestinoChange;
+
 function renderTrabalhadores() {
   const currentMonth = new Date().toISOString().substring(0, 7); // ISO YYYY-MM
   if (typeof popularFiltroObra === 'function') popularFiltroObra('trab-obra-filtro');
@@ -2023,10 +2095,11 @@ function renderTrabalhadores() {
       const faltasMes = pres.filter(p => p.presenca === 'Falta' && (p.data || '').startsWith(currentMonth)).length;
 
       // Cálculo de Saldo Acumulado (Simplificado: Total Gerado - Saldo Pago no Financeiro)
+      // Inclui adiantamentos/pagamentos manuais vinculados ao trabalhador.
       const earned = pres.reduce((acc, p) => acc + (Number(p.total) || 0), 0);
-      const paid = (DB.financeiro || []).filter(f => f.source === 'pre' && f.forn === t.nome
-        && f.status === 'Pago' && aposAdmissao(f.data))
-        .reduce((acc, f) => acc + (Number(f.real) || 0), 0);
+      const paid = (DB.financeiro || []).filter(f =>
+        finVinculadoAoTrabalhador(f, t) && finEntradaPaga(f) && aposAdmissao(f.data))
+        .reduce((acc, f) => acc + finValorEntrada(f), 0);
       const saldo = earned - paid;
 
       return `<tr>
@@ -7178,7 +7251,13 @@ async function openModal(id) {
   }
   if (id === 'modal-financeiro') {
     const fnEditIdx = document.getElementById('fn-edit-idx') ? parseInt(document.getElementById('fn-edit-idx').value) : -1;
-    if (fnEditIdx === -1) document.getElementById('fn-data').value = today;
+    if (fnEditIdx === -1) {
+      document.getElementById('fn-data').value = today;
+      // Um destino antigo não pode vincular em silêncio um lançamento novo.
+      const destinoNovo = document.getElementById('fn-destino');
+      if (destinoNovo) destinoNovo.value = '';
+    }
+    popularDestinoFinanceiro();
   }
   if (id === 'modal-presenca') {
     const prEditIdx = document.getElementById('pr-edit-idx') ? parseInt(document.getElementById('pr-edit-idx').value) : -1;
@@ -7198,6 +7277,8 @@ async function openModal(id) {
       if (fUrl) fUrl.value = '';
       const fPreview = document.getElementById('tr-foto-preview');
       if (fPreview) fPreview.style.display = 'none';
+      const histGrpNovo = document.getElementById('tr-fin-historico-grp');
+      if (histGrpNovo) histGrpNovo.style.display = 'none';
     }
     const fInput = document.getElementById('tr-foto');
     if (fInput) {
@@ -7786,11 +7867,27 @@ async function editTrabalhador(idx) {
   }
 
   // Cálculo Último Pagamento
-  const ultPgto = DB.financeiro
-    .filter(f => f.trab === t.cod && (f.status === 'Pago' || f.pgtoStatus === 'Pago')
-      && (!t.admissao || !f.data || String(f.data) >= String(t.admissao)))
-    .sort((a, b) => new Date(b.data) - new Date(a.data))[0];
+  const entradasTrab = (DB.financeiro || [])
+    .filter(f => finVinculadoAoTrabalhador(f, t))
+    .sort((a, b) => new Date(b.data) - new Date(a.data));
+  const ultPgto = entradasTrab.find(finEntradaPaga);
   document.getElementById('tr-last-pay').value = ultPgto ? fmtDate(ultPgto.data) : 'Nenhum pagamento registrado';
+
+  // Lista das entradas (adiantamentos/pagamentos) vinculadas a este trabalhador.
+  const histGrp = document.getElementById('tr-fin-historico-grp');
+  const histEl = document.getElementById('tr-fin-historico');
+  if (histGrp && histEl) {
+    const esc = window.escHtml || ((v) => String(v == null ? '' : v));
+    histGrp.style.display = '';
+    histEl.innerHTML = entradasTrab.length
+      ? entradasTrab.slice(0, 10).map(f => `
+          <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border);font-size:12px;">
+            <span>${fmtDate(f.data)} · ${esc(f.tipo || 'Lançamento')}${f.desc ? ' · ' + esc(f.desc) : ''}</span>
+            <b style="white-space:nowrap">${fmt(finValorEntrada(f))}</b>
+            <small style="color:var(--text3);white-space:nowrap">${esc(f.status || '')}</small>
+          </div>`).join('')
+      : '<small style="color:var(--text3)">Nenhuma entrada vinculada a este trabalhador.</small>';
+  }
 }
 
 async function savePresenca(keepOpen = false) {
@@ -8790,13 +8887,30 @@ async function saveFinanceiro() {
     valpago = 0;
   }
 
+  // Destino do valor: trabalhador cadastrado (código) ou empreiteiro do
+  // orçamento (casado por nome). Sem seleção, tenta casar pelo beneficiário.
+  const destinoSel = document.getElementById('fn-destino');
+  const destinoVal = destinoSel ? destinoSel.value || '' : '';
+  let trabCod = '';
+  if (destinoVal.startsWith('trab:')) trabCod = destinoVal.slice(5);
+  else if (destinoVal.startsWith('emp:')) {
+    const alvo = destinoVal.slice(4);
+    const t = (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(alvo));
+    if (t) trabCod = t.cod;
+  }
+  const fornDigitado = document.getElementById('fn-forn').value;
+  if (!trabCod && fornDigitado) {
+    const t = (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(fornDigitado));
+    if (t) trabCod = t.cod;
+  }
+
   const data = {
     data: document.getElementById('fn-data').value,
     obra: document.getElementById('fn-obra').value,
     etapa: document.getElementById('fn-etapa').value,
     tipo: document.getElementById('fn-tipo').value,
     desc: document.getElementById('fn-desc').value,
-    forn: document.getElementById('fn-forn').value,
+    forn: fornDigitado,
     prev, real,
     pgto: document.getElementById('fn-pgto').value,
     status,
@@ -8804,6 +8918,7 @@ async function saveFinanceiro() {
     nf: document.getElementById('fn-nf').value,
     obs: document.getElementById('fn-obs').value
   };
+  if (trabCod) data.trab = trabCod;
 
   const editIdx = parseEditIdx(document.getElementById('fn-edit-idx').value);
 
@@ -8867,6 +8982,15 @@ async function editFinanceiro(idx) {
   setMoneyInput('fn-valpago', f.valpago);
   document.getElementById('fn-nf').value = f.nf || '';
   document.getElementById('fn-obs').value = f.obs || '';
+  // Destino do valor: código gravado ou casamento pelo beneficiário.
+  const destinoSel = document.getElementById('fn-destino');
+  if (destinoSel) {
+    popularDestinoFinanceiro();
+    const t = f.trab
+      ? (DB.trabalhadores || []).find(x => String(x.cod) === String(f.trab))
+      : (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(f.forn));
+    destinoSel.value = t ? 'trab:' + t.cod : '';
+  }
   calcFinDiff(); // Atualiza o campo Diferença ao abrir
   toggleParcial('fn'); // Mostra/oculta campo de valpago
   if (f.status === 'Parcial') window.calcParcial('fn'); // Exibe "Falta Pagar" imediatamente
