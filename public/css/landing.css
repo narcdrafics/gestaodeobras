@@ -381,6 +381,7 @@ details[open] summary .chevron-icon { transform: rotate(180deg); }
 [class~="w-[72%]"] { width: 72%; }
 [class~="w-[88%]"] { width: 88%; }
 [class~="w-full"] { width: 100%; }
+[class~="whitespace-nowrap"] { white-space: nowrap; }
 [class~="z-40"] { z-index: 40; }
 
 @media (min-width: 640px) {
