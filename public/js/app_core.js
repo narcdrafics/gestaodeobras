@@ -7572,6 +7572,7 @@ async function savePresenca(keepOpen = false) {
   if (!obraNoEscopoAtual(obraVal)) { toast('Esta obra não está no seu escopo de acesso.', 'error'); return; }
 
   let lastSavedData = null; // Captura último registro salvo para o toast fora do loop
+  let teveAtualizacao = false; // Indica que algum registro existente foi atualizado no modo massa
   let trabsParaSalvar = [];
 
   if (modoMassa) {
@@ -7587,20 +7588,21 @@ async function savePresenca(keepOpen = false) {
   for (const tsel of trabsParaSalvar) {
     const t = DB.trabalhadores.find(x => x.cod === tsel);
 
-    // Bloqueia duplicidade de data para o mesmo trabalhador (checando por código ou nome)
-    const jaExiste = DB.presenca.some((p, idx) => {
+    // Localiza registro do mesmo trabalhador na mesma data (checando por código ou nome).
+    // No modo massa, esse registro é atualizado; no individual, continua bloqueando duplicidade.
+    let idxExistente = -1;
+    DB.presenca.some((p, idx) => {
       if (editIdx >= 0 && idx === editIdx) return false;
       if (p.data !== dataVal) return false;
       // Compara por código do trabalhador ou por nome (legado)
-      if (p.trab === tsel) return true;
-      if (!p.trab && p.nome === (t ? t.nome : tsel)) return true;
+      if (p.trab === tsel) { idxExistente = idx; return true; }
+      if (!p.trab && p.nome === (t ? t.nome : tsel)) { idxExistente = idx; return true; }
       return false;
     });
 
-    if (jaExiste) {
+    if (idxExistente >= 0 && !modoMassa) {
       const nomeTrab = t ? t.nome : tsel;
       toast(`Já existe registro para ${nomeTrab} em ${fmtDate(dataVal)}!`, 'error');
-      if (modoMassa) continue;
       return;
     }
 
@@ -7656,6 +7658,10 @@ async function savePresenca(keepOpen = false) {
 
     if (editIdx >= 0 && !modoMassa) {
       DB.presenca[editIdx] = data;
+    } else if (modoMassa && idxExistente >= 0) {
+      // Atualiza o registro existente em vez de criar duplicado
+      DB.presenca[idxExistente] = data;
+      teveAtualizacao = true;
     } else {
       DB.presenca.push(data);
     }
@@ -7683,7 +7689,7 @@ async function savePresenca(keepOpen = false) {
 
   try {
     await persistDB();
-    let tmsg = editIdx >= 0 ? 'Presença atualizada!' : 'Presença registrada!';
+    let tmsg = (editIdx >= 0 || teveAtualizacao) ? 'Presença atualizada!' : 'Presença registrada!';
     if (lastSavedData?.pgtoStatus === 'Parcial') tmsg = `Status Parcial: Falta Pagar R$ ${((lastSavedData.total || 0) - (lastSavedData.valpago || 0)).toFixed(2).replace('.', ',')}`;
     toast(tmsg);
   } catch (err) {
