@@ -7830,9 +7830,16 @@ window.toggleParcial = function (prefix) {
 
 window.calcParcial = function (prefix) {
   let total = 0;
-  let valPago = parseFloat(document.getElementById(prefix + '-valpago').value) || 0;
+  let valPago = parseFloat(document.getElementById(prefix + '-valpago')?.value) || 0;
   if (prefix === 'fn') total = parseFloat(document.getElementById('fn-real').value) || parseFloat(document.getElementById('fn-prev').value) || 0;
-  if (prefix === 'md') total = parseFloat(document.getElementById('md-vtotal').value) || 0;
+  if (prefix === 'md') {
+    // O total da medição é quantidade do dia × valor unitário — a mesma fonte
+    // de recalcMedicao() e de saveMedicao() (vtotal: qreal * vunit). Lê o campo
+    // md-vtotal exibido no modal; se ele estiver ausente ou vazio, calcula na
+    // hora para a mensagem nunca quebrar por elemento inexistente.
+    const num = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+    total = num('md-vtotal') || (num('md-qreal') * num('md-vunit'));
+  }
   if (prefix === 'pr') total = parseFloat(document.getElementById('pr-total').value) || 0;
 
   let faltante = total - valPago;
