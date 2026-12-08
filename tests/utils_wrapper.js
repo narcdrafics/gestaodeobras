@@ -54,6 +54,7 @@ export const newServiceId = window.newServiceId;
 export const migrateServiceIds = window.migrateServiceIds;
 export const buildOrcamentoBoard = window.buildOrcamentoBoard;
 export const buildMedicaoResumo = window.buildMedicaoResumo;
+export const medicaoPctExibicao = window.medicaoPctExibicao;
 export const medicaoQuantidadeAnterior = window.medicaoQuantidadeAnterior;
 export const hojeLocal = window.hojeLocal;
 export const optimizeImageFile = window.optimizeImageFile;

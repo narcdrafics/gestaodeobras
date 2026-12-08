@@ -229,7 +229,11 @@ describe('RELATÓRIO — polimentos visuais e filtros condicionais', () => {
     const barras = preview.querySelectorAll('.audit-progress .audit-bar');
     expect(barras).toHaveLength(2);
     expect(barras[1].classList.contains('is-over')).toBe(true);
-    expect(preview.textContent).toContain('113.9% do orçamento');
+    // Teto de exibição (fix/medicao-percentual-teto-100): o headline trava
+    // em 100%; o estouro continua visível no status "Acima do orçamento".
+    expect(preview.textContent).toContain('100.0% do orçamento');
+    expect(preview.textContent).not.toContain('113.9% do orçamento');
+    expect(preview.textContent).toContain('Acima do orçamento em 13.9%');
   });
 
   it('não repete a obra no título e corrige a grafia da empresa no relatório', () => {

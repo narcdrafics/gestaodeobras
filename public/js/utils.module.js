@@ -417,6 +417,19 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
   };
 };
 
+/**
+ * Percentual de medição para exibição (fix/medicao-percentual-teto-100).
+ * O número exibido trava em 100% e `over` sinaliza que o acumulado real
+ * passou do previsto (ex.: 200% medido mostra 100% + aviso "acima do
+ * previsto"). O cálculo subjacente (qacum, valores em R$) não muda e a
+ * aprovação continua liberada.
+ */
+function medicaoPctExibicao(pct) {
+  if (pct == null || !Number.isFinite(Number(pct))) return { texto: null, over: false };
+  const v = Number(pct);
+  return { texto: `${Math.min(100, Math.max(0, v)).toFixed(1)}%`, over: v > 100 };
+}
+
 /** Quantidade já medida de um serviço, excluindo o registro em edição. */
 const medicaoQuantidadeAnterior = (db, info = {}) => {
   const key = info.serviceId || info.orcKey
@@ -849,6 +862,7 @@ window.normalizeServiceKey = normalizeServiceKey;
 window.newServiceId = newServiceId;
 window.migrateServiceIds = migrateServiceIds;
 window.buildMedicaoResumo = buildMedicaoResumo;
+window.medicaoPctExibicao = medicaoPctExibicao;
 window.medicaoQuantidadeAnterior = medicaoQuantidadeAnterior;
 
 /**
