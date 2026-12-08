@@ -229,7 +229,7 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
     const { windowObj, opened } = carregarPlans({ tenantId: 'silvaeng' });
     windowObj.startKiwifyCheckout('pro');
     expect(opened).toHaveLength(1);
-    expect(opened[0].url).toBe('https://pay.kiwify.com.br/d0Gfv34?external_reference=silvaeng');
+    expect(opened[0].url).toBe('https://pay.kiwify.com.br/d0Gfv34?s1=pro&external_reference=silvaeng');
   });
 
   it('login.html, auth_core.js e obrigado.html sustentam o checkout guiado sem prender quem já tem login', () => {

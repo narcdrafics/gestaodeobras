@@ -448,8 +448,8 @@ describe('integração do painel no projeto', () => {
 
     fake.startKiwifyCheckoutFor('full_anual', 'tenant_123');
     fake.startKiwifyCheckoutFor('start_anual', 'tenant_456');
-    expect(urls[0]).toBe('https://pay.kiwify.com.br/Aj3iJj9?external_reference=tenant_123');
-    expect(urls[1]).toBe('https://pay.kiwify.com.br/hHQz2Zu?external_reference=tenant_456');
+    expect(urls[0]).toBe('https://pay.kiwify.com.br/Aj3iJj9?s1=ilimitado&external_reference=tenant_123');
+    expect(urls[1]).toBe('https://pay.kiwify.com.br/hHQz2Zu?s1=start&external_reference=tenant_456');
   });
 
   it('sessões bloqueadas são encerradas no cliente', () => {
