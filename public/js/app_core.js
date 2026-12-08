@@ -7241,7 +7241,12 @@ function calcPresenca() {
   document.getElementById('pr-hnorm').value = hnorm.toFixed(1);
   document.getElementById('pr-hextra').value = hextra.toFixed(1);
   // Regra única de custo de presença (ver calcCustoPresenca em utils.module.js).
-  document.getElementById('pr-total').value = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal }).toFixed(2);
+  // Em massa o total é calculado por trabalhador no save: não exibir aqui um
+  // valor único (calculado com a diária do campo) que não será usado.
+  const emMassa = typeof document.querySelector === 'function' && document.querySelector('input[name="pr-modo"]:checked')?.value === 'massa';
+  if (!emMassa) {
+    document.getElementById('pr-total').value = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal }).toFixed(2);
+  }
 }
 
 function calcTotalManual() {
@@ -7260,8 +7265,13 @@ function calcTotalManual() {
   }
 
   // Regra única de custo de presença (ver calcCustoPresenca em utils.module.js).
-  const total = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal });
-  document.getElementById('pr-total').value = total.toFixed(2);
+  // Em massa o total é calculado por trabalhador no save: não exibir aqui um
+  // valor único que não será usado.
+  const emMassa = typeof document.querySelector === 'function' && document.querySelector('input[name="pr-modo"]:checked')?.value === 'massa';
+  if (!emMassa) {
+    const total = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal });
+    document.getElementById('pr-total').value = total.toFixed(2);
+  }
 }
 
 // calcAvanco, calcMovTotal, calcCompraTotal, calcFinDiff, calcOrcTotal
@@ -7624,18 +7634,20 @@ async function savePresenca(keepOpen = false) {
       presenca: document.getElementById('pr-presenca').value,
       justif: document.getElementById('pr-obs').value,
       diaria: t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0),
+      // Total por trabalhador: em massa o total é calculado para cada um com a
+      // diária dele (regra única, ver calcCustoPresenca); o pr-total único do
+      // formulário NÃO é aplicado a todos. No individual, o valor digitado
+      // continua valendo (override manual); sem ele, calcula.
       total: (() => {
         const presencaVal = document.getElementById('pr-presenca').value;
-        if (presencaVal === 'Falta') return 0;
-        if (presencaVal === 'Meio período') {
-          const diariaBase = t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0);
-          return diariaBase / 2;
-        }
-        if (isInformal) return t ? t.diaria : 0;
-        const totalForm = parseFloat(document.getElementById('pr-total').value);
-        if (totalForm > 0) return totalForm;
         const diariaBase = t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0);
-        return diariaBase > 0 ? diariaBase : 0;
+        if (!modoMassa) {
+          const totalForm = parseFloat(document.getElementById('pr-total').value);
+          if (totalForm > 0) return totalForm;
+        }
+        const hnormVal = parseFloat(document.getElementById('pr-hnorm').value) || 0;
+        const hextraVal = isInformal ? 0 : (parseFloat(document.getElementById('pr-hextra').value) || 0);
+        return calcCustoPresenca({ diaria: diariaBase, presenca: presencaVal, hnorm: hnormVal, hextra: hextraVal, isInformal });
       })(),
 
       pgtoStatus: document.getElementById('pr-pgto-status').value || 'Pendente',
@@ -7700,14 +7712,21 @@ function togglePresencaModo() {
   const massaGrp = document.getElementById('pr-massa-grp');
   const hExtGrp = document.getElementById('pr-hextra-grp');
 
+  const totalEl = document.getElementById('pr-total');
+  const diariaEl = document.getElementById('pr-diaria');
   if (modo === 'massa') {
     indivGrp.style.display = 'none';
     massaGrp.style.display = '';
     hExtGrp.style.display = 'none'; // No modo massa esconde HE por padrão pra agilizar
+    // O total é calculado por trabalhador no save: o campo único não é usado
+    // em massa — desabilita e limpa para não exibir um valor enganoso.
+    if (totalEl) { totalEl.disabled = true; totalEl.value = ''; totalEl.placeholder = 'Calculado por trabalhador'; }
+    if (diariaEl) diariaEl.value = '';
     filterTrabByObra();
   } else {
     indivGrp.style.display = '';
     massaGrp.style.display = 'none';
+    if (totalEl) { totalEl.disabled = false; totalEl.placeholder = ''; }
     fillTrabInfo(); // Recalcula visibilidade do HE
   }
 }
@@ -7719,6 +7738,11 @@ function selectAllTrabs(check) {
 
 async function editPresenca(idx) {
   await openModal('modal-presenca');
+  // Edição é sempre individual: garante o modo (o total digitado só é
+  // confiado no individual; em massa ele é calculado por trabalhador).
+  const modoIndiv = document.querySelector('input[name="pr-modo"][value="individual"]');
+  if (modoIndiv) modoIndiv.checked = true;
+  togglePresencaModo();
   document.getElementById('pr-edit-idx').value = idx;
   const p = DB.presenca[idx];
   document.getElementById('pr-data').value = p.data;

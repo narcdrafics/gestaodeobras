@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { calcCustoPresenca } from './utils_wrapper.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const appSrc = fs.readFileSync(path.join(root, 'public/js/app_core.js'), 'utf8');
@@ -43,7 +44,7 @@ function carregarSavePresenca({ DB, modo, checks = [], editIdx = '-1', trab = ''
   const fabrica = new Function(
     'window', 'document', 'DB', 'toast', 'fmtDate', 'persistDB', 'obraNoEscopoAtual',
     'codigosObraSimples', 'parseEditIdx', 'closeModal', 'renderPresenca', 'renderFinanceiro',
-    'renderDashboard',
+    'renderDashboard', 'calcCustoPresenca',
     codigo + '\nreturn { savePresenca };'
   );
   const api = fabrica(
@@ -62,7 +63,8 @@ function carregarSavePresenca({ DB, modo, checks = [], editIdx = '-1', trab = ''
     () => {},
     () => {},
     () => {},
-    () => {}
+    () => {},
+    calcCustoPresenca
   );
   return { savePresenca: api.savePresenca, toasts };
 }
@@ -128,7 +130,8 @@ describe('lançamento de presença em massa', () => {
     expect(p.hnorm).toBe(9);
     expect(p.hextra).toBe(1);
     expect(p.presenca).toBe('Presente');
-    expect(p.total).toBe(150);
+    // Massa: total calculado com a diária dela (120 + 1h extra a 22,50), não o pr-total único (150).
+    expect(p.total).toBe(142.5);
     expect(p.diaria).toBe(120);
     expect(p.pgtoStatus).toBe('Pago');
     expect(p.valpago).toBe(150);
@@ -153,7 +156,8 @@ describe('lançamento de presença em massa', () => {
     expect(p.entrada).toBe('09:00');
     expect(p.saida).toBe('18:00');
     expect(p.hnorm).toBe(9);
-    expect(p.total).toBe(150);
+    // Massa: total calculado com a diária dele (100 + 1h extra a 18,75), não o pr-total único (150).
+    expect(p.total).toBe(118.75);
     expect(p.pgtoStatus).toBe('Pago');
     expect(p.obs).toBe('Atualizado');
   });
