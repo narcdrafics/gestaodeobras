@@ -2281,6 +2281,9 @@ function calcAlmocoTotal() {
   const target = document.getElementById('al-vtotal');
   if (target) target.value = (q * u).toFixed(2);
   if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('al');
+  // Mantém a mensagem "Falta Pagar" atualizada quando o total muda com o
+  // status Parcial (a mensagem é calculada por calcParcial, fix nº 14).
+  if (document.getElementById('al-status')?.value === 'Parcial' && typeof window.calcParcial === 'function') window.calcParcial('al');
 }
 
 function toggleAlmocoModo() {
@@ -2323,8 +2326,12 @@ function selectAllAlmoco(check) {
 window.toggleAlmocoParcial = function () {
   const statusEl = document.getElementById('al-status');
   const grp = document.getElementById('al-parcial-grp');
-  if (grp) grp.style.display = statusEl && statusEl.value === 'Parcial' ? '' : 'none';
+  const msg = document.getElementById('al-parcial-msg');
+  const isParcial = statusEl && statusEl.value === 'Parcial';
+  if (grp) grp.style.display = isParcial ? '' : 'none';
+  if (msg) msg.style.display = isParcial ? '' : 'none';
   if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('al');
+  if (isParcial) window.calcParcial('al');
 };
 
 async function saveAlmoco(keepOpen = false) {
@@ -7948,6 +7955,14 @@ window.calcParcial = function (prefix) {
     total = num('md-vtotal') || (num('md-qreal') * num('md-vunit'));
   }
   if (prefix === 'pr') total = parseFloat(document.getElementById('pr-total').value) || 0;
+  if (prefix === 'al') {
+    // O total do almoço é quantidade × valor unitário — a mesma fonte de
+    // calcAlmocoTotal() e de saveAlmoco() (vtotal: qtd * vunit). Lê o campo
+    // al-vtotal exibido no modal; se ele estiver ausente ou vazio, calcula
+    // na hora para a mensagem nunca quebrar por elemento inexistente.
+    const num = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+    total = num('al-vtotal') || (num('al-qtd') * num('al-vunit'));
+  }
 
   let faltante = total - valPago;
   const msg = document.getElementById(prefix + '-parcial-msg');
