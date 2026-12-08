@@ -19,7 +19,7 @@ describe('landing — preços, FAQ e checkout', () => {
     }
     expect(landing).toContain('R$ 69,90');
     expect(landing).toContain('R$ 105,90');
-    expect(landing).toContain('R$ 299,00');
+    expect(landing).toContain('R$ 299,90');
     expect(landing).not.toContain('R$ 149,90');
     expect(landing).toContain('id="precos"');
   });

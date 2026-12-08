@@ -146,11 +146,11 @@ describe('integração da matriz na interface', () => {
     expect(urls[2]).toBe('https://pay.kiwify.com.br/z2hLFKq?external_reference=tenant_123');
   });
 
-  it('Ilimitado custa R$ 299,00 em todos os pontos de venda', () => {
-    expect(read('public/js/plans.js')).toContain("preco: 'R$ 299,00'");
-    expect(read('public/index.html')).toContain('R$ 299,00');
-    expect(read('public/pages/admin.html')).toContain('R$ 299,00');
-    expect(read('public/modals/modal-upgrade.html')).toContain('R$ 299,00/mês');
+  it('Ilimitado custa R$ 299,90 em todos os pontos de venda', () => {
+    expect(read('public/js/plans.js')).toContain("preco: 'R$ 299,90'");
+    expect(read('public/index.html')).toContain('R$ 299,90');
+    expect(read('public/pages/admin.html')).toContain('R$ 299,90');
+    expect(read('public/modals/modal-upgrade.html')).toContain('R$ 299,90/mês');
   });
 });
 
