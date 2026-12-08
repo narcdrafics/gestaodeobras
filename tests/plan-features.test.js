@@ -143,7 +143,7 @@ describe('integração da matriz na interface', () => {
       expect(url).toContain('https://pay.kiwify.com.br/');
       expect(url).toContain('external_reference=tenant_123');
     }
-    expect(urls[2]).toBe('https://pay.kiwify.com.br/Aj3iJj9?external_reference=tenant_123');
+    expect(urls[2]).toBe('https://pay.kiwify.com.br/Aj3iJj9?s1=ilimitado&external_reference=tenant_123');
   });
 
   it('Ilimitado custa R$ 299,90 em todos os pontos de venda', () => {

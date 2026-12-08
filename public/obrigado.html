@@ -175,8 +175,21 @@
           pro: 'Obra Real Pro (R$ 105,90/mês)',
           ilimitado: 'Obra Real Ilimitado (R$ 299,90/mês)'
         };
+        // Preço cheio de cada plano, usado como value do evento de compra
+        // quando o checkout salvo não traz o preço (ex.: compra direta pelo
+        // link da Kiwify). Não inclui desconto de cupom: a Kiwify não
+        // devolve o valor pago na URL de retorno.
+        var PLAN_PRICES = {
+          start: 69.90,
+          pro: 105.90,
+          ilimitado: 299.90
+        };
+        var PLANOS_VALIDOS = ['start', 'pro', 'ilimitado'];
         var params = new URLSearchParams(window.location.search || '');
         var planoParam = String(params.get('plano') || '').toLowerCase().trim();
+        if (PLANOS_VALIDOS.indexOf(planoParam) === -1) planoParam = '';
+        var s1Param = String(params.get('s1') || '').toLowerCase().trim();
+        if (PLANOS_VALIDOS.indexOf(s1Param) === -1) s1Param = '';
         var checkout = null;
         try {
           var bruto = localStorage.getItem('obra_last_checkout');
@@ -195,7 +208,7 @@
         var ctaEl = document.getElementById('obrigado-cta-primary');
         var secWrap = document.getElementById('obrigado-cta-secondary-wrap');
 
-        var planoEfetivo = (checkout && checkout.plano) || planoParam;
+        var planoEfetivo = (checkout && checkout.plano) || planoParam || s1Param;
         if (prodEl && planoEfetivo) {
           prodEl.textContent = (checkout && checkout.nomePlano)
             ? ('Obra Real ' + checkout.nomePlano + (checkout.preco ? ' (' + checkout.preco + ')' : ''))
@@ -240,6 +253,17 @@
           var mPreco = String(checkout.preco).replace(/\./g, '').match(/(\d+),(\d{2})/);
           if (mPreco) valorCompra = Number(mPreco[1] + '.' + mPreco[2]);
         }
+        // Sem preço salvo, usa o preço de tabela do plano conhecido.
+        if (valorCompra == null && planoEfetivo && PLAN_PRICES[planoEfetivo] != null) {
+          valorCompra = PLAN_PRICES[planoEfetivo];
+        }
+        // Código do pedido, se a Kiwify devolver na URL de retorno.
+        var pedidoId = '';
+        var chavesPedido = ['order_id', 'transaction_id', 'orderId', 'order', 'pedido'];
+        for (var i = 0; i < chavesPedido.length; i++) {
+          var vPedido = String(params.get(chavesPedido[i]) || '').trim();
+          if (vPedido) { pedidoId = vPedido; break; }
+        }
         // Deduplica o evento de compra em recarregamentos da página.
         var compraJaContada = false;
         try {
@@ -257,8 +281,20 @@
             tenant_id: (checkout && checkout.tenantId) || null,
             currency: 'BRL'
           };
-          if (valorCompra != null) eventoCompra.value = valorCompra;
-          if (checkout && checkout.ts) eventoCompra.transaction_id = 'checkout_' + checkout.ts;
+          if (valorCompra != null) {
+            eventoCompra.value = valorCompra;
+            var nomePlanoCompra = (checkout && checkout.nomePlano)
+              ? ('Obra Real ' + checkout.nomePlano)
+              : (PLAN_LABELS[planoEfetivo] || 'Assinatura Obra Real');
+            eventoCompra.items = [{
+              item_id: planoEfetivo,
+              item_name: nomePlanoCompra,
+              price: valorCompra,
+              quantity: 1
+            }];
+          }
+          if (pedidoId) eventoCompra.transaction_id = pedidoId;
+          else if (checkout && checkout.ts) eventoCompra.transaction_id = 'checkout_' + checkout.ts;
           window.dataLayer = window.dataLayer || [];
           window.dataLayer.push(eventoCompra);
         }

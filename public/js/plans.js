@@ -109,7 +109,11 @@
     }
 
     var separador = link.indexOf('?') >= 0 ? '&' : '?';
-    var url = link + (destino ? separador + 'external_reference=' + encodeURIComponent(destino) : '');
+    // s1 leva o plano base junto ao pedido da Kiwify (parâmetro de
+    // rastreamento aceito pela plataforma), para a página de obrigado
+    // recuperar o plano mesmo sem o localStorage obra_last_checkout.
+    var url = link + separador + 's1=' + encodeURIComponent(info.planoBase);
+    if (destino) url += '&external_reference=' + encodeURIComponent(destino);
     return {
       url: url,
       fallbackWhatsapp: false,
