@@ -5081,10 +5081,12 @@ function renderMedicao() {
   });
 
   const fisicoTxt = t.fisico == null ? '—' : `${t.fisico.toFixed(1)}%`;
+  const retrTxt = Number.isFinite(t.retrabalho) ? String(parseFloat(Number(t.retrabalho).toFixed(2))) : '0';
   safeSetInner('med-kpis', `
     <div class="med-kpi"><span>Avanço físico acumulado</span><b>${fisicoTxt}</b><small>ponderado pelo orçamento</small></div>
     <div class="med-kpi"><span>Medido no período</span><b>${fmt(t.valorMedido)}</b><small>${t.count} medição(ões)</small></div>
     <div class="med-kpi med-kpi-warn"><span>A aprovar</span><b>${fmt(t.aAprovar)}</b><small>aguardando aprovação física</small></div>
+    <div class="med-kpi"><span>Retrabalho no período</span><b>${retrTxt}</b><small>qtd. refeita</small></div>
   `);
 
   const servicos = resumo.servicos || [];
@@ -5531,7 +5533,13 @@ function recalcMedicao() {
 window.recalcMedicao = recalcMedicao;
 
 function syncMedicaoRetrabalho() {
-  const qtd = parseFloat(document.getElementById('md-retr-qtd')?.value) || 0;
+  const el = document.getElementById('md-retr-qtd');
+  if (!el) return;
+  const qtd = parseFloat(el.value) || 0;
+  // Quantidade de retrabalho nunca e negativa.
+  if (qtd < 0) el.value = '0';
+  // Compatibilidade: o select md-retr (Sim/Nao) nao existe no modal atual;
+  // se voltar a existir, acompanha a quantidade digitada.
   const sel = document.getElementById('md-retr');
   if (sel) sel.value = qtd > 0 ? 'Sim' : 'Não';
 }
@@ -8808,6 +8816,10 @@ async function saveMedicao() {
 
   const qreal = num('md-qreal');
   if (!(qreal > 0)) { toast('Informe a quantidade do dia.', 'error'); return; }
+  // Retrabalho (n. 13): quantidade refeita do servico, na mesma unidade da
+  // medicao. Nao entra em qreal/vtotal/qacum - e so informativa e soma no
+  // total de retrabalho do resumo (buildMedicaoResumo). Nunca e negativa.
+  const retrQtd = Math.max(0, num('md-retr-qtd'));
 
   const editIdx = parseEditIdx(val('md-edit-idx'));
   const anterior = DB.medicao[editIdx] || {};
@@ -8850,7 +8862,7 @@ async function saveMedicao() {
     orcKey: serviceId || anterior.orcKey || '',
     serviceId: serviceId || '',
     unid: linha ? (linha.unid || '') : val('md-unid'),
-    qprev, qant, qreal,
+    qprev, qant, qreal, retrQtd,
     qacum: qant + qreal,
     vunit, vtotal: qreal * vunit,
     aprovacao,
@@ -8922,6 +8934,7 @@ async function editMedicao(idx) {
   onMedicaoServicoChange();
   set('md-servico', cleanInput(m.servico));
   set('md-qreal', m.qreal || 0);
+  set('md-retr-qtd', m.retrQtd || 0);
   set('md-obs', cleanInput(m.obs));
   if (!sel?.value) {
     set('md-unid', m.unid || '');
