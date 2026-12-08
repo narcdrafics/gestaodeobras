@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  // Planos anuais/legados usam o mesmo checkout da família mensal.
+  // Planos legados usam o mesmo checkout da família mensal.
   // O painel master trabalha com os IDs canônicos do catálogo do servidor;
   // o checkout, porém, só conhece estes três links.
   var ALIASES = {
@@ -47,7 +47,7 @@
     },
     ilimitado: {
       nome: 'Ilimitado',
-      preco: 'R$ 299,00',
+      preco: 'R$ 299,90',
       periodo: '/mês',
       obras: 'obras ilimitadas',
       usuarios: 'usuários ilimitados',

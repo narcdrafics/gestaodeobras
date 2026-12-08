@@ -77,7 +77,7 @@ describe('landing e login — recursos compatíveis com a CSP', () => {
     for (const trecho of [
       'id="slug"', 'id="slug-status"', "js/plans.js",
       "startKiwifyCheckout('start')", "startKiwifyCheckout('pro')",
-      "startKiwifyCheckout('ilimitado')", 'R$ 299,00',
+      "startKiwifyCheckout('ilimitado')", 'R$ 299,90',
       'material-symbols-outlined mr-1">info',
       'material-symbols-outlined mr-1">cancel',
       'material-symbols-outlined mr-1">check_circle'
