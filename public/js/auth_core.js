@@ -832,22 +832,51 @@ function setRestrictions(user) {
   });
 
   // SaaS: Carrega página inicial automaticamente após aplicar restrições
+  // (aguarda o primeiro sync de dados para não pintar o painel zerado).
+  carregarPaginaInicial();
+}
+
+// Timeout do gate de primeiro sync: nunca trava a tela se a nuvem não responder.
+const DB_READY_TIMEOUT_MS = 5000;
+
+// Aguarda o primeiro sync de dados (data_core.js) — ou o timeout. Falha aqui
+// não pode travar o login: renderiza com o que houver.
+async function aguardarPrimeiroSync() {
+  const pronto = (typeof window !== 'undefined' && window.dbReadyPromise) || Promise.resolve();
+  const timeout = new Promise((resolve) => setTimeout(resolve, DB_READY_TIMEOUT_MS));
+  try {
+    await Promise.race([pronto, timeout]);
+  } catch (e) {
+    console.warn('[Auth] Primeiro sync indisponível, seguindo sem aguardar:', e);
+  }
+}
+
+// Carrega a página inicial após aplicar restrições. Primeiro load pós-login:
+// o DB ainda pode estar vazio (o primeiro evento do RTDB chega depois do
+// login), então aguarda o primeiro sync para o painel não pintar zerado. O
+// re-render do listener firebaseSync continua como backstop.
+async function carregarPaginaInicial() {
   const mainEl = document.getElementById("conteudo-principal");
   // Verifica se não há uma página ativa injetada
-  const hasPage = mainEl.querySelector('.page');
+  if (!mainEl || mainEl.querySelector('.page') || typeof showPage !== 'function') return;
 
-  if (mainEl && !hasPage && typeof showPage === 'function') {
-    const userStr = sessionStorage.getItem('gestaoUser');
-    const activeUser = userStr ? JSON.parse(userStr) : {};
+  const userStr = sessionStorage.getItem('gestaoUser');
+  const activeUser = userStr ? JSON.parse(userStr) : {};
+  const destino = activeUser.role === 'super_admin'
+    ? 'super_admin'
+    : (normalizeRole(activeUser.role) === ROLE_ENCARREGADO ? 'hoje' : 'dashboard');
 
-    if (activeUser.role === 'super_admin') {
-      showPage('super_admin');
-    } else if (normalizeRole(activeUser.role) === ROLE_ENCARREGADO) {
-      showPage('hoje');
-    } else {
-      showPage('dashboard');
-    }
+  // Preserva o banner de cobrança (mesma regra de showPage) enquanto mostra o loading.
+  const bannerNode = mainEl.querySelector('#billing-banner-container');
+  const bannerHtml = bannerNode ? bannerNode.outerHTML : '';
+  mainEl.innerHTML = `${bannerHtml}<div style="padding:30px;text-align:center;color:var(--text3)">Carregando seus dados...</div>`;
+
+  try {
+    await aguardarPrimeiroSync();
+  } catch (e) {
+    console.warn('[Auth] Falha ao aguardar primeiro sync, abrindo painel:', e);
   }
+  showPage(destino);
 }
 
 window.addEventListener('firebaseSync', (e) => {
