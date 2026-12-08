@@ -259,7 +259,7 @@
         }
         // Código do pedido, se a Kiwify devolver na URL de retorno.
         var pedidoId = '';
-        var chavesPedido = ['order_id', 'transaction_id', 'orderId', 'order', 'pedido'];
+        var chavesPedido = ['order_code', 'order_id', 'transaction_id', 'orderId', 'order', 'pedido'];
         for (var i = 0; i < chavesPedido.length; i++) {
           var vPedido = String(params.get(chavesPedido[i]) || '').trim();
           if (vPedido) { pedidoId = vPedido; break; }
