@@ -23,6 +23,7 @@ export const summarizeFinance = window.summarizeFinance;
 export const summarizeFinanceCosts = window.summarizeFinanceCosts;
 export const buildFinanceEntries = window.buildFinanceEntries;
 export const getPresencaCusto = window.getPresencaCusto;
+export const calcCustoPresenca = window.calcCustoPresenca;
 export const calcBudgetProgress = window.calcBudgetProgress;
 export const calcSaldo = window.calcSaldo;
 export const estoqueStatus = window.estoqueStatus;

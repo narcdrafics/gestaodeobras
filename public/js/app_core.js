@@ -2541,29 +2541,24 @@ function openPresenceModal(workerCod, date, existingIdx = -1) {
   }
 }
 
+// Normaliza o total de um registro de presença sem total gravado usando a
+// regra única de custo (não altera registros que já têm total).
+function normalizarTotalPresenca(p) {
+  if (!p || !p.data) return;
+  const diaria = Number(p.diaria) || 0;
+  const total = Number(p.total) || 0;
+  if (diaria > 0 && total <= 0 && p.presenca && p.presenca !== 'Falta') {
+    p.total = calcCustoPresenca({ diaria, presenca: p.presenca, hnorm: p.hnorm, hextra: p.hextra, isInformal: p.vinculo === 'Informal' });
+  }
+}
+
 function renderPresenca() {
   console.log('Iniciando renderPresenca...');
   const allPres = (DB.presenca || []).filter(p => p && p.data && obraNoEscopoAtual(p.obra));
 
   // Normaliza total para registros com diária setada mas total ausente/zero
-  allPres.forEach(p => {
-    if (!p || !p.data) return;
-    const diaria = Number(p.diaria) || 0;
-    const total = Number(p.total) || 0;
-    if (diaria > 0 && total <= 0 && p.presenca && p.presenca !== 'Falta') {
-      if (p.presenca === 'Meio período') {
-        p.total = diaria / 2;
-      } else if (p.vinculo === 'Informal') {
-        p.total = diaria;
-      } else {
-        const hnorm = Number(p.hnorm) || 0;
-        if (hnorm > 0) {
-          const hextra = Number(p.hextra) || 0;
-          p.total = diaria + (hextra * (diaria / 8) * 1.5);
-        }
-      }
-    }
-  });
+  // (regra única de custo de presença — ver calcCustoPresenca em utils.module.js).
+  allPres.forEach(normalizarTotalPresenca);
 
   const validPres = allPres.filter(p => p && p.data);
 
@@ -7224,28 +7219,29 @@ function calcPresenca() {
   const isInformal = trabData && trabData.vinculo === 'Informal';
 
   const diaria = parseFloat(document.getElementById('pr-diaria').value) || 0;
-  const valorHora = diaria / 8;
 
-  if (presenca === 'Meio período') {
-    document.getElementById('pr-hnorm').value = 4.0.toFixed(1);
-    document.getElementById('pr-hextra').value = 0.0.toFixed(1);
-    document.getElementById('pr-total').value = (diaria / 2).toFixed(2);
-    return;
+  // Hora extra é informada explicitamente: trocar entrada/saída recalcula
+  // as horas normais, mas preserva as extras já digitadas (antes zerava).
+  let hextra = parseFloat(document.getElementById('pr-hextra').value) || 0;
+  if (isInformal) {
+    hextra = 0;
+    document.getElementById('pr-hextra').value = '0.0';
   }
 
-  const [eh, em] = entrada.split(':').map(Number);
-  const [sh, sm] = saida.split(':').map(Number);
-  const hTrabalhadas = Math.max(0, (sh * 60 + sm - eh * 60 - em) / 60);
-
-  const hnorm = Math.min(hTrabalhadas, 8);
-  const hextra = 0; // Hora extra agora deve ser informada explicitamente conforme pedido do usuário
+  let hnorm;
+  if (presenca === 'Meio período') {
+    hnorm = 4.0;
+  } else {
+    const [eh, em] = entrada.split(':').map(Number);
+    const [sh, sm] = saida.split(':').map(Number);
+    const hTrabalhadas = Math.max(0, (sh * 60 + sm - eh * 60 - em) / 60);
+    hnorm = Math.min(hTrabalhadas, 8);
+  }
 
   document.getElementById('pr-hnorm').value = hnorm.toFixed(1);
   document.getElementById('pr-hextra').value = hextra.toFixed(1);
-
-  // O total automático agora considera apenas a diária básica (8h ou proporcional se < 8h)
-  const total = hTrabalhadas > 0 ? diaria : 0;
-  document.getElementById('pr-total').value = total.toFixed(2);
+  // Regra única de custo de presença (ver calcCustoPresenca em utils.module.js).
+  document.getElementById('pr-total').value = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal }).toFixed(2);
 }
 
 function calcTotalManual() {
@@ -7263,14 +7259,8 @@ function calcTotalManual() {
     document.getElementById('pr-hextra').value = '0.0';
   }
 
-  let total = 0;
-  if (presenca === 'Meio período') {
-    total = diaria / 2;
-  } else {
-    const valorHora = diaria / 8;
-    total = hnorm > 0 ? diaria + (hextra * valorHora * 1.5) : 0;
-  }
-
+  // Regra única de custo de presença (ver calcCustoPresenca em utils.module.js).
+  const total = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal });
   document.getElementById('pr-total').value = total.toFixed(2);
 }
 
