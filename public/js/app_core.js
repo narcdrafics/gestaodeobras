@@ -7989,6 +7989,13 @@ window.toggleDestinoMov = function () {
 // ==================== LOTE DE PAGAMENTO (FOLHA) ====================
 window.lotePendentes = [];
 
+// Data local em YYYY-MM-DD sem passar por UTC. `toISOString()` converte
+// para UTC: depois das ~21h em UTC-3 o dia local ja e o dia seguinte em UTC
+// e o range do fechamento incluia 1 dia a mais (ex.: fim 15 virava 16).
+function dataLocalISO(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 window.getSemanaRange = function () {
   const days = getCurrentWeekDates();
   return { ini: days[0], fim: days[6] };
@@ -8006,13 +8013,13 @@ window.getQuinzenaRange = function () {
     ini.setDate(16);
     fim.setDate(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate());
   }
-  return { ini: ini.toISOString().split('T')[0], fim: fim.toISOString().split('T')[0] };
+  return { ini: dataLocalISO(ini), fim: dataLocalISO(fim) };
 };
 
 window.getMesRange = function () {
   const hoje = new Date();
-  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString().split('T')[0];
-  const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).toISOString().split('T')[0];
+  const ini = dataLocalISO(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+  const fim = dataLocalISO(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
   return { ini, fim };
 };
 
@@ -8214,8 +8221,8 @@ window.changeLotePeriodoCustom = function (el) {
     const hoje = new Date();
     const ini = new Date(hoje);
     ini.setDate(hoje.getDate() - 7);
-    document.getElementById('lote-data-ini').value = ini.toISOString().split('T')[0];
-    document.getElementById('lote-data-fim').value = hoje.toISOString().split('T')[0];
+    document.getElementById('lote-data-ini').value = dataLocalISO(ini);
+    document.getElementById('lote-data-fim').value = dataLocalISO(hoje);
   } else {
     document.getElementById('lote-custom-dates').style.display = 'none';
     window.prepareLotePgto(el.value);
