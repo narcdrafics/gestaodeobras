@@ -1,0 +1,131 @@
+// tests/medicao-parcial-falta-pagar.test.js
+// Medição parcial: selecionar "Parcial" não pode lançar TypeError e a mensagem
+// "Falta Pagar" deve aparecer com total − pago (fix/medicao-parcial-falta-pagar).
+// Antes, calcParcial('md') lia document.getElementById('md-vtotal').value, mas
+// o elemento não existia no modal — a função quebrava e a mensagem nunca aparecia.
+// O total da medição é quantidade do dia × valor unitário (mesma fonte de
+// recalcMedicao e de saveMedicao: vtotal = qreal * vunit).
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const appSrc = fs.readFileSync(path.join(root, 'public/js/app_core.js'), 'utf8');
+const modal = fs.readFileSync(path.join(root, 'public/modals/modal-medicao.html'), 'utf8');
+
+const codigoParcial = appSrc.slice(
+  appSrc.indexOf('window.toggleParcial = function (prefix) {'),
+  appSrc.indexOf('// ==================== CÁLCULOS DE FORMULÁRIO ====================')
+);
+const codigoRecalc = appSrc.slice(
+  appSrc.indexOf('function recalcMedicao() {'),
+  appSrc.indexOf('function syncMedicaoRetrabalho() {')
+);
+
+function mkEl(value = '') {
+  return { value, textContent: '', style: {} };
+}
+
+function carregar({ valores = {}, semVtotal = false } = {}) {
+  const els = {};
+  const defaults = {
+    'md-pgto-status': 'Parcial',
+    'md-valpago': '150',
+    'md-qreal': '8',
+    'md-vunit': '50',
+    'md-qprev': '100',
+    'md-qant': '10',
+    'md-qacum': '',
+    'md-qsaldo': '',
+    'md-avanco': '',
+    'md-vtotal': '400.00',
+    ...valores
+  };
+  const el = (id) => {
+    if (!(id in els)) els[id] = mkEl(defaults[id] ?? '');
+    return els[id];
+  };
+  const document = {
+    getElementById: (id) => {
+      if (semVtotal && id === 'md-vtotal') return null;
+      return el(id);
+    }
+  };
+  const fakeWindow = {};
+  const fabrica = new Function(
+    'window', 'document',
+    codigoParcial + '\n' + codigoRecalc + '\nreturn { calcParcial: window.calcParcial, toggleParcial: window.toggleParcial, recalcMedicao };'
+  );
+  const api = fabrica(fakeWindow, document);
+  return { ...api, el };
+}
+
+describe('modal de medição — campo de total exibido', () => {
+  it('tem o campo md-vtotal (somente leitura) na seção de Pagamento', () => {
+    expect(modal).toContain('id="md-vtotal"');
+    expect(modal).toContain('id="md-vtotal" readonly');
+    const secPagamento = modal.indexOf('<h4>3. Pagamento</h4>');
+    const idxVtotal = modal.indexOf('id="md-vtotal"');
+    const idxStatus = modal.indexOf('id="md-pgto-status"');
+    expect(secPagamento).toBeGreaterThan(-1);
+    expect(idxVtotal).toBeGreaterThan(secPagamento);
+    expect(idxVtotal).toBeLessThan(idxStatus);
+  });
+});
+
+describe("calcParcial('md') — Falta Pagar da medição parcial", () => {
+  it('(a) selecionar "Parcial" não lança erro mesmo sem o elemento md-vtotal', () => {
+    const { toggleParcial, el } = carregar({ semVtotal: true });
+    expect(() => toggleParcial('md')).not.toThrow();
+    // total vem do fallback qreal × vunit = 8 × 50 = 400; pago 150
+    expect(el('md-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 250,00');
+    expect(el('md-parcial-grp').style.display).toBe('');
+    expect(el('md-parcial-msg').style.display).toBe('');
+  });
+
+  it('(b) total R$ 400 e pago R$ 150 → Falta Pagar R$ 250,00', () => {
+    const { calcParcial, el } = carregar();
+    calcParcial('md');
+    expect(el('md-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 250,00');
+  });
+
+  it('(c) o total usado é quantidade × preço unitário do serviço', () => {
+    // Com md-vtotal presente, usa o campo (8 × 50 = 400).
+    const comCampo = carregar({ valores: { 'md-qreal': '8', 'md-vunit': '50', 'md-vtotal': '400.00', 'md-valpago': '0' } });
+    comCampo.calcParcial('md');
+    expect(comCampo.el('md-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 400,00');
+    // Sem o campo, calcula na hora: 10 × 40 = 400.
+    const semCampo = carregar({ semVtotal: true, valores: { 'md-qreal': '10', 'md-vunit': '40', 'md-valpago': '0' } });
+    semCampo.calcParcial('md');
+    expect(semCampo.el('md-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 400,00');
+  });
+
+  it('(c2) recalcMedicao preenche md-vtotal com qreal × vunit enquanto se digita', () => {
+    const { recalcMedicao, el } = carregar({ valores: { 'md-qreal': '8', 'md-vunit': '50', 'md-qprev': '100', 'md-qant': '10' } });
+    el('md-vtotal').value = '';
+    recalcMedicao();
+    expect(el('md-vtotal').value).toBe('400.00');
+    expect(el('md-qacum').value).toBe(18);
+    expect(el('md-avanco').value).toBe('18.0');
+  });
+
+  it('(d) mudar o valor pago atualiza a mensagem', () => {
+    const { calcParcial, el } = carregar();
+    calcParcial('md');
+    expect(el('md-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 250,00');
+    el('md-valpago').value = '400';
+    calcParcial('md');
+    expect(el('md-parcial-msg').textContent).toBe('Aviso: Totalmente quitado.');
+    el('md-valpago').value = '450';
+    calcParcial('md');
+    expect(el('md-parcial-msg').textContent).toBe('Aviso: Cuidado, excede o total (R$ 50,00)');
+  });
+
+  it('(e) status diferente de Parcial não mostra a mensagem', () => {
+    const { toggleParcial, el } = carregar({ valores: { 'md-pgto-status': 'Pendente' } });
+    toggleParcial('md');
+    expect(el('md-parcial-grp').style.display).toBe('none');
+    expect(el('md-parcial-msg').style.display).toBe('none');
+    expect(el('md-parcial-msg').textContent).toBe('');
+  });
+});
