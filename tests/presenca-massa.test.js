@@ -134,7 +134,9 @@ describe('lançamento de presença em massa', () => {
     expect(p.total).toBe(142.5);
     expect(p.diaria).toBe(120);
     expect(p.pgtoStatus).toBe('Pago');
-    expect(p.valpago).toBe(150);
+    // Pago = total calculado por trabalhador (R$ 142,50), não o digitado (R$ 150)
+    // — regra única de valpago por status (fix/valpago-segue-status).
+    expect(p.valpago).toBe(142.5);
     expect(p.obs).toBe('Atualizado');
     expect(p.frente).toBe('Frente B');
     expect(p.lancador).toBe('Novo Lançador');
