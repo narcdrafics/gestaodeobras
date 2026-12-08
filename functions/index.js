@@ -21,6 +21,7 @@ const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwif
 const { atualizarBillingStatesJob } = require('./billing');
 const { hasFeature } = require('./plan_features');
 const { criarUsuarioTenant } = require('./usuarios');
+const { mintAutoLoginCode, exchangeAutoLoginCode } = require('./auto_login');
 const { aoEscreverAprovacao, processarAprovacoesJob } = require('./aprovacoes');
 const { handleAdminRequest } = require('./super_admin');
 const { handleCargoRequest } = require('./cargos');
@@ -1016,6 +1017,11 @@ exports.reconciliarCompraPendente = onValueCreated("tenants/{tenantId}", async (
 
 // ==================== CRIAÇÃO DE USUÁRIO PELO PAINEL ADMIN ====================
 exports.criarUsuarioTenant = criarUsuarioTenant;
+
+// ==================== LOGIN AUTOMÁTICO APÓS O CADASTRO ====================
+// Código de uso único: o cadastro minta, o subdomínio troca por custom token.
+exports.mintAutoLoginCode = mintAutoLoginCode;
+exports.exchangeAutoLoginCode = exchangeAutoLoginCode;
 
 // ==================== API DO PAINEL SUPER ADMIN ====================
 // Ações de conta (reset/bloqueio/exclusão/plano/limites) e leitura da Kiwify.
