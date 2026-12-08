@@ -56,6 +56,28 @@ let DB = JSON.parse(JSON.stringify(staticDB));
 let isFirstLoad = true;
 let CURRENT_TENANT_ID = null; // SaaS: Armazena o ID do tenant detectado por subdomínio
 
+// Promise do primeiro sync com a nuvem (ou do cache local). Resolve quando o DB
+// deixa de ser o staticDB vazio do boot. auth_core.js aguarda antes do primeiro
+// showPage, para o painel não pintar zerado no login.
+let _dbReadyResolve = null;
+let _dbReadySettled = false;
+const dbReadyPromise = new Promise((resolve) => { _dbReadyResolve = resolve; });
+window.dbReadyPromise = dbReadyPromise;
+
+function _resolverDbReady() {
+  if (_dbReadySettled) return;
+  _dbReadySettled = true;
+  if (typeof _dbReadyResolve === 'function') _dbReadyResolve();
+}
+
+// Retentativas do primeiro `value` nulo e do PERMISSION_DENIED (conta nova:
+// propagação lenta / Custom Claims). Limitadas: o vazio de um tenant novo de
+// verdade continua sendo aceito depois de esgotadas.
+let _nullReadRetries = 0;
+const NULL_READ_MAX_RETRIES = 3;
+const NULL_READ_RETRY_MS = 1000;
+let _permissionRetryDone = false;
+
 function ensureSchema(db) {
   const safe = db && typeof db === 'object' ? db : {};
   safe.config = safe.config || JSON.parse(JSON.stringify(staticDB.config));
@@ -504,6 +526,8 @@ function initDB(tenantId) {
   }
   lastTenantData = null;
   window.__billingState = null;
+  _nullReadRetries = 0;
+  _permissionRetryDone = false;
 
   _currentTenantId = tenantId;
   window.OBRA_CHECKOUT_TENANT_ID = tenantId; // checkout compartilhado (js/plans.js)
@@ -512,6 +536,28 @@ function initDB(tenantId) {
     // Quando bloqueado, o PERMISSION_DENIED é esperado: a tela de bloqueio já explica.
     if (window.__billingState === 'bloqueado') return;
     console.error('Firebase Read Error:', error);
+    if (error && error.code === 'PERMISSION_DENIED' && !_permissionRetryDone) {
+      // Conta recém-criada: as Custom Claims podem ainda não ter propagado.
+      // Renova o token e re-anexa o listener uma única vez.
+      _permissionRetryDone = true;
+      const refAtual = dbRef;
+      const reanexar = () => {
+        if (!refAtual || dbRef !== refAtual) return;
+        refAtual.on('value', _onFirebaseValue, (erro2) => {
+          console.error('Firebase Read Error (após retry):', erro2);
+          if (typeof toast === 'function') toast('Erro ao ler a nuvem!', 'error');
+        });
+      };
+      try {
+        const user = firebase.auth().currentUser;
+        if (user && typeof user.getIdToken === 'function') {
+          user.getIdToken(true).then(reanexar, reanexar);
+          return;
+        }
+      } catch (e) { /* segue para o re-anexo direto */ }
+      reanexar();
+      return;
+    }
     if (typeof toast === 'function') toast('Erro ao ler a nuvem!', 'error');
   });
 
@@ -552,6 +598,7 @@ function _onFirebaseValue(snapshot) {
 
     if (data.billingState === 'bloqueado' || data.status === 'bloqueado_pagamento') {
       console.warn('[SaaS] Acesso bloqueado por cobrança/expiração.');
+      _resolverDbReady(); // estado conhecido: a tela de bloqueio já foi renderizada
       return;
     }
 
@@ -572,9 +619,39 @@ function _onFirebaseValue(snapshot) {
     processCloudUpdate();
     return;
   }
-  // Se não houver dados no Firebase para este tenant, inicializa vazio e NÃO tenta recuperar localmente (evita Ghost Data de outros tenants)
-  DB = ensureSchema({});
-  processCloudUpdate();
+  // Sem dados no Firebase para este tenant: pode ser propagação lenta da conta
+  // recém-criada — não sela o vazio para sempre. Tenta de novo algumas vezes;
+  // se continuar nulo, aceita o vazio (tenant novo de verdade). NÃO tenta
+  // recuperar localmente (evita Ghost Data de outros tenants).
+  _agendarReleituraOuVazio();
+}
+
+// Re-read do primeiro `value` nulo, com limite. O `once` não dispara o
+// listener persistente: o snapshot é reprocessado por _onFirebaseValue.
+function _agendarReleituraOuVazio() {
+  if (_nullReadRetries >= NULL_READ_MAX_RETRIES) {
+    _nullReadRetries = 0;
+    DB = ensureSchema({});
+    processCloudUpdate();
+    return;
+  }
+  _nullReadRetries += 1;
+  const refAtual = dbRef;
+  setTimeout(() => {
+    if (!refAtual || dbRef !== refAtual) return; // tenant trocou no meio do retry
+    refAtual.once('value').then((snap) => {
+      if (dbRef !== refAtual) return;
+      if (snap && snap.val()) {
+        _nullReadRetries = 0;
+        _onFirebaseValue(snap);
+      } else {
+        _agendarReleituraOuVazio();
+      }
+    }).catch(() => {
+      // Leitura negada/transitória: tenta de novo até esgotar, depois aceita o vazio.
+      if (dbRef === refAtual) _agendarReleituraOuVazio();
+    });
+  }, NULL_READ_RETRY_MS);
 }
 
 function processCloudUpdate() {
@@ -583,6 +660,7 @@ function processCloudUpdate() {
 
   if (isFirstLoad) {
     isFirstLoad = false;
+    _resolverDbReady();
   }
 
   const activePage = document.querySelector('.page.active');
