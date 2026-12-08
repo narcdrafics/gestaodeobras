@@ -434,6 +434,32 @@ const medicaoQuantidadeAnterior = (db, info = {}) => {
  * Regra do app: usa o valor histórico da diária (não o valor atual do cadastro),
  * para que reajustes futuros não alterem o passado.
  */
+/**
+ * Regra única de custo de presença (fix/hora-extra-meio-periodo-regra-unica,
+ * aprovada 2026-12-08). Usada pelo formulário (calcPresenca/calcTotalManual),
+ * pela normalização em renderPresenca e pelo financeiro (getPresencaCusto):
+ * - Falta → 0.
+ * - Base: Presente → diária cheia; Meio período → diária / 2.
+ * - Extra: hextra × (diária / 8) × 1,5, somada à base. Informal não tem extra.
+ * - hnorm = 0: sem base — só as extras (ou, sem extra, diária/2 se Meio período,
+ *   senão 0). O status continua sendo escolha livre de quem lança.
+ */
+function calcCustoPresenca({ diaria = 0, presenca = '', hnorm = 0, hextra = 0, isInformal = false } = {}) {
+  const d = Number(diaria) || 0;
+  if (!(d > 0)) return 0;
+  const status = normalizeText(presenca);
+  if (status === 'falta') return 0;
+  const hn = Math.max(0, Number(hnorm) || 0);
+  const he = isInformal ? 0 : Math.max(0, Number(hextra) || 0);
+  const extra = he * (d / 8) * 1.5;
+  if (hn <= 0) {
+    if (he > 0) return extra;
+    return (status === 'meio periodo' || status === 'meio-periodo') ? d / 2 : 0;
+  }
+  const base = (status === 'meio periodo' || status === 'meio-periodo') ? d / 2 : d;
+  return base + extra;
+}
+
 const getPresencaCusto = (p) => {
   if (!p) return 0;
   const presenca = normalizeText(p.presenca);
@@ -443,19 +469,18 @@ const getPresencaCusto = (p) => {
   if (totalGravado > 0) return totalGravado;
 
   let diariaGravada = parseMoney(p.diaria);
+  let vinculo = p.vinculo;
   // Registros antigos podem não ter a diária gravada. Nesse caso, usa a diária
   // atual do cadastro apenas como fallback; o valor histórico continua tendo prioridade.
-  if (!(diariaGravada > 0) && typeof DB !== 'undefined' && Array.isArray(DB.trabalhadores)) {
+  if ((!(diariaGravada > 0) || !vinculo) && typeof DB !== 'undefined' && Array.isArray(DB.trabalhadores)) {
     const worker = DB.trabalhadores.find(t => t && (t.cod === p.trab || (!p.trab && t.nome === p.nome)));
-    if (worker) diariaGravada = parseMoney(worker.diaria);
+    if (worker) {
+      if (!(diariaGravada > 0)) diariaGravada = parseMoney(worker.diaria);
+      if (!vinculo) vinculo = worker.vinculo;
+    }
   }
   if (!(diariaGravada > 0)) return 0;
-  if (presenca === 'meio periodo' || presenca === 'meio-periodo') return diariaGravada / 2;
-
-  const hnorm = parseMoney(p.hnorm);
-  const hextra = parseMoney(p.hextra);
-  const valorHora = hnorm > 0 ? diariaGravada / hnorm : 0;
-  return hnorm > 0 ? diariaGravada + (hextra * valorHora * 1.5) : diariaGravada;
+  return calcCustoPresenca({ diaria: diariaGravada, presenca: p.presenca, hnorm: p.hnorm, hextra: p.hextra, isInformal: vinculo === 'Informal' });
 };
 
 function buildFinanceDateFilter(options = {}) {
@@ -810,6 +835,7 @@ window.summarizeFinance = summarizeFinance;
 window.summarizeFinanceCosts = summarizeFinanceCosts;
 window.buildFinanceEntries = buildFinanceEntries;
 window.getPresencaCusto = getPresencaCusto;
+window.calcCustoPresenca = calcCustoPresenca;
 window.categorizeFinanceType = categorizeFinanceType;
 window.categorizeBudgetItem = categorizeBudgetItem;
 window.parseEditIdx = parseEditIdx;
