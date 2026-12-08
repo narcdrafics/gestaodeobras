@@ -1187,6 +1187,35 @@ const calcDashboardResumo = (db, hoje, role, modulos) => {
 };
 
 /**
+ * Uma entrada manual de Empreiteiro duplica a medição quando paga o MESMO
+ * serviço que já foi medido. A manual não carrega vínculo de serviço (o
+ * formulário de lançamento não tem campo de serviço), então o "mesmo serviço"
+ * é aproximado, nesta ordem:
+ *  1. serviceId (quando existe) casa com a chave do serviço da medição;
+ *  2. mesma etapa + mesmo empreiteiro (forn = equipe da medição);
+ *  3. mesma etapa + descrição que cita o serviço medido.
+ * Limitação conhecida: mesmo empreiteiro, mesma etapa e serviço diferente
+ * continua contando como duplicado — sem campo de serviço no lançamento não
+ * há como distinguir os dois serviços.
+ */
+const manualDuplicaMedicao = (e, medicoes) => {
+  if (!e || e.source !== 'fin' || e.categoria !== 'empreiteiro') return false;
+  if (e.serviceId) {
+    return medicoes.some(m => medicaoServiceKey(m) === String(e.serviceId));
+  }
+  const etapa = normalizeText(e.etapa || '');
+  if (!etapa) return false;
+  const forn = normalizeText(e.forn || '');
+  const desc = normalizeText(e.desc || '');
+  return medicoes.some(m => {
+    if (normalizeText(m.etapa || '') !== etapa) return false;
+    if (forn && normalizeText(m.equipe || '') === forn) return true;
+    const servico = normalizeText(m.servico || '');
+    return servico.length >= 3 && desc.includes(servico);
+  });
+};
+
+/**
  * Relatório de vistoria de uma obra, calculado a partir da MESMA fonte de custos
  * do Financeiro/Hoje/Dashboard (buildFinanceEntries).
  *
@@ -1230,21 +1259,15 @@ const buildObraReport = (db, obraCod, options = {}) => {
 
   const entradas = [];
   const duplicados = [];
-  const etapasMedicao = new Set(
-    (db.medicao || [])
-      .filter(m => m && m.obra === obraCod && inPeriod(m.semana || m.data))
-      .map(m => normalizeText(m.etapa))
-      .filter(Boolean)
-  );
+  // Medições que representam custo: rejeitada não é custo e não duplica nada.
+  const medicoesCusto = (db.medicao || [])
+    .filter(m => m && m.obra === obraCod && inPeriod(m.semana || m.data)
+      && medicaoAprovacao(m) !== 'Rejeitada');
   (finance.all || []).filter(e => e.valorRealizado !== 0).forEach(e => {
-    // Medição já representa o custo do empreiteiro naquela etapa. Se o usuário
-    // também lançou "Empreiteiro" manualmente para a mesma etapa, somar os dois
+    // Medição já representa o custo do empreiteiro daquele serviço. Se o usuário
+    // também lançou "Empreiteiro" manualmente para o MESMO serviço, somar os dois
     // duplicaria o custo. O manual fica listado à parte, mas não entra no total.
-    const duplicariaMedicao = e.source === 'fin'
-      && e.categoria === 'empreiteiro'
-      && !!e.etapa
-      && etapasMedicao.has(normalizeText(e.etapa));
-    if (duplicariaMedicao) {
+    if (manualDuplicaMedicao(e, medicoesCusto)) {
       duplicados.push(e);
       return;
     }
