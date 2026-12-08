@@ -4236,7 +4236,11 @@ function orcEsc(v) {
 }
 
 function orcPct(value) {
-  return value == null || !Number.isFinite(value) ? '—' : `${value.toFixed(1)}%`;
+  if (value == null || !Number.isFinite(value)) return '—';
+  const ex = window.medicaoPctExibicao
+    ? window.medicaoPctExibicao(value)
+    : { texto: `${Math.min(100, Math.max(0, value)).toFixed(1)}%`, over: value > 100 };
+  return ex.texto + (ex.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : '');
 }
 
 function renderOrcamento() {
@@ -4471,9 +4475,14 @@ function generateAuditReport() {
   const semOrcamento = r.totalPrevisto <= 0;
   const orcamentoParcial = Boolean(r.orcamentoParcial);
   const comparavel = !semOrcamento && !orcamentoParcial;
+  const pctExibicao = (!semOrcamento && !orcamentoParcial && r.pct != null)
+    ? (window.medicaoPctExibicao
+      ? window.medicaoPctExibicao(r.pct)
+      : { texto: `${Math.min(100, r.pct).toFixed(1)}%`, over: r.pct > 100 })
+    : null;
   const pctTexto = semOrcamento ? 'Sem orçamento'
     : orcamentoParcial ? `${r.coberturaOrcamento.toFixed(1)}% de cobertura`
-      : `${r.pct.toFixed(1)}% do orçamento`;
+      : `${pctExibicao.texto} do orçamento`;
   const pctBarra = semOrcamento ? 0 : Math.min(100, Math.max(0, orcamentoParcial ? r.coberturaOrcamento : r.pct));
   const pctOver = comparavel && Number(r.pct) > 100 ? ' is-over' : '';
   const fisicoTexto = r.fisico == null ? '—' : `${r.fisico.toFixed(1)}%`;
@@ -4901,7 +4910,10 @@ function shareRelatorioWhatsApp() {
   }
 
   const resumo = r.resumo || {};
-  const pct = resumo.pct == null ? '—' : `${Number(resumo.pct).toFixed(1)}%`;
+  const pctEx = resumo.pct == null ? null : (window.medicaoPctExibicao
+    ? window.medicaoPctExibicao(Number(resumo.pct))
+    : { texto: `${Math.min(100, Number(resumo.pct)).toFixed(1)}%`, over: Number(resumo.pct) > 100 });
+  const pct = pctEx ? pctEx.texto : '—';
   const fisico = resumo.fisico == null ? '—' : `${Number(resumo.fisico).toFixed(1)}%`;
   const obraNome = r.obra ? (r.obra.nome || '—') : '—';
   const obraCod = r.obra ? (r.obra.cod || '') : '';
@@ -5070,6 +5082,7 @@ function renderMedicao() {
       const pct = s.pct == null ? null : s.pct;
       const fill = pct == null ? 0 : Math.max(0, Math.min(100, pct));
       const over = pct != null && pct > 100;
+      const pctEx = pct == null ? null : (window.medicaoPctExibicao ? window.medicaoPctExibicao(pct) : { texto: `${Math.min(100, Math.max(0, pct)).toFixed(1)}%`, over: pct > 100 });
       const acoes = `<button class="btn btn-secondary btn-sm" data-key="${medicaoEsc(s.key)}" onclick="openMedicaoHistorico(this.dataset.key)">Histórico</button>`;
       const tagRevisar = medicoes.some(m => m.serviceIdReview)
         ? ' <span class="med-tag" title="Há medições ligadas a este serviço por aproximação (mesmo nome em mais de uma frente). Abra o Histórico para confirmar.">vínculo a revisar</span>'
@@ -5093,7 +5106,7 @@ function renderMedicao() {
         <td>${medicaoEsc(s.unid || '—')}</td>
         <td class="num">${s.qprev || 0}</td>
         <td class="num ${s.saldo < 0 ? 'med-negative' : ''}">${s.qacum || 0}</td>
-        <td><div class="med-progress"><div class="med-progress-bar${over ? ' is-over' : ''}"><i style="width:${fill}%"></i></div><span>${pct == null ? 'sem orçamento' : `${pct.toFixed(1)}%`}</span></div></td>
+        <td><div class="med-progress"><div class="med-progress-bar${over ? ' is-over' : ''}"><i style="width:${fill}%"></i></div><span>${pctEx == null ? 'sem orçamento' : pctEx.texto}${pctEx && pctEx.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : ''}</span></div></td>
         <td>${aprov === '—' ? '—' : `<span class="badge ${aprovClass}">${aprov}</span>`}</td>
         <td>${acoes}</td>
       </tr>`;
@@ -5118,7 +5131,12 @@ function openMedicaoHistorico(key) {
     .map((m, i) => ({ ...m, _idx: i }))
     .filter(m => m && m.obra === obra && window.medicaoServiceKey && window.medicaoServiceKey(m) === key)
     .sort((a, b) => (b.semana || '').localeCompare(a.semana || ''));
-  const pct = servico && servico.pct != null ? `${servico.pct.toFixed(1)}%` : 'sem orçamento';
+  const pctEx = servico && servico.pct != null
+    ? (window.medicaoPctExibicao
+      ? window.medicaoPctExibicao(servico.pct)
+      : { texto: `${Math.min(100, Math.max(0, servico.pct)).toFixed(1)}%`, over: servico.pct > 100 })
+    : null;
+  const pct = pctEx ? pctEx.texto : 'sem orçamento';
 
   panel.style.display = '';
   panel.innerHTML = `
@@ -5133,7 +5151,7 @@ function openMedicaoHistorico(key) {
       <div><span>Previsto</span><b>${servico ? servico.qprev : 0} ${medicaoEsc(servico?.unid || '')}</b></div>
       <div><span>Acumulado</span><b>${servico ? servico.qacum : 0}</b></div>
       <div><span>Saldo</span><b>${servico ? servico.saldo : 0}</b></div>
-      <div><span>Executado</span><b>${pct}</b></div>
+      <div><span>Executado</span><b>${pct}${pctEx && pctEx.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : ''}</b></div>
       <div><span>Valor medido</span><b>${fmt(servico ? servico.valorAcum : 0)}</b></div>
     </div>
     <div class="table-responsive">
