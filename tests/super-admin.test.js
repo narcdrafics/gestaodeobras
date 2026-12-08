@@ -158,7 +158,7 @@ describe('catálogo canônico de planos', () => {
     expect(limitesDoPlano('pro', { usuarios: 0, obras: -5 })).toEqual({ obras: 5, usuarios: 5, trabalhadores: 9999 });
     expect(diasDoPlano('pro_anual')).toBe(365);
     expect(diasDoPlano('start', 60)).toBe(60);
-    expect(checkoutDoPlano('ilimitado')).toBe('https://pay.kiwify.com.br/z2hLFKq');
+    expect(checkoutDoPlano('ilimitado')).toBe('https://pay.kiwify.com.br/Aj3iJj9');
     expect(checkoutDoPlano('MASTER_SYSTEM')).toBeNull();
     expect(Object.keys(PLANOS)).toContain('free_trial');
   });
@@ -448,7 +448,7 @@ describe('integração do painel no projeto', () => {
 
     fake.startKiwifyCheckoutFor('full_anual', 'tenant_123');
     fake.startKiwifyCheckoutFor('start_anual', 'tenant_456');
-    expect(urls[0]).toBe('https://pay.kiwify.com.br/z2hLFKq?external_reference=tenant_123');
+    expect(urls[0]).toBe('https://pay.kiwify.com.br/Aj3iJj9?external_reference=tenant_123');
     expect(urls[1]).toBe('https://pay.kiwify.com.br/hHQz2Zu?external_reference=tenant_456');
   });
 

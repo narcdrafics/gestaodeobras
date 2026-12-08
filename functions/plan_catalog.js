@@ -13,7 +13,7 @@ const ILIMITADO = 9999;
 const CHECKOUT = {
   start: 'https://pay.kiwify.com.br/hHQz2Zu',
   pro: 'https://pay.kiwify.com.br/d0Gfv34',
-  ilimitado: 'https://pay.kiwify.com.br/z2hLFKq'
+  ilimitado: 'https://pay.kiwify.com.br/Aj3iJj9'
 };
 
 /**

@@ -53,7 +53,7 @@
       usuarios: 'usuários ilimitados',
       limites: { obras: 9999, usuarios: 9999, trabalhadores: 9999 },
       dias: 31,
-      link: 'https://pay.kiwify.com.br/z2hLFKq'
+      link: 'https://pay.kiwify.com.br/Aj3iJj9'
     }
   };
 
