@@ -5044,9 +5044,17 @@ function renderMedicao() {
   `);
 
   const servicos = resumo.servicos || [];
-  safeSetInner('med-tbody', servicos.length
-    ? servicos.map(s => {
+  // Visão financeira: com filtro de aprovação, a tabela mostra só os serviços
+  // com medições no filtro e o "Valor medido" é a soma dessas medições — o
+  // acumulado histórico (s.valorAcum) ignora o filtro e era exibido cheio.
+  // A visão canteiro mantém o acumulado histórico por desenho.
+  const servicosVisiveis = (view === 'financeiro' && aprovacao)
+    ? servicos.filter(s => (porChave.get(s.key) || []).length > 0)
+    : servicos;
+  safeSetInner('med-tbody', servicosVisiveis.length
+    ? servicosVisiveis.map(s => {
       const medicoes = porChave.get(s.key) || [];
+      const valorFiltrado = medicoes.reduce((a, m) => a + (parseFloat(m.vtotal) || 0), 0);
       const financeiro = financeiroPorChave.get(s.key) || {};
       const aprovado = medicoes
         .filter(m => (window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada') === 'Aprovada')
@@ -5070,7 +5078,7 @@ function renderMedicao() {
       if (view === 'financeiro') {
         return `<tr class="med-row">
           <td><b>${medicaoEsc(s.desc || '—')}</b>${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span></td>
-          <td class="num">${fmt(s.valorAcum)}</td>
+          <td class="num">${fmt(aprovacao ? valorFiltrado : s.valorAcum)}</td>
           <td class="num">${fmt(aprovado)}</td>
           <td class="num">${fmt(pago)}</td>
           <td class="num">${fmt(aPagar)}</td>
@@ -5094,7 +5102,7 @@ function renderMedicao() {
 
   const countEl = document.getElementById('med-count');
   const nRevisar = (DB.medicao || []).filter(m => m && m.obra === obra && m.serviceIdReview).length;
-  if (countEl) countEl.textContent = `${servicos.length} serviço(s) · ${t.count} medição(ões) no período${nRevisar ? ` · ${nRevisar} com vínculo a revisar` : ''}`;
+  if (countEl) countEl.textContent = `${servicosVisiveis.length} serviço(s) · ${t.count} medição(ões) no período${nRevisar ? ` · ${nRevisar} com vínculo a revisar` : ''}`;
 }
 window.renderMedicao = renderMedicao;
 
