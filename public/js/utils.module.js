@@ -390,7 +390,8 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
     .filter(s => s.temOrcamento || s.count > 0)
     .sort((a, b) => (a.etapa || '').localeCompare(b.etapa || '') || (a.desc || '').localeCompare(b.desc || ''));
 
-  const valorMedido = lista.reduce((a, m) => a + parseMoney(m.vtotal), 0);
+  // "Valor medido" exclui rejeitadas, como o acumulado por servico e o financeiro.
+  const valorMedido = lista.filter(m => medicaoAprovacao(m) !== 'Rejeitada').reduce((a, m) => a + parseMoney(m.vtotal), 0);
   const aAprovar = lista.filter(m => medicaoAprovacao(m) === 'Pendente').reduce((a, m) => a + parseMoney(m.vtotal), 0);
   const aprovado = lista.filter(m => medicaoAprovacao(m) === 'Aprovada').reduce((a, m) => a + parseMoney(m.vtotal), 0);
   const rejeitado = lista.filter(m => medicaoAprovacao(m) === 'Rejeitada').reduce((a, m) => a + parseMoney(m.vtotal), 0);

@@ -73,7 +73,7 @@ describe('buildMedicaoResumo: avanço acumulado por serviço', () => {
 
   it('separa medido, aprovado, a aprovar e rejeitado', () => {
     const r = buildMedicaoResumo(baseDB(), 'OB1');
-    expect(r.totais.valorMedido).toBe(4000); // inclui a rejeitada
+    expect(r.totais.valorMedido).toBe(3500); // rejeitada (500) fica fora
     expect(r.totais.aprovado).toBe(2500);
     expect(r.totais.aAprovar).toBe(1000);
     expect(r.totais.rejeitado).toBe(500);
@@ -85,7 +85,7 @@ describe('buildMedicaoResumo: avanço acumulado por serviço', () => {
       dataInicio: '2026-11-01',
       dataFim: '2026-11-30'
     });
-    expect(r.totais.valorMedido).toBe(3000); // 1500 + 1000 + 500 rejeitada
+    expect(r.totais.valorMedido).toBe(2500); // 1500 + 1000 (rejeitada fica fora)
     expect(r.totais.count).toBe(3);
     const laje = r.servicos.find(s => s.desc === 'Laje');
     expect(laje.qacum).toBe(50); // continua usando o histórico completo
