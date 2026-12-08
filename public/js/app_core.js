@@ -1207,18 +1207,44 @@ function prazoISO(v) {
   return br ? `${br[3]}-${br[2]}-${br[1]}` : '';
 }
 
+/**
+ * Avanco fisico da obra na MESMA fonte do Dashboard/relatorio: o fisico
+ * ponderado das medicoes (buildMedicaoResumo). Sem medicao/orcamento que
+ * permita calcular o fisico, cai para a media das tarefas (comportamento
+ * anterior preservado). (fix/obras-cards-mesma-fonte-dashboard)
+ */
 function progressoObra(o) {
-  const tarefas = (DB.tarefas || []).filter(t => t && String(t.obra) === String(o && o.cod));
+  const cod = String(o && o.cod);
+  if (typeof window !== 'undefined' && typeof window.buildMedicaoResumo === 'function') {
+    const resumo = window.buildMedicaoResumo(DB, cod);
+    const fisico = resumo && resumo.totais ? resumo.totais.fisico : null;
+    if (fisico != null && Number.isFinite(Number(fisico))) {
+      return Math.max(0, Math.min(100, Math.round(Number(fisico))));
+    }
+  }
+  const tarefas = (DB.tarefas || []).filter(t => t && String(t.obra) === cod);
   if (!tarefas.length) return 0;
   const soma = tarefas.reduce((acc, t) => acc + (Number(t.perc) || 0), 0);
   return Math.max(0, Math.min(100, Math.round(soma / tarefas.length)));
 }
 
+/**
+ * Financeiro da obra na MESMA fonte do Dashboard: calcCustoObra, que soma
+ * manuais + presenca + medicoes + almocos (buildFinanceEntries). Sem ele,
+ * cai para a soma dos lancamentos manuais (comportamento anterior).
+ * (fix/obras-cards-mesma-fonte-dashboard)
+ */
 function financeiroObra(o) {
-  const real = (DB.financeiro || [])
-    .filter(f => f && String(f.obra) === String(o && o.cod))
-    .reduce((acc, f) => acc + (Number(f.real) || 0), 0);
+  const cod = String(o && o.cod);
   const previsto = Number(o && o.orc) || 0;
+  if (typeof window !== 'undefined' && typeof window.calcCustoObra === 'function') {
+    const real = Number(window.calcCustoObra(DB, cod).total) || 0;
+    const pct = previsto > 0 ? (real / previsto) * 100 : 0;
+    return { real, previsto, pct: Math.round(pct * 10) / 10 };
+  }
+  const real = (DB.financeiro || [])
+    .filter(f => f && String(f.obra) === cod)
+    .reduce((acc, f) => acc + (Number(f.real) || 0), 0);
   const pct = previsto > 0 ? (real / previsto) * 100 : 0;
   return { real, previsto, pct: Math.round(pct * 10) / 10 };
 }
