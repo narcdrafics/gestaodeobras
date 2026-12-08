@@ -53,7 +53,7 @@ describe('landing — preços, FAQ e checkout', () => {
     expect(plans).toContain('ilimitado:');
     expect(plans).toContain('window.startKiwifyCheckout');
     expect(plans).toContain('external_reference');
-    expect(plans).toContain("link: 'https://pay.kiwify.com.br/z2hLFKq'");
+    expect(plans).toContain("link: 'https://pay.kiwify.com.br/Aj3iJj9'");
     expect(plans).not.toContain("link: ''");
     expect(landing).toContain('js/plans.js');
     expect(appHtml).toContain('js/plans.js');
