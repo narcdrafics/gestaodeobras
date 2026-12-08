@@ -35,6 +35,14 @@
         "function": "decidirAprovacaoApi"
       },
       {
+        "source": "/api/auth/auto-login",
+        "function": "mintAutoLoginCode"
+      },
+      {
+        "source": "/api/auth/auto-login-exchange",
+        "function": "exchangeAutoLoginCode"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

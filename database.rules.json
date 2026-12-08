@@ -216,6 +216,14 @@
       ".read": false,
       ".write": false
     },
+    "autoLoginCodes": {
+      ".read": false,
+      ".write": false
+    },
+    "autoLoginCodesByUid": {
+      ".read": false,
+      ".write": false
+    },
     "whatsapp_messages": {
       ".read": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'tonycampelo@gmail.com')",
       ".write": false
