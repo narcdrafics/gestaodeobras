@@ -37,6 +37,33 @@ async function encerrarSessaoBloqueada(mensagem) {
 }
 window.encerrarSessaoBloqueada = encerrarSessaoBloqueada;
 
+// ================== LOGIN AUTOMÁTICO (CÓDIGO DE USO ÚNICO) ==================
+// O cadastro acontece em obrareal.com e a empresa mora em <slug>.obrareal.com
+// (outra origem; a sessão do Firebase não atravessa). Antes de redirecionar
+// para o subdomínio, o cliente pede ao backend um código de uso único para
+// a própria conta; o subdomínio troca o código por um custom token e entra
+// direto no painel, sem pedir a senha de novo. Falha aqui não pode travar o
+// cadastro: retorna null e o fluxo segue exatamente como antes.
+async function mintAutoLoginCode() {
+  try {
+    const user = firebase.auth().currentUser;
+    if (!user) return null;
+    const token = await user.getIdToken();
+    const resp = await fetch('/api/auth/auto-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({})
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const code = data && data.code ? String(data.code).trim() : '';
+    return /^[0-9a-f]{64}$/.test(code) ? code : null;
+  } catch (e) {
+    console.warn('[Auth] Não foi possível emitir o código de login automático:', e);
+    return null;
+  }
+}
+
 // ================== RECUPERAÇÃO DE SENHA (LOGIN) ==================
 function abrirRecuperacaoSenha() {
   hideLoginError();
@@ -445,8 +472,15 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
     ) {
       const checkout = window.buildKiwifyCheckoutUrl(planoCheckout, userProfile.tenantId);
       if (checkout && !checkout.fallbackWhatsapp && checkout.url) {
+        // Código de login automático (só faz sentido cross-origin, onde a
+        // sessão será encerrada abaixo). Sem ele, o loginUrl salvo leva ao
+        // login normal com o e-mail já preenchido, como antes.
+        let codigoAutoLogin = null;
+        if (newTenantSlug && window.ObraSlug && window.ObraSlug.isCrossOrigin(newTenantSlug, window.location)) {
+          codigoAutoLogin = await mintAutoLoginCode();
+        }
         const destinoLogin = window.ObraSlug
-          ? window.ObraSlug.buildWelcomeUrl(userProfile.tenantId, email, window.location)
+          ? window.ObraSlug.buildWelcomeUrl(userProfile.tenantId, email, window.location, codigoAutoLogin)
           : 'login';
         try {
           localStorage.setItem('obra_last_checkout', JSON.stringify({
@@ -475,9 +509,11 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
     // Subdomínio é outra origem e a sessão do Firebase não acompanha, então o acesso continua
     // lá, no login do novo endereço, com o e-mail já preenchido.
     if (newTenantSlug && window.ObraSlug.isCrossOrigin(newTenantSlug, window.location)) {
+      // Emite o código ANTES de encerrar a sessão (ele precisa do ID token).
+      const codigoAutoLogin = await mintAutoLoginCode();
       await firebase.auth().signOut();
       sessionStorage.removeItem('gestaoUser');
-      window.location.href = window.ObraSlug.buildWelcomeUrl(newTenantSlug, email, window.location);
+      window.location.href = window.ObraSlug.buildWelcomeUrl(newTenantSlug, email, window.location, codigoAutoLogin);
       return;
     }
 
@@ -865,6 +901,47 @@ window.addEventListener('firebaseSync', (e) => {
 
 // SaaS: Define uma forma segura de inicializar, impedindo duplicidade de listeners
 window.safeCheckAuth = checkAuth;
+
+// ================== LOGIN AUTOMÁTICO NO SUBDOMÍNIO (?code=) ==================
+// Chegada no login do subdomínio com o código de uso único emitido no cadastro:
+// troca o código por um custom token e entra direto no painel, sem pedir senha.
+// O código é removido da URL imediatamente (não fica no histórico nem é
+// reutilizado). Qualquer falha cai no login normal, com o e-mail já preenchido.
+async function trocarCodigoAutoLogin() {
+  if (!isLoginPage) return;
+  let params;
+  try {
+    params = new URLSearchParams(window.location.search || '');
+  } catch (e) { return; }
+  const code = (params.get('code') || '').trim();
+  if (!code) return;
+  try {
+    params.delete('code');
+    const qs = params.toString();
+    history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || ''));
+  } catch (e) { /* a URL fica como está; o código é de uso único */ }
+  try {
+    if (firebase.auth().currentUser) return;
+    const resp = await fetch('/api/auth/auto-login-exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code })
+    });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (!data || !data.customToken) return;
+    const cred = await firebase.auth().signInWithCustomToken(data.customToken);
+    if (cred && cred.user) await handleAuthSuccess(cred.user);
+  } catch (e) {
+    console.warn('[Auth] Login automático indisponível; siga com o login normal:', e);
+  }
+}
+
+if (isLoginPage && typeof firebase !== 'undefined' && firebase.apps.length > 0) {
+  trocarCodigoAutoLogin();
+} else if (isLoginPage) {
+  window.addEventListener('load', () => trocarCodigoAutoLogin());
+}
 
 // checkAuth();
 

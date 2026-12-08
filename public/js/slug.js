@@ -93,9 +93,14 @@
     return `${loc.origin}${dir}${path}?${qs.toString()}`;
   }
 
-  /** Página de login do subdomínio recém-criado, com o e-mail já preenchido. */
-  function buildWelcomeUrl(slug, email, loc) {
-    return buildTenantUrl(slug, loc, 'login', { bemvindo: '1', email: email || '' });
+  /** Página de login do subdomínio recém-criado, com o e-mail já preenchido.
+   *  `code` (opcional) é o código de login automático de uso único emitido no
+   *  cadastro: o subdomínio troca o código por um custom token e entra direto
+   *  no painel, sem pedir a senha de novo. */
+  function buildWelcomeUrl(slug, email, loc, code) {
+    const params = { bemvindo: '1', email: email || '' };
+    if (code) params.code = code;
+    return buildTenantUrl(slug, loc, 'login', params);
   }
 
   /**
