@@ -54,7 +54,7 @@ describe('fase 3 — tema claro e confiança no funil', () => {
       'pro: 105.90',
       'ilimitado: 299.90',
       "params.get('s1')",
-      "'order_id', 'transaction_id', 'orderId', 'order', 'pedido'",
+      "'order_code', 'order_id', 'transaction_id', 'orderId', 'order', 'pedido'",
       "eventoCompra.items = [{",
       'item_id: planoEfetivo',
       'quantity: 1'
