@@ -2280,6 +2280,7 @@ function calcAlmocoTotal() {
   const u = parseFloat(document.getElementById('al-vunit').value) || 0;
   const target = document.getElementById('al-vtotal');
   if (target) target.value = (q * u).toFixed(2);
+  if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('al');
 }
 
 function toggleAlmocoModo() {
@@ -2323,6 +2324,7 @@ window.toggleAlmocoParcial = function () {
   const statusEl = document.getElementById('al-status');
   const grp = document.getElementById('al-parcial-grp');
   if (grp) grp.style.display = statusEl && statusEl.value === 'Parcial' ? '' : 'none';
+  if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('al');
 };
 
 async function saveAlmoco(keepOpen = false) {
@@ -2338,8 +2340,12 @@ async function saveAlmoco(keepOpen = false) {
   const valpagoEl = document.getElementById('al-valpago');
   const pgtoStatus = statusEl ? statusEl.value : 'Pendente';
   let valpago = parseFloat(valpagoEl?.value) || 0;
+  // Regra única de valpago por status (ver syncValpagoPorStatus): Pago paga o
+  // total, Parcial mantém o digitado com teto no total (nº 5), demais status
+  // zeram. Antes, o Parcial não tinha teto no save.
   if (pgtoStatus === 'Pago') valpago = vtotal;
-  else if (pgtoStatus !== 'Parcial') valpago = 0;
+  else if (pgtoStatus === 'Parcial') valpago = Math.min(valpago, vtotal);
+  else valpago = 0;
 
   if (!dataVal || !obraVal) { toast('Preencha data e obra!', 'error'); return; }
   if (!obraNoEscopoAtual(obraVal)) { toast('Esta obra não está no seu escopo de acesso.', 'error'); return; }
@@ -5520,6 +5526,7 @@ function recalcMedicao() {
   set('md-qsaldo', saldo);
   set('md-avanco', qprev > 0 ? (qacum / qprev * 100).toFixed(1) : '');
   set('md-vtotal', (qreal * vunit).toFixed(2));
+  if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('md');
 }
 window.recalcMedicao = recalcMedicao;
 
@@ -7282,6 +7289,7 @@ function calcPresenca() {
     document.getElementById('pr-total').value = 0;
     document.getElementById('pr-hnorm').value = 0;
     document.getElementById('pr-hextra').value = 0;
+    if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('pr');
     return;
   }
 
@@ -7318,6 +7326,7 @@ function calcPresenca() {
   if (!emMassa) {
     document.getElementById('pr-total').value = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal }).toFixed(2);
   }
+  if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('pr');
 }
 
 function calcTotalManual() {
@@ -7343,6 +7352,7 @@ function calcTotalManual() {
     const total = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal });
     document.getElementById('pr-total').value = total.toFixed(2);
   }
+  if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('pr');
 }
 
 // calcAvanco, calcMovTotal, calcCompraTotal, calcFinDiff, calcOrcTotal
@@ -7689,6 +7699,34 @@ async function savePresenca(keepOpen = false) {
 
     const isInformal = t && t.vinculo === 'Informal';
 
+    // Total do trabalhador e valpago por status (fix/valpago-segue-status):
+    // o total era um IIFE dentro do literal; agora é calculado aqui para o
+    // valpago seguir o status — Pago paga o total, Parcial mantém o digitado
+    // com teto no total (nº 5), demais status zeram. Antes, o valor digitado
+    // era gravado qualquer que fosse o status, e o valor pago antigo ficava
+    // parado no registro (ex.: virou Falta e o pago continuava lá).
+    const pgtoStatusVal = document.getElementById('pr-pgto-status').value || 'Pendente';
+    // Total por trabalhador: em massa o total é calculado para cada um com a
+    // diária dele (regra única, ver calcCustoPresenca); o pr-total único do
+    // formulário NÃO é aplicado a todos. No individual, o valor digitado
+    // continua valendo (override manual); sem ele, calcula.
+    const totalTrab = (() => {
+      const presencaVal = document.getElementById('pr-presenca').value;
+      const diariaBase = t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0);
+      if (!modoMassa) {
+        const totalForm = parseFloat(document.getElementById('pr-total').value);
+        if (totalForm > 0) return totalForm;
+      }
+      const hnormVal = parseFloat(document.getElementById('pr-hnorm').value) || 0;
+      const hextraVal = isInformal ? 0 : (parseFloat(document.getElementById('pr-hextra').value) || 0);
+      return calcCustoPresenca({ diaria: diariaBase, presenca: presencaVal, hnorm: hnormVal, hextra: hextraVal, isInformal });
+    })();
+    const valpagoDigitado = parseFloat(document.getElementById('pr-valpago').value) || 0;
+    let valpagoTrab;
+    if (pgtoStatusVal === 'Pago') valpagoTrab = totalTrab;
+    else if (pgtoStatusVal === 'Parcial') valpagoTrab = Math.min(valpagoDigitado, totalTrab);
+    else valpagoTrab = 0;
+
     const data = {
       data: dataVal,
       obra: obraVal,
@@ -7705,24 +7743,10 @@ async function savePresenca(keepOpen = false) {
       presenca: document.getElementById('pr-presenca').value,
       justif: document.getElementById('pr-obs').value,
       diaria: t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0),
-      // Total por trabalhador: em massa o total é calculado para cada um com a
-      // diária dele (regra única, ver calcCustoPresenca); o pr-total único do
-      // formulário NÃO é aplicado a todos. No individual, o valor digitado
-      // continua valendo (override manual); sem ele, calcula.
-      total: (() => {
-        const presencaVal = document.getElementById('pr-presenca').value;
-        const diariaBase = t ? t.diaria : (parseFloat(document.getElementById('pr-diaria').value) || 0);
-        if (!modoMassa) {
-          const totalForm = parseFloat(document.getElementById('pr-total').value);
-          if (totalForm > 0) return totalForm;
-        }
-        const hnormVal = parseFloat(document.getElementById('pr-hnorm').value) || 0;
-        const hextraVal = isInformal ? 0 : (parseFloat(document.getElementById('pr-hextra').value) || 0);
-        return calcCustoPresenca({ diaria: diariaBase, presenca: presencaVal, hnorm: hnormVal, hextra: hextraVal, isInformal });
-      })(),
+      total: totalTrab,
 
-      pgtoStatus: document.getElementById('pr-pgto-status').value || 'Pendente',
-      valpago: parseFloat(document.getElementById('pr-valpago').value) || 0,
+      pgtoStatus: pgtoStatusVal,
+      valpago: valpagoTrab,
       // Almoco agora é captado na tela de Gestão de Almoços
       lancador: document.getElementById('pr-lancador').value,
       hrLanc: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
@@ -7868,7 +7892,37 @@ function togglePresenca() {
     const totalEl = document.getElementById('pr-total');
     if (totalEl) totalEl.value = 0;
   }
+  if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('pr');
 }
+
+// Regra única de valpago por status (fix/valpago-segue-status), valendo igual
+// em presença, medição, almoço e lançamento financeiro manual:
+//   Pago -> valpago = total; Parcial -> mantém o digitado (o teto no total é
+//   aplicado no save); Pendente/Atrasado -> valpago = 0.
+// O campo é ajustado NA HORA em que o status muda (o usuário vê o valor);
+// o save apenas reaplica a mesma regra como garantia.
+function valpagoTotalPorPrefixo(prefix) {
+  const num = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+  if (prefix === 'md') return num('md-vtotal') || (num('md-qreal') * num('md-vunit'));
+  if (prefix === 'fn') return num('fn-real') || num('fn-prev');
+  if (prefix === 'al') return num('al-vtotal') || (num('al-qtd') * num('al-vunit'));
+  return num(prefix + '-total'); // pr: total do dia (em massa fica vazio -> 0; o save calcula por trabalhador)
+}
+
+function syncValpagoPorStatus(prefix) {
+  const statusId = prefix === 'fn' ? 'fn-status' : (prefix === 'al' ? 'al-status' : prefix + '-pgto-status');
+  const statusEl = document.getElementById(statusId);
+  const valEl = document.getElementById(prefix + '-valpago');
+  if (!statusEl || !valEl) return;
+  const status = statusEl.value;
+  if (status === 'Pago') {
+    valEl.value = valpagoTotalPorPrefixo(prefix).toFixed(2);
+  } else if (status === 'Pendente' || status === 'Atrasado') {
+    valEl.value = '0';
+  }
+  // Parcial: mantém o valor digitado.
+}
+window.syncValpagoPorStatus = syncValpagoPorStatus;
 
 window.toggleParcial = function (prefix) {
   let statusSel = document.getElementById(prefix === 'fn' ? 'fn-status' : prefix + '-pgto-status');
@@ -7877,6 +7931,7 @@ window.toggleParcial = function (prefix) {
   const msg = document.getElementById(prefix + '-parcial-msg');
   if (grp) grp.style.display = isParcial ? '' : 'none';
   if (msg) msg.style.display = isParcial ? '' : 'none';
+  syncValpagoPorStatus(prefix);
   if (isParcial) window.calcParcial(prefix);
 };
 
@@ -7918,6 +7973,7 @@ function calcFinDiff() {
   const p = parseFloat(document.getElementById('fn-prev').value) || 0;
   const r = parseFloat(document.getElementById('fn-real').value) || 0;
   document.getElementById('fn-diff').value = (r - p).toFixed(2);
+  if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('fn');
 }
 function calcAvanco() {
   // Mantido por compatibilidade: o cálculo agora é acumulado.
@@ -8762,13 +8818,16 @@ async function saveMedicao() {
   const statusPgto = val('md-pgto-status') || anterior.pgtoStatus || 'Pendente';
   let valPago = num('md-valpago');
   const vtotalMed = (qreal * vunit) > 0 ? (qreal * vunit) : Number(anterior.vtotal || 0);
-  if (statusPgto === 'Pago') valPago = vtotalMed > 0 ? vtotalMed : Number(anterior.valpago || 0);
-  else if (statusPgto === 'Pendente' || statusPgto === 'Atrasado') valPago = 0;
+  // Regra única de valpago por status (ver syncValpagoPorStatus): Pago paga o
+  // total, Parcial mantém o digitado com teto no total (nº 5), demais status
+  // zeram. Antes, Pago com total 0 preservava o valpago antigo.
   // Parcial: o valor pago nao pode exceder o total da medicao (vtotal =
   // qreal * vunit, o mesmo total gravado no registro). E o mesmo teto que o
   // Financeiro ja aplica na exibicao (Math.min(valpago, total)); aqui a
   // garantia e na origem, no dado gravado.
+  if (statusPgto === 'Pago') valPago = vtotalMed;
   else if (statusPgto === 'Parcial') valPago = Math.min(valPago, qreal * vunit);
+  else valPago = 0;
   const photos = Array.isArray(window._medicaoPhotos) ? window._medicaoPhotos.filter(Boolean) : [];
 
   // Campos de pagamento não são mais digitados na medição. Os valores antigos

@@ -14,7 +14,9 @@ const appSrc = fs.readFileSync(path.join(root, 'public/js/app_core.js'), 'utf8')
 const modal = fs.readFileSync(path.join(root, 'public/modals/modal-medicao.html'), 'utf8');
 
 const codigoParcial = appSrc.slice(
-  appSrc.indexOf('window.toggleParcial = function (prefix) {'),
+  // O toggleParcial chama syncValpagoPorStatus (fix/valpago-segue-status),
+  // definido logo acima dele — o slice precisa incluir o helper.
+  appSrc.indexOf('// Regra única de valpago por status (fix/valpago-segue-status)'),
   appSrc.indexOf('// ==================== CÁLCULOS DE FORMULÁRIO ====================')
 );
 const codigoRecalc = appSrc.slice(
