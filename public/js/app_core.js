@@ -8712,6 +8712,11 @@ async function saveMedicao() {
   const vtotalMed = (qreal * vunit) > 0 ? (qreal * vunit) : Number(anterior.vtotal || 0);
   if (statusPgto === 'Pago') valPago = vtotalMed > 0 ? vtotalMed : Number(anterior.valpago || 0);
   else if (statusPgto === 'Pendente' || statusPgto === 'Atrasado') valPago = 0;
+  // Parcial: o valor pago nao pode exceder o total da medicao (vtotal =
+  // qreal * vunit, o mesmo total gravado no registro). E o mesmo teto que o
+  // Financeiro ja aplica na exibicao (Math.min(valpago, total)); aqui a
+  // garantia e na origem, no dado gravado.
+  else if (statusPgto === 'Parcial') valPago = Math.min(valPago, qreal * vunit);
   const photos = Array.isArray(window._medicaoPhotos) ? window._medicaoPhotos.filter(Boolean) : [];
 
   // Campos de pagamento não são mais digitados na medição. Os valores antigos
