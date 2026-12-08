@@ -2552,6 +2552,50 @@ function normalizarTotalPresenca(p) {
   }
 }
 
+/**
+ * Fechamento por trabalhador (empreitada): soma TODOS os registros de
+ * presença do trabalhador no período, sem deduplicar por data.
+ *
+ * Histórico: o fechamento deduplicava por `${data}_${trab}` (commit 180acb7,
+ * "evitar duplicatas") e ignorava registros sem o campo `presenca`, enquanto
+ * a tabela "Registros Por Peão", o "Saldo Acum." e o Fechamento de Folha
+ * somam todos os registros — o fechamento divergia dos registros (ex.:
+ * Jakson R$ 3.616,67 nos registros, R$ 116,67 no fechamento).
+ *
+ * Dois lançamentos no mesmo dia são legítimos (ex.: registros criados antes
+ * do bloqueio de duplicidade no save, importações legadas, duas obras no
+ * mesmo dia). O save atual já impede criar duplicata (individual bloqueia,
+ * massa atualiza), e os registros não têm id/chave estável (são itens de um
+ * array; a identidade é o índice), então não há dedup por chave a aplicar:
+ * soma-se tudo. Registros sem `presenca` (legados) entram no total e no
+ * pendente, mas não contam como dia trabalhado nem falta, porque o status
+ * é desconhecido.
+ */
+function calcFechamentoPorTrabalhador(lista) {
+  const porTrab = {};
+  (lista || []).forEach(p => {
+    if (!p || !p.nome) return;
+    const k = p.nome;
+    if (!porTrab[k]) porTrab[k] = { total: 0, pendente: 0, diasTrabalhados: 0, diasFalta: 0, obra: p.obra };
+
+    const total = Number(p.total) || 0;
+    const pago = p.pgtoStatus === 'Parcial' ? (Number(p.valpago) || 0) : 0;
+    porTrab[k].total += total;
+    if (p.pgtoStatus !== 'Pago') {
+      porTrab[k].pendente += Math.max(0, total - pago);
+    }
+
+    if (p.presenca === 'Presente' || p.presenca === 'Meio período') {
+      porTrab[k].diasTrabalhados++;
+    } else if (p.presenca === 'Falta') {
+      porTrab[k].diasFalta++;
+    }
+  });
+  return porTrab;
+}
+
+window.calcFechamentoPorTrabalhador = calcFechamentoPorTrabalhador;
+
 function renderPresenca() {
   console.log('Iniciando renderPresenca...');
   const allPres = (DB.presenca || []).filter(p => p && p.data && obraNoEscopoAtual(p.obra));
@@ -2691,35 +2735,10 @@ function renderPresenca() {
   safeSetInner('pres-pgto-pendentes', pendentesHtml || '<p style="color:var(--green); padding: 8px; font-weight: 500;"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:4px;color:var(--green);">check_circle</span>Nenhum pagamento pendente para esta semana.</p>');
 
   // ➕ FECHAMENTO POR TRABALHADOR (EMPREITADA)
+  // Soma todos os registros por trabalhador (ver calcFechamentoPorTrabalhador):
+  // sem dedup por data e incluindo registros legados sem `presenca`.
   try {
-    const porTrab = {};
-    const seenKeys = new Set(); // Para evitar duplicatas no cálculo
-
-    validPres.forEach(p => {
-      if (!p.nome || !p.presenca) return;
-
-      // Chave única: data + trabalhador
-      const trabKey = p.trab || p.nome;
-      const uniqueKey = `${p.data}_${trabKey}`;
-      if (seenKeys.has(uniqueKey)) return; // Pula duplicata
-      seenKeys.add(uniqueKey);
-
-      const k = p.nome;
-      if (!porTrab[k]) porTrab[k] = { total: 0, pendente: 0, diasTrabalhados: 0, diasFalta: 0, obra: p.obra };
-
-      const total = Number(p.total) || 0;
-      const pago = p.pgtoStatus === 'Parcial' ? (Number(p.valpago) || 0) : 0;
-      porTrab[k].total += total;
-      if (p.pgtoStatus !== 'Pago') {
-        porTrab[k].pendente += Math.max(0, total - pago);
-      }
-
-      if (p.presenca === 'Presente' || p.presenca === 'Meio período') {
-        porTrab[k].diasTrabalhados++;
-      } else if (p.presenca === 'Falta') {
-        porTrab[k].diasFalta++;
-      }
-    });
+    const porTrab = calcFechamentoPorTrabalhador(validPres);
 
     const keys = Object.keys(porTrab).sort();
     const empreitadaHtml = keys.map(nome => {

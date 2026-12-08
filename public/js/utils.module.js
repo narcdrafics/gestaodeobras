@@ -83,15 +83,14 @@ const calcWeeklyPendingPayments = (presencaArray, obrasArray, todayStr) => {
   startOfWeek.setDate(todayObj.getDate() - diff);
   const strWeek = startOfWeek.getFullYear() + '-' + String(startOfWeek.getMonth() + 1).padStart(2, '0') + '-' + String(startOfWeek.getDate()).padStart(2, '0');
 
-  const seen = new Set();
+  // Soma TODOS os registros pendentes da semana, sem deduplicar por data:
+  // dois lançamentos do mesmo trabalhador no mesmo dia são legítimos e o
+  // fechamento por trabalhador (ver calcFechamentoPorTrabalhador) também
+  // os soma — o dedup por data aqui divergia do fechamento.
   const filteredAll = presencaArray.filter(p => {
     if (!['Pendente', 'Parcial', 'Atrasado'].includes(p.pgtoStatus || 'Pendente')) return false;
     if (!(Number(p.total) > 0)) return false;
     if (p.data < strWeek || p.data > todayStr) return false;
-    const trabKey = p.trab || p.nome;
-    const uniqueKey = `${p.data}_${p.obra}_${trabKey}`;
-    if (seen.has(uniqueKey)) return false;
-    seen.add(uniqueKey);
     return true;
   });
 
