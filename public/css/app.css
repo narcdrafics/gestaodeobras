@@ -2760,6 +2760,14 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .hoje-page .table-wrap { border: 0; border-radius: 0 0 14px 14px; }
 .hoje-page table { min-width: 520px; }
 .hoje-page thead th { white-space: nowrap; }
+/* No celular a tabela vira cartoes empilhados, como no Dashboard
+   (o min-width de 520px gerava scroll horizontal em telas pequenas). */
+@media (max-width: 768px) {
+  .hoje-page .table-wrap { overflow-x: visible; }
+  .hoje-page .table-wrap table { min-width: 0; }
+  .hoje-page .table-wrap td { text-align: right; }
+  .hoje-page .table-wrap td:last-child { justify-content: flex-end; }
+}
 .hoje-page .db-empty-row { text-align: center; padding: 24px !important; color: var(--ux-muted); }
 .hj-num.is-green { color: var(--ux-green); font-weight: 800; }
 .hj-num.is-red { color: var(--ux-red); font-weight: 800; }
