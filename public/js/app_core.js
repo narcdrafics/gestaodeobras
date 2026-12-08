@@ -4764,7 +4764,7 @@ function generateAuditReport() {
         </table>
         </div>
         <p class="audit-note">Compras não são somadas ao custo realizado para evitar duplicidade com lançamentos de Material. O custo vem da mesma fonte do Financeiro: lançamentos manuais, presença, medições e almoços.</p>
-        ${dupEtapas.length ? `<p class="audit-note audit-warn"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:2px;">warning</span>${report.duplicados.length} lançamento(s) de Empreiteiro (${fmt(dupTotal)}) não foram somados ao realizado porque a etapa já possui medição: ${esc(dupEtapas.join(', '))}.</p>` : ''}
+        ${dupEtapas.length ? `<p class="audit-note audit-warn"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:2px;">warning</span>${report.duplicados.length} lançamento(s) de Empreiteiro (${fmt(dupTotal)}) não foram somados ao realizado porque o serviço já foi medido: ${esc(dupEtapas.join(', '))}.</p>` : ''}
       </section>
       ` : ''}
 
