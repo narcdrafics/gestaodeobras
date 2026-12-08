@@ -96,9 +96,11 @@ describe('CSP / headers (firebase.json)', () => {
     const imgSrc = diretiva('img-src');
     const connectSrc = diretiva('connect-src');
     expect(imgSrc).toContain('https://www.googletagmanager.com');
+    expect(imgSrc).toContain('https://www.google.*');
     expect(connectSrc).toContain('https://www.googletagmanager.com');
     expect(connectSrc).toContain('https://www.google-analytics.com');
     expect(connectSrc).toContain('https://*.google-analytics.com');
+    expect(connectSrc).toContain('https://www.google.*');
     // Sem curinga amplo em img-src (ex.: "https:" ou "*")
     expect(/(?:^|\s)https:(?:\s|$)/.test(imgSrc)).toBe(false);
     expect(/(?:^|\s)\*(?:\s|$)/.test(imgSrc)).toBe(false);
