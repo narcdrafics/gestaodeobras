@@ -246,3 +246,27 @@ describe('boas-vindas no subdomínio novo', () => {
     window.history.pushState({}, '', '/');
   });
 });
+
+describe('buildDemoLink', () => {
+  const base = 'https://demonstracao.obrareal.com/login?bemvindo=1&email=demo%40obrareal.com';
+
+  it('sem nomes vai só com bemvindo e email', () => {
+    expect(S().buildDemoLink()).toBe(base);
+    expect(S().buildDemoLink('', '')).toBe(base);
+    expect(S().buildDemoLink('   ', '  ')).toBe(base);
+  });
+
+  it('com empresa e obra monta os parâmetros com encoding', () => {
+    expect(S().buildDemoLink('Acme Construções', 'Casa Verde'))
+      .toBe(base + '&empresa=Acme%20Constru%C3%A7%C3%B5es&obra=Casa%20Verde');
+  });
+
+  it('só empresa ou só obra', () => {
+    expect(S().buildDemoLink('Acme', '')).toBe(base + '&empresa=Acme');
+    expect(S().buildDemoLink(null, 'Galpão 7')).toBe(base + '&obra=Galp%C3%A3o%207');
+  });
+
+  it('remove espaços nas bordas', () => {
+    expect(S().buildDemoLink('  Acme  ', '  Casa  ')).toBe(base + '&empresa=Acme&obra=Casa');
+  });
+});

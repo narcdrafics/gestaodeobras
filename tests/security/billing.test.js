@@ -209,3 +209,37 @@ describe('atualizarBillingStatesJob', () => {
     expect(db.written).toHaveLength(0);
   });
 });
+
+describe('calcularBillingState — tenant demo', () => {
+  it('demo com trial vencido há meses fica somente_leitura com motivo demo', () => {
+    const r = calcularBillingState({ demo: true, plano: 'free_trial', trialExpiracao: AGORA - dias(200) }, AGORA);
+    expect(r.billingState).toBe('somente_leitura');
+    expect(r.motivo).toBe('demo');
+  });
+
+  it('demo com plano ilimitado fica somente_leitura em qualquer data', () => {
+    const r = calcularBillingState({ demo: true, plano: 'ilimitado' }, AGORA + dias(365));
+    expect(r.billingState).toBe('somente_leitura');
+    expect(r.motivo).toBe('demo');
+  });
+
+  it('a exceção da demo vem antes das demais regras (exceto MASTER_SYSTEM)', () => {
+    const r = calcularBillingState({ demo: true, plano: 'ilimitado', status: 'bloqueado' }, AGORA);
+    expect(r.billingState).toBe('somente_leitura');
+    expect(r.motivo).toBe('demo');
+  });
+
+  it('job diário mantém a demo em somente_leitura', async () => {
+    const db = makeFakeDb({ demonstracao: { demo: true, plano: 'ilimitado', billingState: 'ativo' } });
+    const r = await atualizarBillingStatesJob(db, AGORA);
+    expect(r.alterados).toBe(1);
+    expect(db.written[0]['tenants/demonstracao/billingState']).toBe('somente_leitura');
+    expect(db.written[0]['tenants/demonstracao/billingStateMotivo']).toBe('demo');
+  });
+
+  it('job diário não toca em tenant normal por causa da demo', async () => {
+    const db = makeFakeDb({ t1: { plano: 'ilimitado', billingState: 'ativo' } });
+    const r = await atualizarBillingStatesJob(db, AGORA);
+    expect(r.alterados).toBe(0);
+  });
+});

@@ -76,6 +76,16 @@
           Ver planos e preços
         </a>
       </div>
+      <div class="mt-4">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input id="demo-empresa" type="text" maxlength="80" placeholder="Nome da sua empresa (opcional)" autocomplete="organization" class="h-12 px-4 flex-1 rounded-lg bg-white/10 border border-white/15 text-white placeholder:text-slate-400 outline-none focus:border-safety-500">
+          <input id="demo-obra" type="text" maxlength="80" placeholder="Nome de uma obra (opcional)" class="h-12 px-4 flex-1 rounded-lg bg-white/10 border border-white/15 text-white placeholder:text-slate-400 outline-none focus:border-safety-500">
+          <a id="btn-demo" href="https://demonstracao.obrareal.com/login?bemvindo=1&email=demo@obrareal.com" class="h-12 px-6 inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 hover:bg-white/5 font-semibold transition-colors whitespace-nowrap">
+            Ver demonstração <span class="material-symbols-outlined text-sm">play_circle</span>
+          </a>
+        </div>
+        <p class="mt-2 text-xs text-slate-400">Acesso da demonstração: <span class="text-slate-200 font-semibold">demo@obrareal.com</span> · senha <span class="text-slate-200 font-semibold">DemoReal</span> — dados de exemplo, sem cadastro.</p>
+      </div>
       <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-400 font-medium">
         <li><span class="material-symbols-outlined text-safety-500 mr-1.5">check</span>30 dias grátis</li>
         <li><span class="material-symbols-outlined text-safety-500 mr-1.5">check</span>Sem cartão de crédito</li>
@@ -568,7 +578,7 @@
 </footer>
 
 <!-- Scripts Core -->
-<script src="js/slug.js?v=c972df35"></script>
+<script src="js/slug.js?v=a65fc788"></script>
 <script src="js/plan_features.js?v=5a35e2d0"></script>
 <script src="js/plans.js?v=22d4ffd4"></script>
 <script>
@@ -616,6 +626,24 @@
       }
     });
   }
+})();
+
+// Demo pública: o link carrega o nome da empresa e da obra informados (opcionais).
+(function() {
+  var btn = document.getElementById('btn-demo');
+  var empresa = document.getElementById('demo-empresa');
+  var obra = document.getElementById('demo-obra');
+  if (!btn || !empresa || !obra) return;
+  var S = window.ObraSlug;
+  function refresh() {
+    var href = S && typeof S.buildDemoLink === 'function'
+      ? S.buildDemoLink(empresa.value, obra.value)
+      : 'https://demonstracao.obrareal.com/login?bemvindo=1&email=demo@obrareal.com';
+    btn.setAttribute('href', href);
+  }
+  empresa.addEventListener('input', refresh);
+  obra.addEventListener('input', refresh);
+  refresh();
 })();
 </script>
 

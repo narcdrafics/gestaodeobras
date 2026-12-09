@@ -122,6 +122,9 @@ function calcularEstadoBillingLocal(data, agora = Date.now()) {
   const DIAM = 24 * 60 * 60 * 1000;
   const t = data || {};
 
+  // Demo pública: sempre somente leitura, mesmo sem billingState gravado.
+  if (t.demo === true) return 'somente_leitura';
+
   if (t.status === 'bloqueado_pagamento' || t.status === 'bloqueado') return 'bloqueado';
 
   if (t.plano === 'free_trial') {
@@ -210,19 +213,36 @@ function renderBillingEnforcement(data) {
     window.IS_READONLY_MODE = true;
     if (bannerContainer) {
       bannerContainer.style.display = 'block';
-      bannerContainer.innerHTML = `
-        <div class="billing-banner readonly-banner">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span class="material-symbols-outlined md-20" style="color:#d97706;">visibility</span>
-            <div>
-              <b>Modo Somente Leitura:</b> Seu plano expirou. Seus dados estão salvos, mas edições e novos lançamentos estão bloqueados no servidor. Seu endereço personalizado voltou ao original; assine o Pro para mantê-lo.
+      // Demo pública: banner próprio, sem falar de plano expirado nem oferecer reativação.
+      if (data.demo === true) {
+        bannerContainer.innerHTML = `
+          <div class="billing-banner readonly-banner">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="material-symbols-outlined md-20" style="color:#d97706;">visibility</span>
+              <div>
+                <b>Demonstração — dados de exemplo; edições desativadas.</b> Você está explorando o painel com dados fictícios. Nada do que tentar alterar será salvo.
+              </div>
             </div>
+            <a class="btn btn-primary btn-sm" href="https://obrareal.com/login?mode=signup" target="_blank" rel="noopener" style="white-space:nowrap; margin-left:auto;">
+              Quero o ObraReal para minha empresa
+            </a>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="showPage('admin')" style="white-space:nowrap; margin-left:auto;">
-            Reativar Plano
-          </button>
-        </div>
-      `;
+        `;
+      } else {
+        bannerContainer.innerHTML = `
+          <div class="billing-banner readonly-banner">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="material-symbols-outlined md-20" style="color:#d97706;">visibility</span>
+              <div>
+                <b>Modo Somente Leitura:</b> Seu plano expirou. Seus dados estão salvos, mas edições e novos lançamentos estão bloqueados no servidor. Seu endereço personalizado voltou ao original; assine o Pro para mantê-lo.
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="showPage('admin')" style="white-space:nowrap; margin-left:auto;">
+              Reativar Plano
+            </button>
+          </div>
+        `;
+      }
     }
   } else if (state === 'carencia') {
     window.IS_READONLY_MODE = false;
@@ -511,6 +531,7 @@ function initDB(tenantId) {
       if (cached._tenantId === tenantId) {
         console.log('DB carregado via Cache Local para tenant:', tenantId);
         DB = restaurarFotosLocais(aplicarEscopoLocal(cached));
+        aplicarNomesDemo(DB);
         processCloudUpdate();
       }
     } catch(e) { console.warn('Erro ao ler cache local:', e); }
@@ -568,6 +589,24 @@ function initDB(tenantId) {
   });
 }
 
+// Demo pública: nomes informados pelo visitante na landing (só exibição, na sessão).
+// A mutação é só na cópia em memória do painel: a demo é somente-leitura
+// (persistDB bloqueado + regras negam escrita com billingState 'somente_leitura'),
+// então nada vaza para o tenant compartilhado no RTDB. Sem nome informado,
+// os nomes de exemplo do tenant seguem valendo.
+function aplicarNomesDemo(data) {
+  if (!data || data.demo !== true) return;
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    const empresa = (sessionStorage.getItem('demoEmpresaNome') || '').trim();
+    if (empresa && data.config) data.config.nomeEmpresa = empresa;
+    const obra = (sessionStorage.getItem('demoObraNome') || '').trim();
+    if (obra && Array.isArray(data.obras) && data.obras.length > 0 && data.obras[0]) {
+      data.obras[0].nome = obra;
+    }
+  } catch (e) { /* sessionStorage indisponível: usa os nomes de exemplo */ }
+}
+
 // Handler do estado de cobrança (funciona mesmo quando a leitura do tenant é negada)
 function _onBillingStateValue(snapshot) {
   const state = snapshot.val();
@@ -615,6 +654,7 @@ function _onFirebaseValue(snapshot) {
 
     // Restaura fotos do localStorage separado (não são salvas na nuvem por serem base64)
   DB = restaurarFotosLocais(DB);
+  aplicarNomesDemo(DB);
 
     processCloudUpdate();
     return;
@@ -944,7 +984,10 @@ function persistDB(force = false) {
   const papel = _sessionRole(sessionUser);
   if ((window.IS_READONLY_MODE || window.__billingState === 'bloqueado') && !isSuperAdmin) {
     if (typeof toast === 'function') {
-      toast('Modo Somente Leitura: Plano vencido. Não é permitido gravar alterações.', 'warning');
+      const isDemo = typeof DB !== 'undefined' && DB && DB.demo === true;
+      toast(isDemo
+        ? 'Demonstração: edições desativadas. Os dados de exemplo não podem ser alterados.'
+        : 'Modo Somente Leitura: Plano vencido. Não é permitido gravar alterações.', 'warning');
     }
     return Promise.resolve();
   }

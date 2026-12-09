@@ -9386,6 +9386,13 @@ async function saveNewTenant() {
 }
 
 function changeMasterPassword() {
+  // Demo pública: a senha é compartilhada e não pode ser trocada, senão a
+  // demo trava para todos os visitantes.
+  try {
+    const isDemo = (typeof DB !== 'undefined' && DB && DB.demo === true) ||
+      (firebase.auth().currentUser && firebase.auth().currentUser.email === 'demo@obrareal.com');
+    if (isDemo) return toast('A senha da demonstração é pública e não pode ser alterada.', 'warning');
+  } catch (e) { /* segue o fluxo normal */ }
   const newVal = document.getElementById('master-new-password')?.value;
   if (!newVal || newVal.length < 6) {
     return toast('A nova senha deve ter no mínimo 6 caracteres.', 'error');
