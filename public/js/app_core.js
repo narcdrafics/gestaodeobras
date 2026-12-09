@@ -644,7 +644,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261209001';
+const HTML_CACHE_VERSION = '20261209002';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -2002,7 +2002,7 @@ function renderTrabalhadores() {
       const saldo = earned - paid;
 
       return `<tr>
-          <td data-label="Cód."><span class="cod">${t.cod}</span></td>
+          <td data-label="Cód."><span class="cod">${t.cod || '—'}</span></td>
           <td data-label="Nome / Função"><b>${t.nome}</b><br><small style="color:var(--text3)">${t.funcao || '—'}</small></td>
           <td data-label="Assiduidade (%)">
             <div style="display:flex;align-items:center;gap:8px">
@@ -3213,11 +3213,11 @@ function renderTaskTable(tasks) {
           ? `<button class="btn btn-secondary btn-sm" onclick="iniciarTarefa(${t._idx})" title="Iniciar tarefa"><span class="material-symbols-outlined md-16">play_arrow</span> Iniciar</button>`
           : '';
         return `<tr class="${linhaCls}">
-          <td data-label="Cód."><span class="cod">${t.cod}</span></td>
+          <td data-label="Cód."><span class="cod">${t.cod || '—'}</span></td>
           <td data-label="Obra">${obName(t.obra)}</td>
           <td data-label="Etapa / Frente"><small>${t.etapa || '—'}<br>${t.frente || '—'}</small></td>
           <td data-label="Descrição">
-            <b>${t.desc}</b>
+            <b>${t.desc || '—'}</b>
             ${fotos.length ? `<span class="badge badge-blue" style="font-size:10px;cursor:pointer;margin-left:6px;vertical-align:middle;" onclick="openTarefaFotos(${t._idx})" title="Ver ${fotos.length} evidência(s): ${auditEsc(taskPhotoCaption(t, 0, fotos.length))}"><span class="material-symbols-outlined md-16" style="vertical-align:middle;font-size:12px;">photo_camera</span> ${fotosLabel}</span>` : ''}
           </td>
           <td data-label="Responsável">${t.resp || '—'}</td>
@@ -3288,7 +3288,7 @@ function renderKanban(tasks) {
                  draggable="true" ondragstart="onTaskDragStart(event, ${t._idx})" ondragend="this.classList.remove('dragging')"
                  onclick="editTarefa(${t._idx})" title="Arraste para mudar o status">
               ${thumbsHtml}
-              <div class="kanban-card-title">${t.desc}</div>
+              <div class="kanban-card-title">${t.desc || '—'}</div>
               <div class="kanban-card-meta">
                 <span><span class="material-symbols-outlined md-16" style="vertical-align:middle;">person</span> ${t.resp || 'Sem responsável'}</span>
                 <span><span class="material-symbols-outlined md-16" style="vertical-align:middle;">construction</span> ${obName(t.obra)}</span>
@@ -3378,7 +3378,7 @@ function renderEstoque() {
       const saldo = window.calcSaldo(e);
       const s = window.estoqueStatus(e);
       return `<tr>
-          <td><span class="cod">${e.cod}</span></td><td>${e.mat}</td><td>${e.unid}</td>
+          <td><span class="cod">${e.cod || '—'}</span></td><td>${e.mat}</td><td>${e.unid}</td>
           <td>${obName(e.obra)}</td><td>${e.min}</td><td>${e.entrada}</td><td>${e.saida}</td>
           <td><b style="color:${saldo <= e.min ? 'var(--red)' : saldo <= e.min * 1.5 ? 'var(--orange)' : 'var(--green)'}">${saldo}</b></td>
           <td>${fmt(e.custo)}</td><td>${fmt(saldo * e.custo)}</td>
