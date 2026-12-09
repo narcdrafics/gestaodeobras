@@ -43,7 +43,9 @@ describe('URLs limpas', () => {
 
   it('auth_core redireciona para rotas limpas, mas reconhece bookmarks antigos', () => {
     for (const trecho of [
-      "window.location.href = 'app';",
+      // O retorno automático do /login para o /app usa replace() para não
+      // empilhar outra entrada no histórico (senão o Voltar pinga login↔app).
+      "window.location.replace('app')",
       "window.location.href = 'login';",
       "redirectUrl = 'admin-login';",
       "buildTenantUrl(newTenantSlug, window.location, 'app')",
