@@ -13,8 +13,8 @@
 //   2. O código viaja na URL de boas-vindas (?code=...) até o subdomínio
 //      (e no loginUrl salvo em obra_last_checkout, para o retorno do Kiwify).
 //   3. exchangeAutoLoginCode (não autenticado — o código É a credencial):
-//      valida, APAGA o código (uso único) e devolve um custom token do
-//      Firebase, com o qual o subdomínio faz signInWithCustomToken.
+//      valida, cria o custom token, APAGA o código (uso único) e devolve
+//      o token, com o qual o subdomínio faz signInWithCustomToken.
 //
 // O código nunca é lido pelo cliente no RTDB: as regras negam leitura e
 // escrita nesses nós (só o Admin SDK escreve). Erros são genéricos para não
@@ -140,9 +140,6 @@ const exchangeAutoLoginCode = onRequest(
         await apagarCodigo(db, code, registro.uid).catch(() => {});
         return responder(res, 401, { error: 'codigo_invalido' });
       }
-      // Uso único: apaga antes de emitir o token.
-      await apagarCodigo(db, code, registro.uid);
-
       const [usuario, perfilSnap] = await Promise.all([
         getAuth().getUser(registro.uid).catch(() => null),
         db.ref(`profiles/${registro.uid}`).once('value')
@@ -151,7 +148,11 @@ const exchangeAutoLoginCode = onRequest(
       if (!usuario || usuario.disabled || perfil.status === 'bloqueado') {
         return responder(res, 401, { error: 'codigo_invalido' });
       }
+      // Cria o token ANTES de apagar o código: se a criação falhar, o
+      // código continua válido para uma nova tentativa.
       const customToken = await getAuth().createCustomToken(registro.uid);
+      // Uso único: apaga depois de emitir o token, antes de responder.
+      await apagarCodigo(db, code, registro.uid);
       return responder(res, 200, { customToken, email: registro.email || '' });
     } catch (e) {
       console.error('[AutoLogin] Falha ao trocar código:', e);
