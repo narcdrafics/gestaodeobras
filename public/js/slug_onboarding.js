@@ -222,6 +222,25 @@
     });
   };
 
+  // Demo pública: guarda os nomes informados na landing (só exibição, na sessão).
+  // Só vale para o login da demo; sem os parâmetros, limpa nomes de uma visita
+  // anterior na mesma aba. `search` é só para testes — no navegador usa a URL.
+  function captureDemoParams(search) {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const params = new URLSearchParams(search || window.location.search);
+      const email = (params.get('email') || '').trim().toLowerCase();
+      if (email !== 'demo@obrareal.com') return;
+      const empresa = (params.get('empresa') || '').trim();
+      const obra = (params.get('obra') || '').trim();
+      if (empresa) sessionStorage.setItem('demoEmpresaNome', empresa.slice(0, 80));
+      else sessionStorage.removeItem('demoEmpresaNome');
+      if (obra) sessionStorage.setItem('demoObraNome', obra.slice(0, 80));
+      else sessionStorage.removeItem('demoObraNome');
+    } catch (e) { /* sem sessionStorage: a demo usa os nomes de exemplo */ }
+  }
+  window.captureDemoParams = captureDemoParams;
+
   // Chegada no subdomínio recém-criado (produção): avisa e já deixa o e-mail preenchido.
   function showWelcomeIfAny() {
     const params = new URLSearchParams(window.location.search);
@@ -232,7 +251,9 @@
     const email = params.get('email') || '';
     const banner = document.createElement('div');
     banner.className = 'so-welcome';
-    banner.textContent = 'Empresa criada! Entre com ' + (email || 'o mesmo e-mail do cadastro') + ' para abrir o seu painel.';
+    banner.textContent = email.trim().toLowerCase() === 'demo@obrareal.com'
+      ? 'Demonstração — entre com a senha DemoReal para explorar o painel com dados de exemplo.'
+      : 'Empresa criada! Entre com ' + (email || 'o mesmo e-mail do cadastro') + ' para abrir o seu painel.';
     injectStyle();
     form.parentNode.insertBefore(banner, form);
 
@@ -241,7 +262,11 @@
   }
 
   if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showWelcomeIfAny);
-    else showWelcomeIfAny();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => { captureDemoParams(); showWelcomeIfAny(); });
+    } else {
+      captureDemoParams();
+      showWelcomeIfAny();
+    }
   }
 })();

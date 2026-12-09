@@ -103,6 +103,19 @@
     return buildTenantUrl(slug, loc, 'login', params);
   }
 
+  // Demo pública: link de entrada no painel de demonstração. O nome da empresa
+  // e o nome de uma obra são opcionais e só vão para o link quando preenchidos.
+  const DEMO_EMAIL = 'demo@obrareal.com';
+  function buildDemoLink(nomeEmpresa, nomeObra) {
+    const base = 'https://demonstracao.obrareal.com/login?bemvindo=1&email=' + encodeURIComponent(DEMO_EMAIL);
+    const empresa = String(nomeEmpresa || '').trim();
+    const obra = String(nomeObra || '').trim();
+    let url = base;
+    if (empresa) url += '&empresa=' + encodeURIComponent(empresa);
+    if (obra) url += '&obra=' + encodeURIComponent(obra);
+    return url;
+  }
+
   /**
    * Escritas da criação da conta, em um único update multi-path (tudo ou nada):
    *  - tenants/<slug>         -> o que o painel do Master lista
@@ -216,7 +229,7 @@
   const api = {
     BASE_DOMAIN, MIN_LEN, MAX_LEN, NAME_MAX_LEN, RESERVED,
     normalizeSlug, validateSlug, cleanCompanyName, suggestSlug,
-    isProductionHost, isCrossOrigin, buildTenantUrl, buildWelcomeUrl,
+    isProductionHost, isCrossOrigin, buildTenantUrl, buildWelcomeUrl, buildDemoLink,
     buildAccountUpdates, isSlugTaken, createTenantAccount
   };
 

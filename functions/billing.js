@@ -27,6 +27,7 @@ const PAID_READONLY_DAYS = 7;   // Dias de somente leitura após esgotada a car�
  *
  * Regras de precedência:
  *  1. MASTER_SYSTEM nunca é bloqueado (o id do tenant é passado pelo job).
+ *  1b. Tenant demo (t.demo === true) fica permanentemente em somente_leitura.
  *  2. Bloqueios forçados (chargeback/reembolso/suspensão manual) são imediatos.
  *  3. Trial: 30 dias ativos + 7 dias somente leitura + bloqueio.
  *  4. Pago: carência (3 ou 5 dias, conforme carenciaAte do webhook) + 7 dias
@@ -45,6 +46,13 @@ function calcularBillingState(tenantData, agora = Date.now(), tenantId = null) {
   // 1. Tenants do sistema interno (painel master) nunca entram em cobrança.
   if (tid === 'MASTER_SYSTEM' || t.tenantId === 'MASTER_SYSTEM' || t.role === 'super_admin') {
     return { billingState: 'ativo', motivo: 'master_system' };
+  }
+
+  // 1b. Tenant de demonstração pública: sempre somente leitura. A demo não
+  // tem ciclo de cobrança — sem esta exceção o job a bloquearia ~37 dias
+  // depois de criada (trial de 30 dias + 7 de leitura).
+  if (t.demo === true) {
+    return { billingState: 'somente_leitura', motivo: 'demo' };
   }
 
   // 2. Bloqueio imediato forçado (Chargeback, Reembolso ou Suspensão Manual).
