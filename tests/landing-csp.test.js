@@ -106,4 +106,14 @@ describe('landing e login — recursos compatíveis com a CSP', () => {
     const fechadas = (css.match(/\}/g) || []).length;
     expect(abertas).toBe(fechadas);
   });
+  it('CSP permite o pixel de remarketing (ga-audiences) em www.google.com.br', () => {
+    const csp = JSON.parse(read('firebase.json')).hosting.headers
+      .find((h) => h.source === '**').headers
+      .find((h) => h.key === 'Content-Security-Policy').value;
+    const diretiva = (nome) => csp.split(';').map((d) => d.trim())
+      .find((d) => d.startsWith(nome + ' '));
+    expect(diretiva('img-src')).toContain('https://www.google.com.br');
+    expect(diretiva('connect-src')).toContain('https://www.google.com.br');
+  });
+
 });
