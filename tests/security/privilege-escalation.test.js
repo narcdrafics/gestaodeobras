@@ -134,13 +134,21 @@ describe('database.rules.json — profiles/<uid> sem autoescalada', () => {
     expect(perfil['.write']).toContain("newData.child('status').val() === 'ativo'");
   });
 
-  it('role nunca pode ser criado como super_admin pelo cliente e é imutável depois', () => {
+  it("role na criação só pode ser o papel do convite ou do passaporte (nunca admin livre) — C1", () => {
     const role = perfil.role['.validate'];
     expect(role).toContain("data.exists() ? newData.val() === data.val()");
-    expect(role).not.toContain("'super_admin'");
-    for (const cargo of ['admin', 'engenheiro', 'encarregado', 'comprador', 'pendente']) {
-      expect(role).toContain(`newData.val() === '${cargo}'`);
-    }
+    // O cliente nunca grava 'super_admin' como papel do próprio perfil.
+    expect(role).not.toContain("newData.val() === 'super_admin'");
+    // Nem escolhe 'admin' (ou qualquer outro papel) livremente: o papel
+    // vem do convite ou do passaporte global, sempre casado com o tenant
+    // do perfil (a mesma fonte vale para role e tenantId).
+    expect(role).not.toContain("newData.val() === 'admin' || newData.val() === 'rh'");
+    expect(role).toContain("newData.parent().child('tenantId').val()");
+    expect(role).toContain("root.child('invites/' + auth.token.email.toLowerCase().replace('.', ',') + '/role').val()");
+    expect(role).toContain("root.child('users/' + auth.token.email.toLowerCase().replace('.', ',') + '/role').val()");
+    // Exceção segura: passaporte super_admin cria o perfil como 'admin'
+    // (rebaixamento); a promoção a super_admin é feita pelo servidor.
+    expect(role).toContain("(newData.val() === 'admin' && root.child('users/' + auth.token.email.toLowerCase().replace('.', ',') + '/role').val() === 'super_admin')");
   });
 
   it('tenantId do perfil é imutável ou precisa casar com passaporte/convite', () => {
