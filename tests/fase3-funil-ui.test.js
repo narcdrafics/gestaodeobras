@@ -62,4 +62,16 @@ describe('fase 3 — tema claro e confiança no funil', () => {
       expect(obrigado, trecho).toContain(trecho);
     }
   });
+
+  it('obrigado envia os items do purchase no objeto ecommerce padrao', () => {
+    for (const trecho of [
+      'eventoCompra.ecommerce = {',
+      'transaction_id: eventoCompra.transaction_id',
+      'value: valorCompra',
+      "currency: 'BRL'",
+      'items: eventoCompra.items'
+    ]) {
+      expect(obrigado, trecho).toContain(trecho);
+    }
+  });
 });
