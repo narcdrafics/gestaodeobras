@@ -5668,6 +5668,25 @@ async function handleMedicaoPhotos(input) {
 window.handleMedicaoPhotos = handleMedicaoPhotos;
 
 // ==================== ADMINISTRAÇÃO ====================
+// Lista de usuarios vazia nao e erro de carregamento: o cadastro nao cria a
+// lista `usuarios` e o admin da conta nunca entra nela (o sentinel de
+// auth_core.js pula admins), entao toda conta nova cairia no texto de erro.
+// Com a lista vazia, mostra o usuario da sessao (somente leitura) ou um
+// estado vazio honesto. Nao grava nada: nao muda convite, edicao ou exclusao.
+function htmlUsuariosVazio() {
+  let usuarioSessao = null;
+  try { usuarioSessao = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}'); } catch (e) { /* sem sessao */ }
+  if (usuarioSessao && usuarioSessao.email) {
+    const papel = usuarioSessao.role || 'admin';
+    return `<tr>
+        <td><b>${usuarioSessao.email}</b></td><td>${usuarioSessao.name || ''}</td>
+        <td><span class="badge ${papel === 'admin' ? 'badge-red' : papel === 'rh' ? 'badge-purple' : papel === 'engenheiro' ? 'badge-blue' : papel === 'pendente' ? 'badge-orange' : 'badge-green'}">${papel === 'rh' ? 'RH' : papel.toUpperCase()}</span></td>
+        <td><span style="color:var(--text3)">Sessão atual</span></td>
+      </tr>`;
+  }
+  return '<tr><td colspan="4">Nenhum usuário cadastrado.</td></tr>';
+}
+
 function renderAdmin() {
   if (DB.config) {
     const cfg = DB.config;
@@ -5697,7 +5716,7 @@ function renderAdmin() {
            <button class="btn btn-danger btn-sm" onclick="deleteUsuario(${i})">Excluir</button>
         </td>
       </tr>`).join('')
-    : '<tr><td colspan="4">Erro ao carregar usuários.</td></tr>');
+    : htmlUsuariosVazio());
 
   if (typeof renderBillingSection === 'function') renderBillingSection();
   if (typeof window.renderWhatsappAdmin === 'function') window.renderWhatsappAdmin();
