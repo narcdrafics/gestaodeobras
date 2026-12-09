@@ -12,6 +12,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const landing = read('public/index.html');
 const dataCore = read('public/js/data_core.js');
 const appCore = read('public/js/app_core.js');
+const appCss = read('public/css/app.css');
 
 const slice = (src, inicio, fim) => {
   const i = src.indexOf(inicio);
@@ -84,6 +85,37 @@ describe('banner de demonstração', () => {
     const { calcularEstadoBillingLocal } = makeBilling();
     expect(calcularEstadoBillingLocal({ demo: true, plano: 'ilimitado' })).toBe('somente_leitura');
     expect(calcularEstadoBillingLocal({ plano: 'ilimitado' })).toBe('ativo');
+  });
+});
+
+describe('banner de demonstração — botão cabe no celular', () => {
+  it('o banner de demo marca o cartão e o botão com classes próprias, sem nowrap inline', () => {
+    const { renderBillingEnforcement, els } = makeBilling();
+    renderBillingEnforcement({ demo: true, billingState: 'somente_leitura', plano: 'ilimitado' });
+    const html = els['billing-banner-container'].innerHTML;
+    expect(html).toContain('demo-banner');
+    expect(html).toContain('demo-banner-cta');
+    expect(html).toContain('Quero o ObraReal para minha empresa');
+    expect(html).not.toContain('white-space:nowrap');
+  });
+
+  it('o CSS empilha o botão da demo abaixo do texto no celular, com largura total e texto que quebra', () => {
+    const bloco = slice(appCss, '/* Demo pública:', '/* FEATURE GATES');
+    expect(bloco).toContain('@media (max-width: 768px)');
+    expect(bloco).toContain('.billing-banner.demo-banner {');
+    expect(bloco).toContain('flex-direction: column;');
+    expect(bloco).toContain('.billing-banner.demo-banner .demo-banner-cta {');
+    expect(bloco).toContain('width: 100%;');
+    expect(bloco).toContain('white-space: normal;');
+  });
+
+  it('o banner de plano expirado não ganha as classes da demo nem muda de marcação', () => {
+    const { renderBillingEnforcement, els } = makeBilling();
+    renderBillingEnforcement({ billingState: 'somente_leitura', plano: 'free_trial' });
+    const html = els['billing-banner-container'].innerHTML;
+    expect(html).toContain('Reativar Plano');
+    expect(html).not.toContain('demo-banner');
+    expect(html).toContain('white-space:nowrap; margin-left:auto;');
   });
 });
 

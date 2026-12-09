@@ -216,14 +216,14 @@ function renderBillingEnforcement(data) {
       // Demo pública: banner próprio, sem falar de plano expirado nem oferecer reativação.
       if (data.demo === true) {
         bannerContainer.innerHTML = `
-          <div class="billing-banner readonly-banner">
+          <div class="billing-banner readonly-banner demo-banner">
             <div style="display:flex; align-items:center; gap:8px;">
               <span class="material-symbols-outlined md-20" style="color:#d97706;">visibility</span>
               <div>
                 <b>Demonstração — dados de exemplo; edições desativadas.</b> Você está explorando o painel com dados fictícios. Nada do que tentar alterar será salvo.
               </div>
             </div>
-            <a class="btn btn-primary btn-sm" href="https://obrareal.com/login?mode=signup" target="_blank" rel="noopener" style="white-space:nowrap; margin-left:auto;">
+            <a class="btn btn-primary btn-sm demo-banner-cta" href="https://obrareal.com/login?mode=signup" target="_blank" rel="noopener">
               Quero o ObraReal para minha empresa
             </a>
           </div>
