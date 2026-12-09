@@ -127,7 +127,10 @@ describe('database.rules.json — profiles/<uid> sem autoescalada', () => {
 
   it('a criação do perfil exige uid/e-mail do próprio usuário e status ativo', () => {
     expect(perfil['.write']).toContain("newData.child('uid').val() === auth.uid");
-    expect(perfil['.write']).toContain("newData.child('email').val() === auth.token.email");
+    // Comparação sem caixa: o cliente sempre grava o e-mail em minúsculo e o
+    // token preserva a caixa digitada — sem o toLowerCase, um e-mail com
+    // maiúscula nunca conseguiria criar o perfil (permission_denied).
+    expect(perfil['.write']).toContain("newData.child('email').val().toLowerCase() === auth.token.email.toLowerCase()");
     expect(perfil['.write']).toContain("newData.child('status').val() === 'ativo'");
   });
 
