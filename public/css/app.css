@@ -1858,6 +1858,18 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 :where(.ux-light-page) tbody td { padding: 11px 14px; }
 .ux-light-page tbody tr:hover { background: #F8FAFC; }
 .ux-light-page tbody tr.is-alert { background: #FFFBEB; }
+/* Cartões de tabela no celular dentro das telas claras: o bloco genérico
+   "RESPONSIVE CARDS" (max-width: 768px) pinta o card com var(--bg2)/var(--bg)
+   do tema escuro global (#111/#0D0D0D) e o rótulo com var(--text3), que nem
+   existe no :root escuro — a tinta escura (var(--ux-ink-800), #1D2128) sobre
+   fundo preto fica ilegível. Nas telas claras o card é branco, com a
+   paleta --ux-*; os valores já usam var(--ux-ink-800) e continuam legíveis. */
+@media (max-width: 768px) {
+  .ux-light-page .table-wrap tr { background: #fff; border-color: var(--ux-line); }
+  .ux-light-page .table-wrap td { border-bottom-color: var(--ux-line); }
+  .ux-light-page .table-wrap td::before { color: var(--ux-muted); }
+  .ux-light-page .table-wrap td:last-child { background: #F8FAFC; }
+}
 .ux-light-page .badge { border-radius: 6px; font-size: 10px; letter-spacing: .04em; }
 .ux-light-page .badge-green { background: #ECFDF5; color: var(--ux-green); }
 .ux-light-page .badge-red { background: #FEF2F2; color: var(--ux-red); }
