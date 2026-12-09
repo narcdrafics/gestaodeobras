@@ -779,7 +779,44 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-window.showPage = async function (id) {
+// [inicio-historico-navegacao]
+// Histórico de navegação (botão Voltar do Android/navegador): cada troca de
+// tela empilha um estado no histórico do navegador e o Voltar restaura a tela
+// anterior em vez de sair do app para o login. Sem isto o histórico só tinha
+// /login → /app e o Voltar caía na tela de login.
+const PAGINAS_APP = new Set(['hoje', 'dashboard', 'presenca', 'aprovacoes', 'obras', 'obra-detalhe', 'obra_detalhe', 'tarefas', 'trabalhadores', 'almocos', 'medicao', 'fotos', 'estoque', 'movEstoque', 'compras', 'orcamento', 'financeiro', 'relatorios', 'admin', 'super_admin']);
+
+// Validador usado também por carregarPaginaInicial (auth_core.js).
+window.paginaAppValida = function (id) { return PAGINAS_APP.has(id); };
+
+function paginaDaHash() {
+  try {
+    const m = (window.location.hash || '').match(/^#\/([\w-]+)/);
+    return m && PAGINAS_APP.has(m[1]) ? m[1] : null;
+  } catch (e) { return null; }
+}
+
+function registrarPaginaNoHistorico(id, substituir) {
+  try {
+    const url = '#/' + id;
+    if (substituir) history.replaceState({ page: id }, '', url);
+    else history.pushState({ page: id }, '', url);
+  } catch (e) { /* histórico indisponível; a navegação continua normal */ }
+}
+
+// Expõe os auxiliares para testes (e depuração no console).
+window.__historicoNavegacao = { PAGINAS_APP, paginaDaHash, registrarPaginaNoHistorico };
+
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('popstate', (e) => {
+    const id = (e.state && e.state.page && PAGINAS_APP.has(e.state.page)) ? e.state.page : paginaDaHash();
+    if (!id || id === window.__paginaAtual) return;
+    if (typeof window.showPage === 'function') window.showPage(id, { doHistorico: true });
+  });
+}
+// [fim-historico-navegacao]
+
+window.showPage = async function (id, opts) {
   // Atualiza o menu lateral (Estilos)
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => { if (n.getAttribute('onclick')?.includes(id)) n.classList.add('active'); });
@@ -788,6 +825,14 @@ window.showPage = async function (id) {
   // Adiciona um loading simples enquanto busca
   const mainEl = document.getElementById("conteudo-principal");
   if (!mainEl) return;
+  // Histórico do navegador (botão Voltar): empilha a tela, exceto quando a
+  // navegação veio do próprio histórico (popstate) ou é a mesma tela. A
+  // primeira tela usa replaceState (opts.substituir) para não duplicar a
+  // entrada do /app. Só depois de mainEl existir: sem ele a tela não renderiza.
+  if (!(opts && opts.doHistorico) && id !== window.__paginaAtual && PAGINAS_APP.has(id)) {
+    registrarPaginaNoHistorico(id, !!(opts && opts.substituir));
+  }
+  window.__paginaAtual = id;
   mainEl.classList.toggle('rel-page-active', id === 'relatorios');
   document.body.classList.toggle('rel-page-active', id === 'relatorios');
 

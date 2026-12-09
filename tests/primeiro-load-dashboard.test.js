@@ -267,7 +267,7 @@ describe('primeiro load — gate antes do showPage (auth_core.js)', () => {
     await p;
 
     expect(globalThis.showPage).toHaveBeenCalledTimes(1);
-    expect(globalThis.showPage).toHaveBeenCalledWith('dashboard');
+    expect(globalThis.showPage).toHaveBeenCalledWith('dashboard', { substituir: true });
   });
 
   it('timeout de ~5s abre o painel mesmo sem o primeiro sync', async () => {
@@ -280,13 +280,13 @@ describe('primeiro load — gate antes do showPage (auth_core.js)', () => {
     await vi.advanceTimersByTimeAsync(5000);
     await p;
 
-    expect(globalThis.showPage).toHaveBeenCalledWith('dashboard');
+    expect(globalThis.showPage).toHaveBeenCalledWith('dashboard', { substituir: true });
   });
 
   it('dbReady já resolvido abre o painel sem esperar', async () => {
     window.dbReadyPromise = Promise.resolve();
     await window.__test_gate.carregarPaginaInicial();
-    expect(globalThis.showPage).toHaveBeenCalledWith('dashboard');
+    expect(globalThis.showPage).toHaveBeenCalledWith('dashboard', { substituir: true });
   });
 
   it('destino por papel: super_admin e encarregado', async () => {
@@ -294,13 +294,13 @@ describe('primeiro load — gate antes do showPage (auth_core.js)', () => {
 
     sessionStorage.setItem('gestaoUser', JSON.stringify({ role: 'super_admin' }));
     await window.__test_gate.carregarPaginaInicial();
-    expect(globalThis.showPage).toHaveBeenCalledWith('super_admin');
+    expect(globalThis.showPage).toHaveBeenCalledWith('super_admin', { substituir: true });
 
     globalThis.showPage.mockClear();
     document.getElementById('conteudo-principal').innerHTML = '';
     sessionStorage.setItem('gestaoUser', JSON.stringify({ role: 'encarregado' }));
     await window.__test_gate.carregarPaginaInicial();
-    expect(globalThis.showPage).toHaveBeenCalledWith('hoje');
+    expect(globalThis.showPage).toHaveBeenCalledWith('hoje', { substituir: true });
   });
 
   it('página já ativa não recarrega nem mostra loading', async () => {

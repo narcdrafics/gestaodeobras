@@ -579,6 +579,7 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
 
   } catch (error) {
     window._adminLoginGuard = false;
+    window.__trocaCodigoAutoLogin = false;
     console.error('Erro SaaS Auth:', error);
     showLoginError('Erro Crítico: ' + (error.message || error) + ' | Tente novamente.');
   }
@@ -629,6 +630,22 @@ function observarStatusPerfil(user) {
   }, (err) => console.warn('[Auth] Não foi possível observar status do perfil:', err));
 }
 
+// Volta automática do /login para o /app quando o usuário já está autenticado
+// (é o que acontece ao apertar Voltar dentro do painel). Não redireciona
+// durante o cadastro (?mode=signup / isSignupProcess) nem durante a troca do
+// código de auto-login (?code=): nos dois casos um fluxo de autenticação está
+// em andamento e o redirecionamento o interromperia no meio.
+function podeVoltarParaApp() {
+  if (window.isSignupProcess === true) return false;
+  if (window.__trocaCodigoAutoLogin === true) return false;
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    if (params.get('mode') === 'signup') return false;
+    if (params.get('code')) return false;
+  } catch (e) { /* sem acesso à query; segue sem o guard de query */ }
+  return true;
+}
+
 function checkAuth() {
   if (_isAuthListenerActive) return;
   _isAuthListenerActive = true;
@@ -666,7 +683,9 @@ function checkAuth() {
           initDB(sessionUser.tenantId);
         }
         if (isLoginPage || isAdminLoginPage) {
-          window.location.href = 'app';
+          // Usuário já autenticado caiu no /login (ex.: botão Voltar): volta
+          // para o /app. replace() não empilha outra entrada no histórico.
+          if (podeVoltarParaApp()) window.location.replace('app');
         } else {
           applyAccessControl(sessionUser);
         }
@@ -691,7 +710,10 @@ function checkAuth() {
           }
           sessionStorage.setItem('gestaoUser', JSON.stringify(userProfile));
           if (isLoginPage || isAdminLoginPage) {
-            window.location.href = 'app';
+            // Não devolve para o /app aqui: a sessão foi restaurada do perfil
+            // e um fluxo de login (handleAuthSuccess) pode estar em andamento
+            // — ele conclui o fluxo, inclusive a espera das Custom Claims.
+            // O retorno automático acontece pelo ramo da sessão local acima.
           } else {
             if (typeof initDB === 'function' && userProfile.tenantId) { initDB(userProfile.tenantId); }
             applyAccessControl(userProfile);
@@ -735,14 +757,18 @@ function safeCheckAuth() {
   checkAuth();
 }
 
-// SaaS: Dispara verificação automática caso esteja no /app (proteção de rota).
+// SaaS: Dispara verificação automática no /app (proteção de rota) e nas telas
+// de login: sem o listener no /login, um usuário autenticado que cai nele
+// (ex.: botão Voltar dentro do painel) fica parado no formulário em vez de
+// voltar para o /app. O redirecionamento em si é guardado por
+// podeVoltarParaApp() — não interrompe cadastro nem auto-login.
 const currPath = window.location.pathname;
 const isApp = /\/app(?:\.html)?$/i.test(currPath);
 const isIndex = /\/index(?:\.html)?$/i.test(currPath) || /\/$/i.test(currPath);
 const isLoginPage = /\/login(?:\.html)?$/i.test(currPath);
 const isAdminLoginPage = /\/admin-login(?:\.html)?$/i.test(currPath);
 
-if (isApp) {
+if (isApp || isLoginPage || isAdminLoginPage) {
   if (typeof firebase !== 'undefined' && firebase.apps.length > 0) {
     safeCheckAuth();
   } else {
@@ -877,9 +903,15 @@ async function carregarPaginaInicial() {
 
   const userStr = sessionStorage.getItem('gestaoUser');
   const activeUser = userStr ? JSON.parse(userStr) : {};
-  const destino = activeUser.role === 'super_admin'
+  let destino = activeUser.role === 'super_admin'
     ? 'super_admin'
     : (normalizeRole(activeUser.role) === ROLE_ENCARREGADO ? 'hoje' : 'dashboard');
+  // Deep link / Voltar: se a URL já traz uma tela válida (#/obras), abre ela
+  // em vez da tela padrão do cargo.
+  try {
+    const hash = (window.location.hash || '').match(/^#\/([\w-]+)/);
+    if (hash && typeof window.paginaAppValida === 'function' && window.paginaAppValida(hash[1])) destino = hash[1];
+  } catch (e) { /* mantém o destino padrão */ }
 
   // Preserva o banner de cobrança (mesma regra de showPage) enquanto mostra o loading.
   const bannerNode = mainEl.querySelector('#billing-banner-container');
@@ -891,7 +923,7 @@ async function carregarPaginaInicial() {
   } catch (e) {
     console.warn('[Auth] Falha ao aguardar primeiro sync, abrindo painel:', e);
   }
-  showPage(destino);
+  showPage(destino, { substituir: true });
 }
 
 window.addEventListener('firebaseSync', (e) => {
@@ -966,23 +998,29 @@ async function trocarCodigoAutoLogin() {
   } catch (e) { /* a URL fica como está; o código é de uso único */ }
   try {
     if (firebase.auth().currentUser) return;
+    // Sinaliza a troca em andamento: o retorno automático do /login para o
+    // /app (checkAuth) não pode disparar agora, senão interrompe o fluxo.
+    window.__trocaCodigoAutoLogin = true;
     const resp = await fetch('/api/auth/auto-login-exchange', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code })
     });
     if (!resp.ok) {
+      window.__trocaCodigoAutoLogin = false;
       showLoginError('Não foi possível entrar automaticamente. Faça login com sua senha.');
       return;
     }
     const data = await resp.json();
     if (!data || !data.customToken) {
+      window.__trocaCodigoAutoLogin = false;
       showLoginError('Não foi possível entrar automaticamente. Faça login com sua senha.');
       return;
     }
     const cred = await firebase.auth().signInWithCustomToken(data.customToken);
     if (cred && cred.user) await handleAuthSuccess(cred.user);
   } catch (e) {
+    window.__trocaCodigoAutoLogin = false;
     console.warn('[Auth] Login automático indisponível; siga com o login normal:', e);
     showLoginError('Não foi possível entrar automaticamente. Faça login com sua senha.');
   }
