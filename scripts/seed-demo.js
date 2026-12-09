@@ -30,9 +30,14 @@
 const fs = require('fs');
 const path = require('path');
 
-let admin;
+// API modular do firebase-admin v13+ (o projeto usa v14): sem
+// `admin.credential` nem `admin.apps` — os nomes vêm de
+// 'firebase-admin/app', '/auth' e '/database'.
+let initializeApp; let getApps; let applicationDefault; let cert; let getAuth; let getDatabase;
 try {
-  admin = require('firebase-admin');
+  ({ initializeApp, getApps, applicationDefault, cert } = require('firebase-admin/app'));
+  ({ getAuth } = require('firebase-admin/auth'));
+  ({ getDatabase } = require('firebase-admin/database'));
 } catch (e) {
   console.error('❌ firebase-admin não instalado. Rode: npm install --no-save firebase-admin');
   process.exit(1);
@@ -42,17 +47,17 @@ try {
 // (GOOGLE_APPLICATION_CREDENTIALS ou `gcloud auth application-default login`).
 const serviceAccountPath = path.join(__dirname, '..', 'functions', 'serviceAccountKey.json');
 const credential = fs.existsSync(serviceAccountPath)
-  ? admin.credential.cert(require(serviceAccountPath))
-  : admin.credential.applicationDefault();
+  ? cert(require(serviceAccountPath))
+  : applicationDefault();
 
-if (!admin.apps.length) {
-  admin.initializeApp({
+if (!getApps().length) {
+  initializeApp({
     credential,
     databaseURL: 'https://controle-obras-c889d-default-rtdb.firebaseio.com'
   });
 }
 
-const db = admin.database();
+const db = getDatabase();
 
 const DEMO_SLUG = 'demonstracao';
 const DEMO_EMAIL = 'demo@obrareal.com';
@@ -202,7 +207,7 @@ async function main() {
   // 1. Usuário Auth (cria ou reaproveita).
   let user;
   try {
-    user = await admin.auth().createUser({
+    user = await getAuth().createUser({
       email: DEMO_EMAIL,
       password: DEMO_SENHA,
       displayName: 'Demonstração ObraReal',
@@ -211,7 +216,7 @@ async function main() {
     console.log('✅ Usuário Auth criado:', user.uid);
   } catch (err) {
     if (err.code === 'auth/email-already-exists') {
-      user = await admin.auth().getUserByEmail(DEMO_EMAIL);
+      user = await getAuth().getUserByEmail(DEMO_EMAIL);
       console.log('ℹ️ Usuário Auth já existia:', user.uid);
     } else {
       throw err;
@@ -257,5 +262,5 @@ async function main() {
 
 main().catch((err) => {
   console.error('❌ Falha no seed da demo:', err);
-  process.exitCode = 1;
+  process.exit(1); // sem isto o processo fica pendurado no socket do RTDB
 });
