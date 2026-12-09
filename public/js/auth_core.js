@@ -260,6 +260,21 @@ function handleAuthError(error) {
   }
 }
 
+// Primeira leitura do perfil pode chegar ao RTDB antes de o token de ID
+// recém-criado estar anexado à conexão (permission_denied transitório).
+// Aguarda 1,5 s e tenta uma única vez; se falhar de novo, o erro é lançado
+// como antes (o "Erro Crítico" fica só para falha persistente).
+async function lerPerfilComRetry(profileRef) {
+  try {
+    return await profileRef.once('value');
+  } catch (err) {
+    const negado = err && (err.code === 'PERMISSION_DENIED' || /permission_denied/i.test(err.message || ''));
+    if (!negado) throw err;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return profileRef.once('value');
+  }
+}
+
 async function handleAuthSuccess(firebaseUser, fallbackName) {
   const extractedEmail = firebaseUser.email || (firebaseUser.providerData && firebaseUser.providerData[0] && firebaseUser.providerData[0].email);
   const email = (extractedEmail || '').trim().toLowerCase();
@@ -278,7 +293,7 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
 
     console.log('[AuthTrace] 1. Buscando perfil:', uid);
     const profileRef = firebase.database().ref(`profiles/${uid}`);
-    const snapshot = await profileRef.once('value');
+    const snapshot = await lerPerfilComRetry(profileRef);
     console.log('[AuthTrace] Perfil retornado:', snapshot.val());
     let userProfile = snapshot.val();
     let newTenantSlug = null; // preenchido quando este login acabou de criar uma empresa

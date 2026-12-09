@@ -1,6 +1,6 @@
 // Regressões do hardening de segurança que quebravam login e slug.
 // São testes de fonte porque o fluxo depende de Firebase Hosting/Auth em produção.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -127,5 +127,63 @@ describe('deploy — headers, rotas e cache', () => {
 
   it('backups de código não são publicados pelo Hosting', () => {
     expect(firebaseJson.hosting.ignore).toEqual(expect.arrayContaining(['**/*.bak-auth', '**/*.backup']));
+  });
+});
+
+describe('primeira leitura do perfil — retry de permission_denied transitório', () => {
+  // Extrai a função real do auth_core.js (ela só usa setTimeout e o ref).
+  function montarLerPerfil() {
+    const inicio = auth.indexOf('async function lerPerfilComRetry(');
+    const fim = auth.indexOf('async function handleAuthSuccess(');
+    if (inicio === -1 || fim === -1 || fim <= inicio) throw new Error('lerPerfilComRetry não encontrada em auth_core.js');
+    const src = auth.slice(inicio, fim);
+    return new Function(`${src}\nreturn lerPerfilComRetry;`)();
+  }
+
+  const erroNegado = () => Object.assign(new Error('permission_denied at /profiles/u1'), { code: 'PERMISSION_DENIED' });
+
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('permission_denied na primeira tentativa retenta uma vez e lê o perfil', async () => {
+    const lerPerfilComRetry = montarLerPerfil();
+    const snapshot = { val: () => ({ uid: 'u1', email: 'teste@x.com', status: 'ativo' }) };
+    const ref = { once: vi.fn().mockRejectedValueOnce(erroNegado()).mockResolvedValueOnce(snapshot) };
+    // Anexa o handler na hora: sem ele, a rejeição ficaria sem handler até
+    // depois do avanço dos timers e o Vitest a marcaria como não tratada.
+    const resultado = lerPerfilComRetry(ref).then((snap) => ({ ok: true, snap }), (err) => ({ ok: false, err }));
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(1500);
+    const r = await resultado;
+    expect(r.ok).toBe(true);
+    expect(r.snap).toBe(snapshot);
+    expect(ref.once).toHaveBeenCalledTimes(2);
+  });
+
+  it('segunda falha lança o erro (Erro Crítico só para falha persistente)', async () => {
+    const lerPerfilComRetry = montarLerPerfil();
+    const ref = { once: vi.fn().mockRejectedValue(erroNegado()) };
+    // Handler anexado na hora (ver teste anterior).
+    const resultado = lerPerfilComRetry(ref).then((snap) => ({ ok: true, snap }), (err) => ({ ok: false, err }));
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(1500);
+    const r = await resultado;
+    expect(r.ok).toBe(false);
+    expect(r.err.message).toContain('permission_denied');
+    expect(ref.once).toHaveBeenCalledTimes(2);
+  });
+
+  it('erro diferente de permission_denied não retenta', async () => {
+    const lerPerfilComRetry = montarLerPerfil();
+    const ref = { once: vi.fn().mockRejectedValue(new Error('network error')) };
+    await expect(lerPerfilComRetry(ref)).rejects.toThrow('network error');
+    expect(ref.once).toHaveBeenCalledTimes(1);
+  });
+
+  it('handleAuthSuccess usa o retry na primeira leitura do perfil', () => {
+    const login = auth.slice(auth.indexOf('async function handleAuthSuccess'), auth.indexOf('// 3. Validação Cross-Tenant'));
+    const primeiraLeitura = login.slice(login.indexOf('[AuthTrace] 1. Buscando perfil'), login.indexOf('[AuthTrace] Perfil retornado'));
+    expect(primeiraLeitura).toContain('lerPerfilComRetry(profileRef)');
+    expect(primeiraLeitura).not.toContain("profileRef.once('value')");
   });
 });

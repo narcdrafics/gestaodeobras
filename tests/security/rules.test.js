@@ -93,6 +93,19 @@ describe('database.rules.json — proteção do paywall', () => {
     expect(validate).toMatch(/data\.exists\(\)\s*\?\s*newData\.val\(\)\s*===\s*data\.val\(\)/);
   });
 
+  it('criação do perfil ignora a caixa do e-mail (toLowerCase nos dois lados)', () => {
+    // Sem isso, um e-mail com letra maiúscula (ex. Nome@Gmail.com) sempre
+    // tomava permission_denied na criação do perfil e o cadastro nunca
+    // completava — o cliente sempre grava o e-mail em minúsculo.
+    const perfil = rules.rules.profiles.$uid;
+    expect(perfil['.write']).toContain("newData.child('email').val().toLowerCase() === auth.token.email.toLowerCase()");
+    expect(perfil.email?.['.validate']).toContain("newData.val().toLowerCase() === auth.token.email.toLowerCase()");
+    expect(perfil.tenantId?.['.validate']).toContain("auth.token.email.toLowerCase().replace('.', ',')");
+    // Os ramos de "dado já existe" continuam comparando com o valor gravado.
+    expect(perfil['.write']).toContain("newData.child('email').val() === data.child('email').val()");
+    expect(perfil.email?.['.validate']).toContain("newData.val() === data.val()");
+  });
+
   it('rules não usam numChildren() (método inexistente no RTDB)', () => {
     expect(JSON.stringify(rules)).not.toContain('numChildren');
   });

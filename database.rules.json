@@ -9,18 +9,18 @@
       ],
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'tonycampelo@gmail.com')",
-        ".write": "auth != null && ((root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'tonycampelo@gmail.com') || (auth.uid === $uid && data.exists() && (!newData.child('uid').exists() || newData.child('uid').val() === data.child('uid').val()) && (!newData.child('email').exists() || newData.child('email').val() === data.child('email').val()) && (!newData.child('role').exists() || newData.child('role').val() === data.child('role').val()) && (!newData.child('tenantId').exists() || newData.child('tenantId').val() === data.child('tenantId').val()) && (!newData.child('status').exists() || newData.child('status').val() === data.child('status').val())) || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('email').val() === auth.token.email && newData.child('status').val() === 'ativo'))",
+        ".write": "auth != null && ((root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'tonycampelo@gmail.com') || (auth.uid === $uid && data.exists() && (!newData.child('uid').exists() || newData.child('uid').val() === data.child('uid').val()) && (!newData.child('email').exists() || newData.child('email').val() === data.child('email').val()) && (!newData.child('role').exists() || newData.child('role').val() === data.child('role').val()) && (!newData.child('tenantId').exists() || newData.child('tenantId').val() === data.child('tenantId').val()) && (!newData.child('status').exists() || newData.child('status').val() === data.child('status').val())) || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('email').val().toLowerCase() === auth.token.email.toLowerCase() && newData.child('status').val() === 'ativo'))",
         "uid": {
           ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid)"
         },
         "email": {
-          ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.token.email)"
+          ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val().toLowerCase() === auth.token.email.toLowerCase())"
         },
         "role": {
           ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : (newData.val() === 'admin' || newData.val() === 'rh' || newData.val() === 'engenheiro' || newData.val() === 'encarregado' || newData.val() === 'comprador' || newData.val() === 'pendente' || newData.val() === 'desativado'))"
         },
         "tenantId": {
-          ".validate": "data.exists() ? newData.val() === data.val() : (newData.isString() && newData.val() !== '' && (newData.val() === root.child('users/' + auth.token.email.replace('.', ',') + '/tenantId').val() || newData.val() === root.child('invites/' + auth.token.email.replace('.', ',') + '/tenantId').val() || root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'tonycampelo@gmail.com'))"
+          ".validate": "data.exists() ? newData.val() === data.val() : (newData.isString() && newData.val() !== '' && (newData.val() === root.child('users/' + auth.token.email.toLowerCase().replace('.', ',') + '/tenantId').val() || newData.val() === root.child('invites/' + auth.token.email.toLowerCase().replace('.', ',') + '/tenantId').val() || root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'tonycampelo@gmail.com'))"
         },
         "status": {
           ".validate": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'tonycampelo@gmail.com' || (data.exists() ? newData.val() === data.val() : (!newData.exists() || newData.val() === 'ativo')))"
