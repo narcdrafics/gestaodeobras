@@ -638,7 +638,7 @@ textarea.form-control { height: auto; min-height: 76px; line-height: 1.5; resize
       font-weight: 700; color: var(--text3); font-size: 11px; text-transform: uppercase; text-align: left; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; 
   }
   .table-wrap td:empty { display: none; }
-  .table-wrap td:last-child { padding: 16px; background: var(--bg); display: flex; justify-content: flex-end; gap: 12px; border-bottom: none; }
+  .table-wrap td:last-child { padding: 16px; background: var(--bg); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; border-bottom: none; }
   .table-wrap td:last-child::before { content: none; display: none; }
 }
 
@@ -3701,4 +3701,55 @@ body.rel-page-active .whatsapp-float { display: none !important; }
      espremia os botões e a linha ficava 24px mais alta. */
   .trabalhadores-page .trb-table-wrap td:last-child { white-space: nowrap; }
   .trabalhadores-page .trb-table-wrap tbody tr:last-child td { border-bottom: 0; }
+}
+
+/* Tarefas, Movimentação de estoque e Super admin no celular: as tabelas
+   têm min-width de 980px/1380px/820px, então devem rolar na horizontal,
+   como a de Trabalhadores (mesmo padrão acima). As regras globais de
+   "cards" para .table-wrap transformavam cada linha em um card da largura
+   da tabela, com rótulos fora da tela e valores cortados — o scroll até
+   existia, mas nada ficava legível sem rolar para os dois lados. */
+@media (max-width: 768px) {
+  .tarefas-page .tar-table-wrap table,
+  .movestoque-page .mv-table-wrap table,
+  .master-page .table-wrap table { display: table; }
+  .tarefas-page .tar-table-wrap thead,
+  .movestoque-page .mv-table-wrap thead,
+  .master-page .table-wrap thead { display: table-header-group; }
+  .tarefas-page .tar-table-wrap tbody,
+  .movestoque-page .mv-table-wrap tbody,
+  .master-page .table-wrap tbody { display: table-row-group; }
+  .tarefas-page .tar-table-wrap tr,
+  .movestoque-page .mv-table-wrap tr,
+  .master-page .table-wrap tr {
+    display: table-row; margin: 0; padding: 0; overflow: visible;
+    border: 0; border-radius: 0; background: transparent;
+  }
+  .tarefas-page .tar-table-wrap td,
+  .tarefas-page .tar-table-wrap td:last-child,
+  .movestoque-page .mv-table-wrap td,
+  .movestoque-page .mv-table-wrap td:last-child,
+  .master-page .table-wrap td,
+  .master-page .table-wrap td:last-child {
+    display: table-cell; width: auto; min-height: 0; position: static;
+    padding: 11px 14px; text-align: left; vertical-align: middle;
+    background: transparent; border-bottom: 1px solid var(--ux-line);
+    word-break: normal;
+  }
+  .tarefas-page .tar-table-wrap .cod,
+  .movestoque-page .mv-table-wrap .cod,
+  .master-page .table-wrap .cod { white-space: nowrap; }
+  .tarefas-page .tar-table-wrap td::before,
+  .movestoque-page .mv-table-wrap td::before,
+  .master-page .table-wrap td::before { content: none; display: none; }
+  .tarefas-page .tar-table-wrap td:empty,
+  .movestoque-page .mv-table-wrap td:empty,
+  .master-page .table-wrap td:empty { display: table-cell; }
+  /* Mantém as ações na mesma linha; a tabela rola na horizontal. */
+  .tarefas-page .tar-table-wrap td:last-child,
+  .movestoque-page .mv-table-wrap td:last-child,
+  .master-page .table-wrap td:last-child { white-space: nowrap; }
+  .tarefas-page .tar-table-wrap tbody tr:last-child td,
+  .movestoque-page .mv-table-wrap tbody tr:last-child td,
+  .master-page .table-wrap tbody tr:last-child td { border-bottom: 0; }
 }
