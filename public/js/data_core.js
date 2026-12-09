@@ -1298,6 +1298,7 @@ function renderBillingSection() {
   const limiteUsers = limites.usuarios;
   const slugSubdom  = DB.subdominioSlug || DB.config?.slug || '';
   const vencimento  = DB.planoVencimento;
+  const isDemo      = DB.demo === true;
 
   console.log('[Billing] Plano detectado:', plano);
 
@@ -1312,7 +1313,7 @@ function renderBillingSection() {
     full_anual: `${planIcon('workspace_premium')}Full Anual`
   };
 
-  if (el('plan-name'))   el('plan-name').innerHTML   = PLANO_LABELS[plano] || plano;
+  if (el('plan-name'))   el('plan-name').innerHTML   = isDemo ? `${planIcon('visibility')}Demonstração` : (PLANO_LABELS[plano] || plano);
   if (el('limit-obras')) el('limit-obras').textContent = limiteObras >= 99  ? 'Ilimitado' : limiteObras;
   if (el('limit-usr'))   el('limit-usr').textContent   = limiteUsers >= 99  ? 'Ilimitado' : limiteUsers;
 
