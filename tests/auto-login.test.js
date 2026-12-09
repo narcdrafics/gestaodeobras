@@ -56,6 +56,24 @@ describe('login automático — backend', () => {
     expect(backend).toContain("{ error: 'codigo_invalido' }");
   });
 
+  it('exchange cria o token antes de apagar o código (falha não queima o código)', () => {
+    const exchange = backend.slice(backend.indexOf('const exchangeAutoLoginCode = onRequest('));
+    expect(exchange).not.toContain('apaga antes de emitir o token');
+    const idxToken = exchange.indexOf('getAuth().createCustomToken(registro.uid)');
+    const idxApagar = exchange.lastIndexOf('await apagarCodigo(db, code, registro.uid)');
+    expect(idxToken).toBeGreaterThan(-1);
+    expect(idxApagar).toBeGreaterThan(idxToken);
+  });
+
+  it('exchange apaga o código no sucesso, antes de responder 200 (uso único)', () => {
+    const exchange = backend.slice(backend.indexOf('const exchangeAutoLoginCode = onRequest('));
+    expect(exchange).toContain('await apagarCodigo(db, code, registro.uid);');
+    const idxApagar = exchange.lastIndexOf('await apagarCodigo(db, code, registro.uid);');
+    const idx200 = exchange.indexOf("return responder(res, 200, { customToken, email: registro.email || '' });");
+    expect(idxApagar).toBeGreaterThan(-1);
+    expect(idx200).toBeGreaterThan(idxApagar);
+  });
+
   it('exchange não vaza se o código existe, expirou ou nunca existiu', () => {
     // Todas as rejeições de código usam o mesmo erro genérico.
     const ocorrencias = backend.match(/codigo_invalido/g) || [];
@@ -128,12 +146,19 @@ describe('login automático — cliente', () => {
     expect(troca).toContain('handleAuthSuccess(cred.user)');
   });
 
-  it('o código sai da URL logo no uso e a falha cai no login normal', () => {
+  it('o código sai da URL logo no uso e a falha do exchange mostra mensagem', () => {
     const troca = auth.slice(auth.indexOf('async function trocarCodigoAutoLogin()'));
     expect(troca).toContain("params.delete('code')");
     expect(troca).toContain('history.replaceState');
-    expect(troca).toContain('if (!resp.ok) return;');
-    expect(troca).toContain('if (!data || !data.customToken) return;');
+    expect(troca).toContain("showLoginError('Não foi possível entrar automaticamente. Faça login com sua senha.')");
+    expect(troca).not.toContain('if (!resp.ok) return;');
+    expect(troca).not.toContain('if (!data || !data.customToken) return;');
+  });
+
+  it('falha de rede ou do sign-in na troca também mostra a mensagem', () => {
+    const troca = auth.slice(auth.indexOf('async function trocarCodigoAutoLogin()'));
+    const captura = troca.slice(troca.indexOf('} catch (e)'));
+    expect(captura).toContain("showLoginError('Não foi possível entrar automaticamente. Faça login com sua senha.')");
   });
 
   it('obrigado usa o loginUrl salvo (com o código) no botão de entrar', () => {

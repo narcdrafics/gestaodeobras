@@ -956,13 +956,20 @@ async function trocarCodigoAutoLogin() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code })
     });
-    if (!resp.ok) return;
+    if (!resp.ok) {
+      showLoginError('Não foi possível entrar automaticamente. Faça login com sua senha.');
+      return;
+    }
     const data = await resp.json();
-    if (!data || !data.customToken) return;
+    if (!data || !data.customToken) {
+      showLoginError('Não foi possível entrar automaticamente. Faça login com sua senha.');
+      return;
+    }
     const cred = await firebase.auth().signInWithCustomToken(data.customToken);
     if (cred && cred.user) await handleAuthSuccess(cred.user);
   } catch (e) {
     console.warn('[Auth] Login automático indisponível; siga com o login normal:', e);
+    showLoginError('Não foi possível entrar automaticamente. Faça login com sua senha.');
   }
 }
 
