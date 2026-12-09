@@ -1412,6 +1412,23 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   color: var(--text);
 }
 
+/* Demo pública: no celular o botão do banner empilha abaixo do texto e ocupa
+   a largura do cartão, com o texto quebrando — sem cortar nem transbordar.
+   Só vale para o banner de demo (.demo-banner); o banner de plano expirado
+   e o de carência não mudam. Desktop continua como está. */
+@media (max-width: 768px) {
+  .billing-banner.demo-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .billing-banner.demo-banner .demo-banner-cta {
+    width: 100%;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.35;
+  }
+}
+
 /* FEATURE GATES — cadeado nos recursos do plano */
 [data-feature-locked="1"] {
   position: relative;
