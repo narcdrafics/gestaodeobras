@@ -63,6 +63,18 @@ describe('database.rules.json — proteção do paywall', () => {
     expect(validate).toContain("newData.val() === 'ativo'");
   });
 
+  it('campos de cobrança controlados pelo servidor são imutáveis para o tenant', () => {
+    // C2: role/tenantId/carenciaAte/demo e os motivos de billing só mudam via
+    // servidor (Admin SDK, que ignora as rules); o cliente nunca os escreve
+    // (o app já os remove dos updates em PROTECTED_TENANT_FIELDS).
+    for (const field of ['role', 'tenantId', 'carenciaAte', 'demo', 'billingStateMotivo', 'billingStateAtualizadoEm', 'motivoBloqueio', 'dataBloqueio']) {
+      const validate = tenantRules[field]?.['.validate'];
+      expect(validate).toContain("=== 'super_admin'");
+      expect(validate).toContain("auth.token.role === 'super_admin'");
+      expect(validate).toMatch(/data\.exists\(\)\s*&&\s*newData\.val\(\)\s*===\s*data\.val\(\)/);
+    }
+  });
+
   it('tarefas_pendentes também respeita carência/somente leitura/bloqueio', () => {
     const tarefas = rules.rules.tarefas_pendentes.$tenantId;
     expect(tarefas['.read']).toContain("root.child('tenants/' + $tenantId + '/billingState').val() !== 'bloqueado'");

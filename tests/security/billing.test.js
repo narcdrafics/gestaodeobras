@@ -8,7 +8,8 @@ import {
   MS_DIA,
   TRIAL_READONLY_DAYS,
   PAID_GRACE_DAYS,
-  PAID_READONLY_DAYS
+  PAID_READONLY_DAYS,
+  CARENCIA_MAXIMA_APOS_VENCIMENTO_DIAS
 } from '../../functions/billing.js';
 
 const AGORA = Date.parse('2026-06-01T12:00:00.000Z');
@@ -121,9 +122,11 @@ describe('calcularBillingState — planos pagos', () => {
   });
 
   it('usa carenciaAte como início da janela de somente leitura', () => {
+    // A fixture respeita o teto de carência (vencimento + 7 dias): um carenciaAte
+    // 18 dias após o vencimento não seria um valor legítimo de webhook.
     const r = calcularBillingState({
       ...planoPago,
-      planoVencimento: AGORA - dias(20),
+      planoVencimento: AGORA - dias(6),
       carenciaAte: AGORA - dias(2)
     }, AGORA);
     expect(r.billingState).toBe('somente_leitura');
@@ -163,6 +166,100 @@ describe('calcularBillingState — exceções', () => {
       trialExpiracao: AGORA - dias(365)
     }, AGORA, 'MASTER_SYSTEM');
     expect(r).toMatchObject({ billingState: 'ativo', motivo: 'master_system' });
+  });
+});
+
+describe('calcularBillingState — C2: campos do nó não isentam cobrança', () => {
+  it("role='super_admin' gravado no nó não isenta o tenant", () => {
+    const r = calcularBillingState({
+      plano: 'free_trial',
+      trialExpiracao: AGORA - dias(365),
+      role: 'super_admin'
+    }, AGORA, 'tenant-x');
+    expect(r.billingState).toBe('bloqueado');
+    expect(r.motivo).toBe('trial_encerrado');
+  });
+
+  it("tenantId='MASTER_SYSTEM' gravado no nó não isenta sem a chave", () => {
+    const r = calcularBillingState({
+      plano: 'free_trial',
+      trialExpiracao: AGORA - dias(365),
+      tenantId: 'MASTER_SYSTEM'
+    }, AGORA, 'tenant-x');
+    expect(r.billingState).toBe('bloqueado');
+    expect(r.motivo).toBe('trial_encerrado');
+  });
+
+  it('MASTER_SYSTEM pela chave continua ativo mesmo sem campos no nó', () => {
+    const r = calcularBillingState({
+      plano: 'free_trial',
+      trialExpiracao: AGORA - dias(365)
+    }, AGORA, 'MASTER_SYSTEM');
+    expect(r).toMatchObject({ billingState: 'ativo', motivo: 'master_system' });
+  });
+
+  it('carenciaAte forjado 10 anos no futuro é ignorado e o tenant bloqueia', () => {
+    const r = calcularBillingState({
+      plano: 'pro',
+      planoVencimento: AGORA - dias(20),
+      carenciaAte: AGORA + dias(3650)
+    }, AGORA);
+    expect(r.billingState).toBe('bloqueado');
+    expect(r.motivo).toBe('inadimplente');
+  });
+
+  it('carenciaAte forjado não estende a carência além do vencimento + 5 dias', () => {
+    const r = calcularBillingState({
+      plano: 'pro',
+      planoVencimento: AGORA - dias(2),
+      carenciaAte: AGORA + dias(3650)
+    }, AGORA);
+    expect(r.billingState).toBe('carencia');
+    expect(r.motivo).toBe('vencido_em_carencia');
+    expect(r.diasRestantes).toBe(PAID_GRACE_DAYS - 2);
+  });
+
+  it('carência legítima do webhook dentro do teto continua valendo', () => {
+    const r = calcularBillingState({
+      plano: 'pro',
+      planoVencimento: AGORA - dias(1),
+      carenciaAte: AGORA + dias(4)
+    }, AGORA);
+    expect(r.billingState).toBe('carencia');
+    expect(r.motivo).toBe('carencia_webhook');
+  });
+
+  it('carenciaAte no limite do teto vale; um dia além é ignorado', () => {
+    const noLimite = calcularBillingState({
+      plano: 'pro',
+      planoVencimento: AGORA - dias(1),
+      carenciaAte: AGORA - dias(1) + dias(CARENCIA_MAXIMA_APOS_VENCIMENTO_DIAS)
+    }, AGORA);
+    expect(noLimite).toMatchObject({ billingState: 'carencia', motivo: 'carencia_webhook' });
+
+    const alemDoTeto = calcularBillingState({
+      plano: 'pro',
+      planoVencimento: AGORA - dias(1),
+      carenciaAte: AGORA - dias(1) + dias(CARENCIA_MAXIMA_APOS_VENCIMENTO_DIAS + 1)
+    }, AGORA);
+    expect(alemDoTeto.billingState).toBe('carencia');
+    expect(alemDoTeto.motivo).toBe('vencido_em_carencia');
+  });
+
+  it('job diário bloqueia tenant com role e carenciaAte forjados', async () => {
+    const db = makeFakeDb({
+      vitima: {
+        plano: 'pro',
+        planoVencimento: AGORA - dias(20),
+        carenciaAte: AGORA + dias(3650),
+        role: 'super_admin',
+        billingState: 'ativo'
+      }
+    });
+    const resultado = await atualizarBillingStatesJob(db, AGORA);
+    expect(resultado.alterados).toBe(1);
+    expect(db.written[0]['tenants/vitima/billingState']).toBe('bloqueado');
+    expect(db.written[0]['tenants/vitima/billingStateMotivo']).toBe('inadimplente');
   });
 });
 

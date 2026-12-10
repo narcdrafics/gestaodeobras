@@ -20,13 +20,15 @@ const MS_DIA = 24 * 60 * 60 * 1000;
 const TRIAL_READONLY_DAYS = 7;  // Dias de somente leitura após o trial
 const PAID_GRACE_DAYS = 5;      // Carência padrão pós-vencimento do plano pago
 const PAID_READONLY_DAYS = 7;   // Dias de somente leitura após esgotada a carência
+const CARENCIA_MAXIMA_APOS_VENCIMENTO_DIAS = 7; // Teto da carência do webhook após o vencimento (tolerância p/ atrasos)
 
 /**
  * Calcula o billingState de um tenant com base em plano, datas e status.
  * Função pura e determinística para facilitar testes unitários.
  *
  * Regras de precedência:
- *  1. MASTER_SYSTEM nunca é bloqueado (o id do tenant é passado pelo job).
+ *  1. MASTER_SYSTEM nunca é bloqueado (a chave do tenant é passada pelo job;
+ *     os campos t.tenantId e t.role são graváveis pelo cliente e são ignorados).
  *  1b. Tenant demo (t.demo === true) fica permanentemente em somente_leitura.
  *  2. Bloqueios forçados (chargeback/reembolso/suspensão manual) são imediatos.
  *  3. Trial: 30 dias ativos + 7 dias somente leitura + bloqueio.
@@ -41,10 +43,14 @@ const PAID_READONLY_DAYS = 7;   // Dias de somente leitura após esgotada a car�
  */
 function calcularBillingState(tenantData, agora = Date.now(), tenantId = null) {
   const t = tenantData && typeof tenantData === 'object' ? tenantData : {};
-  const tid = tenantId || t.tenantId || '';
+  // A chave do nó (parâmetro tenantId, passado pelo job) é a ÚNICA fonte
+  // confiável para identificar o MASTER_SYSTEM. Os campos t.tenantId e t.role
+  // vivem dentro do nó do tenant e são graváveis pelo cliente — confiar neles
+  // permitia que qualquer admin de tenant se isentasse da cobrança (C2).
+  const tid = tenantId || '';
 
   // 1. Tenants do sistema interno (painel master) nunca entram em cobrança.
-  if (tid === 'MASTER_SYSTEM' || t.tenantId === 'MASTER_SYSTEM' || t.role === 'super_admin') {
+  if (tid === 'MASTER_SYSTEM') {
     return { billingState: 'ativo', motivo: 'master_system' };
   }
 
@@ -93,7 +99,16 @@ function calcularBillingState(tenantData, agora = Date.now(), tenantId = null) {
 
   // 4. Ciclo de Vida: Planos Pagos.
   const vencimento = Number(t.planoVencimento) || 0;
-  const carenciaAte = Number(t.carenciaAte) || 0;
+  const carenciaAteBruto = Number(t.carenciaAte) || 0;
+  // Defesa em profundidade: `carenciaAte` é gravado só pelo servidor (webhook:
+  // +3 dias no cancelamento, +5 na falha de renovação), mas o valor bruto nunca
+  // pode estender a carência além do vencimento real + 7 dias de tolerância
+  // (atrasos do webhook). Sem este teto, um `carenciaAte` forjado no futuro
+  // manteria o tenant em carência para sempre (C2).
+  const carenciaAte = (vencimento > 0 &&
+    carenciaAteBruto > vencimento + (CARENCIA_MAXIMA_APOS_VENCIMENTO_DIAS * MS_DIA))
+    ? 0
+    : carenciaAteBruto;
 
   // `carenciaAte` é gravado pelo webhook (3 dias no cancelamento, 5 na falha de
   // renovação). Um valor antigo e inconsistente não pode bloquear um plano vigente.
@@ -221,5 +236,6 @@ module.exports = {
   TRIAL_READONLY_DAYS,
   PAID_GRACE_DAYS,
   PAID_READONLY_DAYS,
+  CARENCIA_MAXIMA_APOS_VENCIMENTO_DIAS,
   MS_DIA
 };
