@@ -644,7 +644,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261209002';
+const HTML_CACHE_VERSION = '20261210001';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -4351,17 +4351,17 @@ function renderOrcamento() {
         const busca = [o.etapa, o.subEtapa, o.desc, o.empreiteiro, o.tipo, o.unid, obName(o.obra)]
           .filter(Boolean).join(' ').toLowerCase();
         return `<tr class="orc-service" data-orc-group="${gk}" data-orc-search="${orcEsc(busca)}">
-          <td>${obra ? orcEsc(g.subEtapa || '—') : `${orcEsc(obName(o.obra))}<br><span class="med-muted">${orcEsc(g.subEtapa || '—')}</span>`}</td>
-          <td><b>${orcEsc(o.desc || 'Serviço')}</b></td>
-          <td>${orcEsc(o.empreiteiro || '—')}</td>
-          <td>${orcEsc(o.unid || '—')}</td>
-          <td class="num">${o.qtd || 0}</td>
-          <td class="num">${fmt(o.vunit)}</td>
-          <td class="num">${fmt(o.vtotal)}</td>
-          <td class="num">${fmt(o.medidoValor)}<small class="orc-med-qtd">${o.medidoQtd || 0} ${orcEsc(o.unid || '')}</small></td>
-          <td class="num">${fmt(o.pago)}</td>
-          <td class="num">${fmt(o.aPagar)}</td>
-          <td>${orcPct(o.pct)}</td>
+          <td data-label="Etapa / Subetapa">${obra ? orcEsc(g.subEtapa || '—') : `${orcEsc(obName(o.obra))}<br><span class="med-muted">${orcEsc(g.subEtapa || '—')}</span>`}</td>
+          <td data-label="Serviço"><b>${orcEsc(o.desc || 'Serviço')}</b></td>
+          <td data-label="Empreiteiro">${orcEsc(o.empreiteiro || '—')}</td>
+          <td data-label="Unid.">${orcEsc(o.unid || '—')}</td>
+          <td data-label="Qtd. Prev." class="num">${o.qtd || 0}</td>
+          <td data-label="Vl. Unit." class="num">${fmt(o.vunit)}</td>
+          <td data-label="Previsto" class="num">${fmt(o.vtotal)}</td>
+          <td data-label="Medido" class="num">${fmt(o.medidoValor)}<small class="orc-med-qtd">${o.medidoQtd || 0} ${orcEsc(o.unid || '')}</small></td>
+          <td data-label="Pago" class="num">${fmt(o.pago)}</td>
+          <td data-label="A pagar" class="num">${fmt(o.aPagar)}</td>
+          <td data-label="% exec.">${orcPct(o.pct)}</td>
           <td>
             <button class="btn btn-secondary btn-sm" onclick="editOrcamento(${o._idx})" title="Editar serviço">Editar</button>
             <button class="btn btn-danger btn-sm" onclick="deleteItem('orcamento',${o._idx})">Excluir</button>

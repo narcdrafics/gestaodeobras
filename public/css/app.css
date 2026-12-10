@@ -1957,6 +1957,15 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .presenca-page .presence-board tr { display: table-row; }
   .presenca-page .presence-board th, .presenca-page .presence-board td { display: table-cell; width: auto; min-width: 0; padding: 8px 2px; }
   .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info { min-width: 120px; width: 120px; max-width: 140px; font-size: 12px; }
+  /* Registros de Presença e Serviços contratados (Orçamento) viram cards
+     no celular e NÃO podem herdar o min-width de 720px de .table-responsive:
+     sem o reset, o card fica com 720px de largura dentro de um celular de
+     ~360px — o rótulo aparece à esquerda e o valor cai fora da tela, e o
+     cartão parece vazio (a mesma armadilha que Dashboard/Hoje já resolvem
+     com min-width: 0). O quadro semanal (.presence-board) já tem o reset
+     próprio e não é afetado. */
+  .presenca-page .table-wrap table,
+  .orcamento-page .table-wrap table { min-width: 0; }
 }
 @media (max-width: 720px) {
   .ux-light-page { padding: 18px 14px 32px; }
