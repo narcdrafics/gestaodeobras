@@ -14,8 +14,15 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 
-const { detectarEtapas } = require('./whatsapp/obra-etapas');
+const { detectarEtapas, detectarPrioridade } = require('./whatsapp/obra-etapas');
 const { identificarObraNoTexto } = require('./whatsapp/obra-texto');
+const {
+  detectarAcaoPendente,
+  chaveRemetente,
+  montarDraft,
+  montarPreviewTarefa
+} = require('./whatsapp/tarefas');
+const { tratarAcaoPendente } = require('./whatsapp/fluxo-tarefas');
 const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado } = require('./whatsapp_auth');
 const { getStorage } = require('firebase-admin/storage');
 const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
@@ -276,6 +283,25 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
 
     const txt = textoTarefa.trim();
     const txtUpper = txt.toUpperCase();
+
+    // Se existe uma tarefa aguardando confirmação, CONFIRMAR/CANCELAR/EDITAR
+    // são resolvidos antes de qualquer outra intenção.
+    const acaoPendente = detectarAcaoPendente(txt);
+    if (acaoPendente) {
+      const tratado = await tratarAcaoPendente({
+        db,
+        tenantId,
+        from,
+        user,
+        acao: acaoPendente,
+        responder,
+        phoneId,
+        podeRegistrarEscrita,
+        hoje: getHojeBR()
+      });
+      if (tratado) return;
+    }
+
     const isTextoCurto = !audioUrl && txt.length < 200;
     let dados = null;
     let usarGPT = true;
@@ -346,8 +372,12 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       }
       Instruções:
       - Se a mensagem for "Oi", "Bom dia", etc, intencao = "consultar".
+      - Se a mensagem pedir para adicionar/criar/registrar/abrir uma tarefa, intencao = "criar_tarefa".
       - No campo "trabalhadores", se disser "toda a equipe", tente identificar se há nomes específicos ou use a frase.
+      - Em "tarefa.titulo", coloque somente a descrição da tarefa: sem o verbo "adicionar tarefa" e sem o nome da obra.
+      - Em "tarefa.obra_nome", coloque o nome/código da obra exatamente como o usuário falou; se não houver, use null.
       - Seja inteligente ao extrair o nome da obra, ignore preposições como "na", "da", "em".
+      - Nunca invente uma obra que não foi mencionada.
       
       Mensagem do usuário: "${textoTarefa}"`;
 
@@ -363,6 +393,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
 
       dados = JSON.parse(gptRes.choices[0].message.content);
       console.log(`🤖 GPT JSON:`, JSON.stringify(dados));
+      // Um JSON sem intenção válida não pode derrubar o processamento.
+      if (!dados || typeof dados !== 'object' ||
+        !['lancar_ponto', 'criar_tarefa', 'consultar', 'consultar_ponto'].includes(dados.intencao)) {
+        dados = { intencao: 'consultar' };
+      }
     } else {
       console.log(`🔍 Detecção local:`, JSON.stringify(dados));
     }
@@ -430,35 +465,20 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
           : '⚠️ A ação foi bloqueada pelo segurança do bot. Fale com o administrador.');
         return;
       }
-      const tarefasRef = db.ref(`tenants/${tenantId}/tarefas`);
-      const snapshot = await tarefasRef.once('value');
-      let lista = Array.isArray(snapshot.val()) ? snapshot.val() : Object.values(snapshot.val() || {});
-      const novoCod = `TF${String(lista.length + 1).padStart(3, '0')}`;
-
-      const melhorEtapa = dados._etapas?.[0];
-      const tarefaData = {
-        cod: novoCod,
-        obra: obraMatch.cod || obraMatch._id,
-        desc: dados.tarefa.titulo,
-        etapa: melhorEtapa?.etapa || '',
-        etapaCodigo: melhorEtapa?.codigo || '',
-        frente: melhorEtapa?.frente || '',
-        prior: melhorEtapa?.prioridade || 'Média',
-        resp: 'Equipe',
-        status: 'Pendente',
-        criacao: dataHojeBR,
-        prazo: '',
-        conclusao: '',
-        perc: 0,
-        criadoPor: user?.nome || 'WhatsApp',
-        origem: 'WhatsApp'
+      // Nada é gravado em `tarefas` ainda: primeiro o usuário confere a obra,
+      // a descrição e a etapa detectada. O rascunho fica no nó transitório
+      // `tarefas_pendentes`, isolado por tenant e telefone.
+      const melhorEtapa = dados._etapas?.[0] || detectarEtapas(dados.tarefa.titulo || '')[0] || null;
+      const pedido = {
+        obra: obraMatch,
+        descricao: dados.tarefa.titulo,
+        etapa: melhorEtapa,
+        prioridade: detectarPrioridade(dados.tarefa.titulo || '') || melhorEtapa?.prioridade || 'Média'
       };
-      lista.push(tarefaData);
-      await tarefasRef.set(lista);
-
-      const etapaInfo = melhorEtapa ? `\n📂 ${melhorEtapa.etapa} | 🔨 ${melhorEtapa.frente} | ${melhorEtapa.prioridade}` : '';
-      const msgSucesso = `🎯 *Tarefa Registrada!* \n\n📋 *O que:* ${dados.tarefa.titulo}\n🏗️ *Obra:* ${obraMatch.nome.trim()}${etapaInfo}\n\nJá está no painel! ✅`;
-      await responder(phoneId, msgSucesso);
+      const draft = montarDraft({ pedido, user, from, textoOriginal: txt });
+      await db.ref(`tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`).set(draft);
+      await responder(phoneId, montarPreviewTarefa(pedido));
+      return;
 
     } else if (dados.intencao === 'lancar_ponto') {
       const obraMatch = await buscarObra();
