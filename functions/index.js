@@ -15,6 +15,7 @@ const os = require('os');
 const crypto = require('crypto');
 
 const { detectarEtapas } = require('./whatsapp/obra-etapas');
+const { identificarObraNoTexto } = require('./whatsapp/obra-texto');
 const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado } = require('./whatsapp_auth');
 const { getStorage } = require('firebase-admin/storage');
 const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
@@ -381,6 +382,14 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
 
       // Sem obra na mensagem: assume a única obra ativa; com várias, pede o nome.
       if (!nomeOuId || nomeOuId === 'nao_informada') {
+        // Texto livre (ex.: detecção local sem GPT, ou transcrição de áudio):
+        // tenta identificar uma obra ativa mencionada na própria mensagem
+        // antes de desistir (regressão do b836996, que deixou obra_nome: null).
+        const obraNoTexto = identificarObraNoTexto(textoTarefa, listaAtivas);
+        if (obraNoTexto) {
+          console.log(`🔍 Obra identificada no texto:`, obraNoTexto.nome);
+          return obraNoTexto;
+        }
         return listaAtivas.length === 1 ? listaAtivas[0] : null;
       }
 
