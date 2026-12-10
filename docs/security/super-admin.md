@@ -20,7 +20,7 @@ O rewrite está em `firebase.json` e a função é `adminAccountApi`
    vem do cliente.
 3. O papel é reconfirmado no banco pelo perfil e pela allowlist
    `super_admins/<uid>` — gravada **somente pelo Admin SDK** (`.write: false`
-   nas rules). Como exceção histórica, o e-mail `tonycampelo@gmail.com` continua
+   nas rules). Como exceção histórica, o e-mail `expresiveuk@gmail.com` continua
    autorizado. O nó `users/<email com '.' → ','>` é apenas um passaporte legado:
    **não concede** privilégio novo, só preserva contas que já tinham a claim
    `super_admin`.

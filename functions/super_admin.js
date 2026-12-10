@@ -14,7 +14,7 @@ const { credenciaisKiwify, consultarKiwify, RECURSOS } = require('./kiwify_api')
 const { validarCorpo, hashIp, consumirCota } = require('./abuso');
 const { ACOES_DESTRUTIVAS, contextoRequisicao, registrar, reservarOperacao, liberarOperacao } = require('./auditoria');
 
-const EMAIL_MESTRA = 'tonycampelo@gmail.com';
+const EMAIL_MESTRA = 'expresiveuk@gmail.com';
 const MAX_LIMITE = 9999;
 
 function erro(status, code, message) {

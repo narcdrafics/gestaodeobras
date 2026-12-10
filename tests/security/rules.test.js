@@ -58,7 +58,7 @@ describe('database.rules.json — proteção do paywall', () => {
   it('billingState só pode ser escrito pelo servidor (admin SDK)', () => {
     const validate = tenantRules.billingState['.validate'];
     expect(validate).toContain("auth.token.role === 'super_admin'");
-    expect(validate).toContain("auth.token.email === 'tonycampelo@gmail.com'");
+    expect(validate).toContain("auth.token.email === 'expresiveuk@gmail.com'");
     expect(validate).toMatch(/data\.exists\(\)\s*\?\s*newData\.val\(\)\s*===\s*data\.val\(\)/);
     expect(validate).toContain("newData.val() === 'ativo'");
   });

@@ -85,12 +85,12 @@ function estadoBase() {
   return {
     profiles: {
       adminUid: { uid: 'adminUid', email: 'admin@empresa.com', role: 'admin', tenantId: 'tenant1', status: 'ativo' },
-      masterUid: { uid: 'masterUid', email: 'tonycampelo@gmail.com', role: 'super_admin', tenantId: 'MASTER_SYSTEM', status: 'ativo' },
+      masterUid: { uid: 'masterUid', email: 'expresiveuk@gmail.com', role: 'super_admin', tenantId: 'MASTER_SYSTEM', status: 'ativo' },
       alvoUid: { uid: 'alvoUid', email: 'alvo@empresa.com', role: 'engenheiro', tenantId: 'tenant1', status: 'ativo' }
     },
     users: {
       'admin@empresa,com': { uid: 'adminUid', email: 'admin@empresa.com', role: 'admin', tenantId: 'tenant1' },
-      'tonycampelo@gmail,com': { role: 'super_admin', tenantId: 'MASTER_SYSTEM' },
+      'expresiveuk@gmail,com': { role: 'super_admin', tenantId: 'MASTER_SYSTEM' },
       'alvo@empresa,com': { uid: 'alvoUid', email: 'alvo@empresa.com', role: 'engenheiro', tenantId: 'tenant1' }
     },
     invites: {},
@@ -215,7 +215,7 @@ describe('claims.js — autoridade de super_admin', () => {
     const permitido = await avaliarSuperAdmin({ uid: 'masterUid', email: 'master@empresa.com', currentClaims: {}, db });
     expect(permitido.motivo).toBe('allowlist');
 
-    const mestre = await avaliarSuperAdmin({ uid: 'outroUid', email: 'tonycampelo@gmail.com', currentClaims: {}, db });
+    const mestre = await avaliarSuperAdmin({ uid: 'outroUid', email: 'expresiveuk@gmail.com', currentClaims: {}, db });
     expect(mestre.autorizado).toBe(true);
   });
 
@@ -267,7 +267,7 @@ describe('API /api/admin/cargo — cargos centralizados no servidor', () => {
 
   it('super admin concede cargo gravando perfil, passaporte e allowlist', async () => {
     const db = criarDb(estadoBase());
-    const { auth, chamadas } = criarAuth({ uid: 'masterUid', email: 'tonycampelo@gmail.com', role: 'super_admin' });
+    const { auth, chamadas } = criarAuth({ uid: 'masterUid', email: 'expresiveuk@gmail.com', role: 'super_admin' });
 
     const resposta = await chamar({ acao: 'definir_cargo', uid: 'alvoUid', role: 'super_admin' }, { db, auth });
     expect(resposta.statusCode).toBe(200);
@@ -305,7 +305,7 @@ describe('API /api/admin/cargo — cargos centralizados no servidor', () => {
     db.estado.profiles.alvoUid.role = 'super_admin';
     db.estado.profiles.alvoUid.tenantId = 'MASTER_SYSTEM';
     db.estado.super_admins.alvoUid = { uid: 'alvoUid', role: 'super_admin' };
-    const { auth } = criarAuth({ uid: 'masterUid', email: 'tonycampelo@gmail.com', role: 'super_admin' });
+    const { auth } = criarAuth({ uid: 'masterUid', email: 'expresiveuk@gmail.com', role: 'super_admin' });
 
     await chamar({ acao: 'definir_cargo', uid: 'alvoUid', role: 'admin', tenantId: 'tenant1' }, { db, auth });
     expect(db.estado.super_admins.alvoUid).toBeUndefined();
