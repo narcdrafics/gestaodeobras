@@ -257,7 +257,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         const bucket = getStorage().bucket();
         const nomeAudio = `audios/${crypto.randomUUID()}.ogg`;
         await bucket.file(nomeAudio).save(bytes, { metadata: { contentType } });
-        const urlAudioStorage = await bucket.file(nomeAudio).getDownloadURL();
+        // Admin SDK não tem o método de URL de download do SDK web: usar URL assinada.
+        const [urlAudioStorage] = await bucket.file(nomeAudio).getSignedUrl({
+          action: 'read',
+          expires: Date.now() + 7 * 24 * 60 * 60 * 1000 // 7 dias
+        });
         try { await db.ref(`tenants/${tenantId}/tarefas_pendentes/${from}/audioUrl`).set(urlAudioStorage); } catch (_) { /* best effort */ }
         const transcription = await openai.audio.transcriptions.create({ file: fs.createReadStream(tempFilePath), model: "whisper-1", language: "pt" });
         textoTarefa = transcription.text;
