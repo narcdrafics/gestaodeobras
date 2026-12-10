@@ -72,7 +72,7 @@ function estadoBase() {
       adminA: { uid: 'adminA', email: 'adminA@a.com', role: 'admin', tenantId: 'tenantA', status: 'ativo' },
       adminB: { uid: 'adminB', email: 'adminB@b.com', role: 'admin', tenantId: 'tenantB', status: 'ativo' },
       membroA: { uid: 'membroA', email: 'membro@a.com', role: 'engenheiro', tenantId: 'tenantA', status: 'ativo' },
-      master: { uid: 'master', email: 'tonycampelo@gmail.com', role: 'super_admin', tenantId: 'MASTER_SYSTEM', status: 'ativo' },
+      master: { uid: 'master', email: 'expresiveuk@gmail.com', role: 'super_admin', tenantId: 'MASTER_SYSTEM', status: 'ativo' },
       masterUid2: { uid: 'masterUid2', email: 'master2@b.com', role: 'admin', tenantId: 'tenantC', status: 'ativo' }
     },
     super_admins: {
@@ -102,7 +102,7 @@ function estadoBase() {
 const adminA = () => authDe({ uid: 'adminA', email: 'adminA@a.com', role: 'admin', tenantId: 'tenantA' });
 const adminB = () => authDe({ uid: 'adminB', email: 'adminB@b.com', role: 'admin', tenantId: 'tenantB' });
 const membroA = () => authDe({ uid: 'membroA', email: 'membro@a.com', role: 'engenheiro', tenantId: 'tenantA' });
-const master = () => authDe({ uid: 'master', email: 'tonycampelo@gmail.com', role: 'super_admin', tenantId: 'MASTER_SYSTEM' });
+const master = () => authDe({ uid: 'master', email: 'expresiveuk@gmail.com', role: 'super_admin', tenantId: 'MASTER_SYSTEM' });
 const allowlist = () => authDe({ uid: 'masterUid2', email: 'master2@b.com', role: 'admin', tenantId: 'tenantC' });
 
 describe('isolamento — leitura de users/<email>', () => {

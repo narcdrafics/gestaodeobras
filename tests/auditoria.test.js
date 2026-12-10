@@ -81,7 +81,7 @@ function criarDb(estadoInicial = {}) {
 
 function criarAuth() {
   return {
-    verifyIdToken: async () => ({ uid: 'masterUid', email: 'tonycampelo@gmail.com', role: 'super_admin' }),
+    verifyIdToken: async () => ({ uid: 'masterUid', email: 'expresiveuk@gmail.com', role: 'super_admin' }),
     getUser: async (uid) => ({ uid, disabled: false }),
     getUserByEmail: async (email) => ({ uid: 'alvoUid', email, disabled: false }),
     deleteUser: async () => {},
@@ -92,8 +92,8 @@ function criarAuth() {
 
 function estadoBase() {
   return {
-    profiles: { masterUid: { role: 'super_admin', email: 'tonycampelo@gmail.com' } },
-    users: { 'tonycampelo@gmail,com': { role: 'super_admin' } },
+    profiles: { masterUid: { role: 'super_admin', email: 'expresiveuk@gmail.com' } },
+    users: { 'expresiveuk@gmail,com': { role: 'super_admin' } },
     super_admins: { masterUid: { ativo: true } },
     tenants: { t1: { plano: 'start', status: 'ativo', config: { limiteObras: 2, limiteUsuarios: 2 } } },
     admin_audit: {}

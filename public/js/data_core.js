@@ -168,7 +168,7 @@ function renderBillingEnforcement(data) {
   window.__lastBillingData = data;
 
   const sessionUser = _getBillingSessionUser();
-  const isSuperAdmin = sessionUser.role === 'super_admin' || sessionUser.email === 'tonycampelo@gmail.com';
+  const isSuperAdmin = sessionUser.role === 'super_admin' || sessionUser.email === 'expresiveuk@gmail.com';
   const isMasterTenant = _currentTenantId === 'MASTER_SYSTEM' || CURRENT_TENANT_ID === 'MASTER_SYSTEM';
 
   if (isSuperAdmin || isMasterTenant) {
@@ -980,7 +980,7 @@ function buildCloudUpdate(db, role) {
 function persistDB(force = false) {
   // Salvaguarda client-side de experiência de uso (as regras do servidor barram no backend)
   const sessionUser = _getBillingSessionUser();
-  const isSuperAdmin = sessionUser.role === 'super_admin' || sessionUser.email === 'tonycampelo@gmail.com';
+  const isSuperAdmin = sessionUser.role === 'super_admin' || sessionUser.email === 'expresiveuk@gmail.com';
   const papel = _sessionRole(sessionUser);
   if ((window.IS_READONLY_MODE || window.__billingState === 'bloqueado') && !isSuperAdmin) {
     if (typeof toast === 'function') {

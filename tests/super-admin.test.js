@@ -90,7 +90,7 @@ function criarDb(estadoInicial) {
 function criarAuth(overrides = {}) {
   const chamadas = { updateUser: [], revokeRefreshTokens: [], deleteUser: [] };
   const auth = {
-    verifyIdToken: async () => ({ uid: 'masterUid', email: 'tonycampelo@gmail.com' }),
+    verifyIdToken: async () => ({ uid: 'masterUid', email: 'expresiveuk@gmail.com' }),
     getUser: async () => ({ uid: 'masterUid', disabled: false }),
     getUserByEmail: async (email) => ({ uid: 'alvoUid', email, disabled: false }),
     generatePasswordResetLink: async (email) => `https://example.test/reset?email=${email}&token=LINK_SECRETO`,
@@ -114,11 +114,11 @@ function criarRes() {
 function estadoBase() {
   return {
     profiles: {
-      'masterUid': { uid: 'masterUid', email: 'tonycampelo@gmail.com', role: 'super_admin' },
+      'masterUid': { uid: 'masterUid', email: 'expresiveuk@gmail.com', role: 'super_admin' },
       'alvoUid': { uid: 'alvoUid', email: 'alvo@empresa.com', role: 'admin', status: 'ativo', tenantId: 'tenant1' }
     },
     users: {
-      'tonycampelo@gmail,com': { role: 'super_admin' },
+      'expresiveuk@gmail,com': { role: 'super_admin' },
       'alvo@empresa,com': { role: 'admin' }
     },
     tenants: {
@@ -294,7 +294,7 @@ describe('API /api/admin/conta', () => {
     const db = criarDb(estadoBase());
     const { auth } = criarAuth();
     const bloqueio = await chamarApi({
-      body: { acao: 'bloquear_usuario', uid: 'masterUid', email: 'tonycampelo@gmail.com', bloqueado: true }, db, auth
+      body: { acao: 'bloquear_usuario', uid: 'masterUid', email: 'expresiveuk@gmail.com', bloqueado: true }, db, auth
     });
     const exclusao = await chamarApi({
       body: { acao: 'excluir_usuario', uid: 'masterUid' }, db, auth

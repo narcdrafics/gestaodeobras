@@ -13,7 +13,7 @@ initializeApp({
 
 async function run() {
   try {
-    const email = 'tonycampelo@gmail.com';
+    const email = 'expresiveuk@gmail.com';
     const emailKey = email.replace(/\./g, ',');
     
     // Get user UID from auth

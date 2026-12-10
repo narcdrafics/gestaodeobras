@@ -8,7 +8,7 @@
 // painel Master), mas ele só PRESERVA uma promoção já existente nas claims.
 // Um atacante que consiga gravar nesse nó não ganha privilégio novo.
 
-const EMAIL_MESTRA = 'tonycampelo@gmail.com';
+const EMAIL_MESTRA = 'expresiveuk@gmail.com';
 
 function emailNormalizado(valor) {
   return String(valor || '').trim().toLowerCase();
