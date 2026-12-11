@@ -141,6 +141,10 @@ function podeAplicar(aprovacao, agora) {
   if (!aprovacao.decididoPor) {
     return { ok: false, motivo: 'sem_decisor' };
   }
+  // F2 — auto-aprovação: o decisor não pode ser o solicitante.
+  if (aprovacao.solicitadoPor === aprovacao.decididoPor) {
+    return { ok: false, motivo: 'auto_aprovacao' };
+  }
   if (!papelPodeDecidir(aprovacao.decididoPorPapel, aprovacao, aprovacao.decididoPorModulos)) {
     return { ok: false, motivo: 'decisor_sem_autoridade' };
   }
