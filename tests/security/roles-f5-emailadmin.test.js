@@ -24,13 +24,18 @@
 //     existente (o login só usa o convite quando não há perfil nem
 //     espelho); na criação, a guarda abaixo força 'admin'.
 //
-// Correção (escopo exato da F5, nada além):
-//  - functions/cargos.js: ehEmailAdminDoTenant() + 403 'dono_protegido'
-//    em acaoDefinirCargo (qualquer alteração pelo endpoint de cargo) e em
-//    acaoRemoverUsuario, para chamador não-master. O master continua
-//    podendo alterar o dono (válvula de escape p/ transferência de
-//    titularidade — mas o master precisa atualizar o emailAdmin à parte;
-//    ver relatório).
+// Correção (F5) + extensão (transferência de titularidade):
+//  - functions/cargos.js: ehEmailAdminDoTenant() + 403 'use_transferencia'
+//    em acaoDefinirCargo e em acaoRemoverUsuario, para QUALQUER chamador
+//    (nem o master altera/remove o dono por aqui — rebaixar sem trocar o
+//    emailAdmin deixava o poder de admin do dono intacto via rules).
+//  - Novo endpoint 'transferir_titularidade' (só master): valida que o
+//    novo dono já é membro do tenant com cargo 'admin' (sem promoção
+//    implícita), troca tenants/<tid>/emailAdmin numa escrita atômica e
+//    revoga os tokens do antigo dono só se o perfil dele não é 'admin'
+//    (o acesso dele vinha só do emailAdmin — estado legado inconsistente).
+//    O antigo dono mantém o cargo do perfil e, depois da transferência,
+//    pode ser rebaixado/removido normalmente.
 //  - database.rules.json: .validate de profiles/$uid/role ganha a guarda
 //    "se o e-mail do perfil é o emailAdmin do tenant, o role tem que ser
 //    'admin'", valendo na criação E na atualização (fora do ternário
@@ -38,17 +43,25 @@
 //    escrita direta, mas o .validate explicita o invariante e fecha a
 //    criação via âncora de convite (um convite 'rh' p/ o e-mail do dono
 //    não cria mais um perfil 'rh' do dono).
+//  - database.rules.json: .validate de tenants/$tenantId/emailAdmin
+//    JÁ era imutável quando existe (verificado, não alterado): o valor
+//    não muda por escrita direta; a criação continua permitida. A
+//    exceção para o perfil super_admin é o padrão C2 dos campos de
+//    cobrança (o master mantém o caminho de emergência via console);
+//    o caminho sancionado é o endpoint de transferência (Admin SDK).
 //  - O alternativo emailAdmin NÃO foi removido das rules: o dono pode
 //    depender dele em fluxos de bootstrap/recuperação, e com o rebaixamento
 //    bloqueado o alternativo volta a ser coerente com o cargo real.
 //
 // Fluxos legítimos preservados: rebaixar/remover qualquer usuário que NÃO
-// é o emailAdmin continua funcionando (admin e master); o master altera
-// o dono; o dono altera os próprios dados pessoais pelo update próprio
-// (nome não é travado nas rules).
+// é o emailAdmin continua funcionando (admin e master); o dono altera os
+// próprios dados pessoais pelo update próprio (nome não é travado nas
+// rules). Promover o dono a super_admin continua possível (ele sai do
+// tenant, mas o emailAdmin segue apontando para ele — super_admin já tem
+// todos os poderes; o fluxo recomendado é transferir antes de promover).
 // Fora do escopo (deliberado): a janela de ~1h do token antigo após
-// revogação (limitação do Firebase — rules não checam revogação); a
-// transferência de titularidade (trocar o emailAdmin) não ganhou fluxo.
+// revogação (limitação do Firebase — rules não checam revogação); UI de
+// transferência no painel master (endpoint documentado, sem tela ainda).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -245,13 +258,13 @@ async function chamar(body, { db, auth, authorization = 'Bearer token', method =
 }
 
 describe('F5 — API: segundo admin não rebaixa o dono', () => {
-  it("rebaixar o dono para 'rh' é negado com dono_protegido e nada muda", async () => {
+  it("rebaixar o dono para 'rh' é negado com use_transferencia e nada muda", async () => {
     const db = criarDb(estadoBase());
     const { auth, chamadas } = criarAuth();
 
     const resposta = await chamar({ acao: 'definir_cargo', uid: 'donoUid', role: 'rh' }, { db, auth });
     expect(resposta.statusCode).toBe(403);
-    expect(resposta.payload.erro).toBe('dono_protegido');
+    expect(resposta.payload.erro).toBe('use_transferencia');
     expect(db.estado.profiles.donoUid.role).toBe('admin');
     expect(db.estado.profiles.donoUid.status).toBe('ativo');
     expect(db.estado.users['dono@empresa,com'].role).toBe('admin');
@@ -265,7 +278,7 @@ describe('F5 — API: segundo admin não rebaixa o dono', () => {
 
     const resposta = await chamar({ acao: 'definir_cargo', uid: 'donoUid', role: 'engenheiro' }, { db, auth });
     expect(resposta.statusCode).toBe(403);
-    expect(resposta.payload.erro).toBe('dono_protegido');
+    expect(resposta.payload.erro).toBe('use_transferencia');
     expect(db.estado.profiles.donoUid.role).toBe('admin');
   });
 
@@ -278,7 +291,7 @@ describe('F5 — API: segundo admin não rebaixa o dono', () => {
       { db, auth }
     );
     expect(resposta.statusCode).toBe(403);
-    expect(resposta.payload.erro).toBe('dono_protegido');
+    expect(resposta.payload.erro).toBe('use_transferencia');
     expect(db.estado.profiles.donoUid.name).toBeUndefined();
   });
 
@@ -291,7 +304,7 @@ describe('F5 — API: segundo admin não rebaixa o dono', () => {
       { db, auth }
     );
     expect(resposta.statusCode).toBe(403);
-    expect(resposta.payload.erro).toBe('dono_protegido');
+    expect(resposta.payload.erro).toBe('use_transferencia');
     expect(db.estado.profiles.donoUid.role).toBe('admin');
     expect(db.estado.profiles.donoUid.tenantId).toBe('tenant1');
     expect(chamadas.desabilitados).not.toContain('donoUid');
@@ -304,7 +317,7 @@ describe('F5 — API: segundo admin não rebaixa o dono', () => {
 
     const resposta = await chamar({ acao: 'definir_cargo', uid: 'donoUid', role: 'rh' }, { db, auth });
     expect(resposta.statusCode).toBe(403);
-    expect(resposta.payload.erro).toBe('dono_protegido');
+    expect(resposta.payload.erro).toBe('use_transferencia');
   });
 });
 
@@ -336,18 +349,20 @@ describe('F5 — API: fluxos legítimos preservados', () => {
     expect(chamadas.desabilitados).toContain('alvoUid');
   });
 
-  it('o master pode alterar o cargo do dono (válvula de escape p/ transferência de titularidade)', async () => {
+  it('o master NÃO pode alterar o cargo do dono direto — precisa transferir a titularidade', async () => {
     const db = criarDb(estadoBase());
     const { auth, chamadas } = criarAuth({ uid: 'masterUid', email: 'expresiveuk@gmail.com', role: 'super_admin' });
 
     const resposta = await chamar({ acao: 'definir_cargo', uid: 'donoUid', role: 'engenheiro' }, { db, auth });
-    expect(resposta.statusCode).toBe(200);
-    expect(db.estado.profiles.donoUid.role).toBe('engenheiro');
-    expect(db.estado.users['dono@empresa,com'].role).toBe('engenheiro');
-    expect(chamadas.revogacoes).toContain('donoUid');
+    expect(resposta.statusCode).toBe(403);
+    expect(resposta.payload.erro).toBe('use_transferencia');
+    expect(resposta.payload.mensagem).toContain('transferência de titularidade');
+    expect(db.estado.profiles.donoUid.role).toBe('admin');
+    expect(db.estado.users['dono@empresa,com'].role).toBe('admin');
+    expect(chamadas.revogacoes).not.toContain('donoUid');
   });
 
-  it('o master pode remover o dono (válvula de escape)', async () => {
+  it('o master NÃO pode remover o dono direto — precisa transferir a titularidade', async () => {
     const db = criarDb(estadoBase());
     const { auth, chamadas } = criarAuth({ uid: 'masterUid', email: 'expresiveuk@gmail.com', role: 'super_admin' });
 
@@ -355,18 +370,214 @@ describe('F5 — API: fluxos legítimos preservados', () => {
       { acao: 'remover_usuario', uid: 'donoUid', email: 'dono@empresa.com' },
       { db, auth }
     );
-    expect(resposta.statusCode).toBe(200);
-    expect(db.estado.profiles.donoUid.role).toBe('desativado');
-    expect(chamadas.desabilitados).toContain('donoUid');
+    expect(resposta.statusCode).toBe(403);
+    expect(resposta.payload.erro).toBe('use_transferencia');
+    expect(db.estado.profiles.donoUid.role).toBe('admin');
+    expect(db.estado.profiles.donoUid.tenantId).toBe('tenant1');
+    expect(chamadas.desabilitados).not.toContain('donoUid');
   });
 });
 
-describe('F5 — API: a guarda vive em cargos.js, não só no teste', () => {
-  it('cargos.js consulta tenants/<tid>/emailAdmin e usa o código dono_protegido', () => {
+describe('F5 — API: a guarda e a transferência vivem em cargos.js, não só no teste', () => {
+  it('o bloqueio do dono usa use_transferencia (sem válvula de escape p/ master)', () => {
     const src = read('functions/cargos.js');
     expect(src).toContain('ehEmailAdminDoTenant');
     expect(src).toContain("db.ref(`tenants/${tenantId}/emailAdmin`)");
-    expect(src).toContain("'dono_protegido'");
-    expect(src).toContain('!chamador.ehMaster');
+    expect(src).toContain("'use_transferencia'");
+    expect(src).not.toContain("'dono_protegido'");
+    expect(src).toContain('acaoTransferirTitularidade');
+    expect(src).toContain('transferir_titularidade: acaoTransferirTitularidade');
+  });
+
+  it('a transferência é ação destrutiva (idempotente por requestId)', () => {
+    const auditoria = read('functions/auditoria.js');
+    expect(auditoria).toContain("'transferir_titularidade'");
+  });
+});
+
+describe('F5 — rules: emailAdmin é imutável via cliente', () => {
+  const validate = rules.tenants.$tenantId.emailAdmin['.validate'];
+
+  it('valor existente não pode mudar por escrita direta; criação continua permitindo qualquer string', () => {
+    expect(validate).toBe(
+      "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || (data.exists() ? newData.val() === data.val() : newData.isString()))"
+    );
+  });
+
+  it('a exceção super_admin é o padrão C2 dos campos de cobrança (o master mantém o caminho de emergência via console); o caminho sancionado é o endpoint de transferência (Admin SDK)', () => {
+    // rules.test.js ('campos de plano são imutáveis para o tenant') abençoa
+    // esse bypass para emailAdmin junto com os campos de cobrança: um
+    // perfil super_admin só existe por via do servidor, então não é um
+    // vetor de segundo admin — e remover o bypass tiraria do master a
+    // correção manual via console numa emergência.
+    expect(validate).toContain("=== 'super_admin'");
+    expect(validate).toContain("data.exists() ? newData.val() === data.val() : newData.isString()");
+  });
+
+  it('a criação (self_signup) continua exigindo emailAdmin igual ao próprio e-mail no .write do tenant', () => {
+    const write = rules.tenants.$tenantId['.write'];
+    expect(write).toContain("newData.child('emailAdmin').val() === auth.token.email");
+  });
+});
+
+describe('F5 — API: transferência de titularidade', () => {
+  const master = { uid: 'masterUid', email: 'expresiveuk@gmail.com', role: 'super_admin' };
+
+  function estadoComForasteiro() {
+    const estado = estadoBase();
+    estado.profiles.outroUid = { uid: 'outroUid', email: 'outro@empresa.com', role: 'admin', tenantId: 'tenant2', status: 'ativo' };
+    estado.users['outro@empresa,com'] = { uid: 'outroUid', email: 'outro@empresa.com', role: 'admin', tenantId: 'tenant2' };
+    estado.tenants.tenant2 = { emailAdmin: 'outro@empresa.com', usuarios: [] };
+    return estado;
+  }
+
+  it('o master transfere e só o emailAdmin muda (perfis intactos, sem revogação)', async () => {
+    const db = criarDb(estadoBase());
+    const { auth, chamadas } = criarAuth(master);
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant1', email: 'admin2@empresa.com' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(200);
+    expect(resposta.payload.emailAdmin).toBe('admin2@empresa.com');
+    expect(resposta.payload.anterior).toBe('dono@empresa.com');
+    expect(db.estado.tenants.tenant1.emailAdmin).toBe('admin2@empresa.com');
+    // Nenhum perfil/espelho muda: o antigo dono segue admin comum.
+    expect(db.estado.profiles.donoUid.role).toBe('admin');
+    expect(db.estado.profiles.admin2Uid.role).toBe('admin');
+    expect(db.estado.users['dono@empresa,com'].role).toBe('admin');
+    // A única escrita no tenant é a troca do emailAdmin (a outra é a
+    // reserva de idempotência em admin_ops); o antigo dono era admin,
+    // então nada a revogar.
+    const escritasTenant = db.escritas.filter((e) => e.caminho.startsWith('tenants/'));
+    expect(escritasTenant).toHaveLength(1);
+    expect(escritasTenant[0]).toMatchObject({ tipo: 'update', caminho: 'tenants/tenant1', dados: { emailAdmin: 'admin2@empresa.com' } });
+    expect(chamadas.revogacoes).toHaveLength(0);
+    expect(db.auditorias.at(-1)).toMatchObject({ acao: 'transferir_titularidade', sucesso: true });
+  });
+
+  it('não-master não transfere (403 sem_permissao) e nada muda', async () => {
+    const db = criarDb(estadoBase());
+    const { auth } = criarAuth();
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant1', email: 'admin2@empresa.com' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(403);
+    expect(resposta.payload.erro).toBe('sem_permissao');
+    expect(db.estado.tenants.tenant1.emailAdmin).toBe('dono@empresa.com');
+  });
+
+  it('novo dono com cargo de engenheiro é recusado (sem promoção implícita)', async () => {
+    const db = criarDb(estadoBase());
+    const { auth } = criarAuth(master);
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant1', email: 'alvo@empresa.com' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(403);
+    expect(resposta.payload.erro).toBe('novo_dono_nao_admin');
+    expect(db.estado.tenants.tenant1.emailAdmin).toBe('dono@empresa.com');
+  });
+
+  it('novo dono de outra empresa é recusado', async () => {
+    const db = criarDb(estadoComForasteiro());
+    const { auth } = criarAuth(master);
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant1', uid: 'outroUid' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(403);
+    expect(resposta.payload.erro).toBe('novo_dono_nao_membro');
+    expect(db.estado.tenants.tenant1.emailAdmin).toBe('dono@empresa.com');
+  });
+
+  it('transferir para o próprio dono atual é recusado', async () => {
+    const db = criarDb(estadoBase());
+    const { auth } = criarAuth(master);
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant1', email: 'dono@empresa.com' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(400);
+    expect(resposta.payload.erro).toBe('mesmo_dono');
+    expect(db.estado.tenants.tenant1.emailAdmin).toBe('dono@empresa.com');
+  });
+
+  it('sem tenantId a transferência é recusada', async () => {
+    const db = criarDb(estadoBase());
+    const { auth } = criarAuth(master);
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', email: 'admin2@empresa.com' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(400);
+    expect(resposta.payload.erro).toBe('tenant_obrigatorio');
+    expect(db.estado.tenants.tenant1.emailAdmin).toBe('dono@empresa.com');
+  });
+
+  it('empresa inexistente é recusada', async () => {
+    const db = criarDb(estadoBase());
+    const { auth } = criarAuth(master);
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant-fantasma', email: 'admin2@empresa.com' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(404);
+    expect(resposta.payload.erro).toBe('tenant_nao_encontrado');
+  });
+
+  it('após a transferência o antigo dono pode ser rebaixado normalmente', async () => {
+    const db = criarDb(estadoBase());
+    const { auth: authMaster } = criarAuth(master);
+    const { auth, chamadas } = criarAuth({ uid: 'adminUid', email: 'admin@empresa.com', role: 'admin', tenantId: 'tenant1' });
+
+    const transferencia = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant1', email: 'admin2@empresa.com' },
+      { db, auth: authMaster }
+    );
+    expect(transferencia.statusCode).toBe(200);
+
+    const resposta = await chamar({ acao: 'definir_cargo', uid: 'donoUid', role: 'rh' }, { db, auth });
+    expect(resposta.statusCode).toBe(200);
+    expect(resposta.payload.role).toBe('rh');
+    expect(db.estado.profiles.donoUid.role).toBe('rh');
+    expect(chamadas.revogacoes).toContain('donoUid');
+  });
+
+  it('tenant legado sem emailAdmin aceita a transferência (anterior null)', async () => {
+    const db = criarDb(estadoBase(null));
+    const { auth } = criarAuth(master);
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant1', email: 'admin2@empresa.com' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(200);
+    expect(resposta.payload.anterior).toBeNull();
+    expect(db.estado.tenants.tenant1.emailAdmin).toBe('admin2@empresa.com');
+  });
+
+  it('antigo dono já rebaixado (legado) tem os tokens revogados na transferência', async () => {
+    const estado = estadoBase();
+    estado.profiles.donoUid.role = 'rh';
+    estado.users['dono@empresa,com'].role = 'rh';
+    const db = criarDb(estado);
+    const { auth, chamadas } = criarAuth(master);
+
+    const resposta = await chamar(
+      { acao: 'transferir_titularidade', tenantId: 'tenant1', email: 'admin2@empresa.com' },
+      { db, auth }
+    );
+    expect(resposta.statusCode).toBe(200);
+    expect(db.estado.tenants.tenant1.emailAdmin).toBe('admin2@empresa.com');
+    expect(chamadas.revogacoes).toContain('donoUid');
   });
 });
