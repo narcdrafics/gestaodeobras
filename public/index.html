@@ -28,15 +28,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
 
   <!-- CSS local: substitui Tailwind CDN e não depende de hosts bloqueados -->
-  <link rel="stylesheet" href="css/landing.css?v=20261203003">
+  <link rel="stylesheet" href="css/landing.css?v=20261210001">
 </head>
-<body class="bg-paper font-sans text-graphite-900 antialiased selection:bg-safety-500 selection:text-white">
+<body class="bg-paper font-sans text-graphite-900 antialiased selection:bg-safety-500 selection:text-safety-ink">
 
 <!-- Header Nav -->
-<header id="header" class="sticky top-0 z-40 bg-graphite-900/95 backdrop-blur border-b border-white/5 transition-all duration-200">
+<header id="header" class="sticky top-0 z-40 bg-graphite-900/95 backdrop-blur border-b border-white/5 transition-colors duration-200">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
     <a href="#" class="flex items-center gap-2.5 group">
-      <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-white transition-transform group-hover:scale-105"><span class="material-symbols-outlined">construction</span></span>
+      <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-safety-ink transition-transform group-hover:scale-105"><span class="material-symbols-outlined">construction</span></span>
       <span class="font-display font-extrabold text-white text-xl tracking-tight">Obra Real</span>
     </a>
     <nav class="hidden md:flex items-center gap-8 text-sm text-slate-300 font-medium">
@@ -48,7 +48,7 @@
     </nav>
     <div class="flex items-center gap-3">
       <a href="login" class="hidden sm:inline-flex h-10 px-4 items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors">Entrar</a>
-      <a href="login?mode=signup" class="h-10 px-4 inline-flex items-center rounded-lg bg-safety-500 hover:bg-safety-600 text-white text-sm font-semibold shadow-md shadow-safety-500/20 transition-all">Testar grátis</a>
+      <a href="login?mode=signup" class="h-10 px-4 inline-flex items-center rounded-lg bg-safety-500 hover:bg-safety-600 text-safety-ink text-sm font-semibold shadow-md shadow-safety-500/20 transition-colors">Testar grátis</a>
     </div>
   </div>
 </header>
@@ -57,7 +57,7 @@
 <section id="hero" class="relative bg-graphite-900 text-white overflow-hidden">
   <div class="absolute inset-0 opacity-[0.07] bg-[linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] bg-[size:48px_48px]"></div>
   <div class="absolute -top-40 -right-40 w-[560px] h-[560px] rounded-full bg-safety-500/20 blur-3xl pointer-events-none"></div>
-  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-28 grid lg:grid-cols-2 gap-14 items-center">
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:pt-20 lg:pb-20 grid lg:grid-cols-2 gap-14 items-center">
     <div id="hero-copy">
       <span class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-300">
         <span class="w-1.5 h-1.5 rounded-full bg-safety-500 animate-pulse"></span>Novo: automação de canteiro via WhatsApp Business
@@ -66,11 +66,11 @@
         Sua obra sob controle, <span class="text-safety-500">do canteiro ao financeiro.</span>
       </h1>
       <p class="mt-6 text-lg text-slate-400 max-w-xl leading-relaxed">
-        Obras, equipes, estoque, compras, medições e orçamento em um só lugar. Sua equipe registra tudo pelo celular ou WhatsApp — você acompanha em tempo real.
+        Obras, equipes, estoque e financeiro em um só lugar. Sua equipe registra pelo celular ou WhatsApp — você acompanha em tempo real.
       </p>
       <div class="mt-8 flex flex-col sm:flex-row gap-3">
-        <a href="login?mode=signup" class="h-12 px-6 inline-flex items-center justify-center gap-2 rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/30 transition-all">
-          Testar grátis por 30 dias <span class="material-symbols-outlined text-sm">arrow_forward</span>
+        <a href="login?mode=signup" class="h-12 px-6 inline-flex items-center justify-center gap-2 rounded-lg bg-safety-500 hover:bg-safety-600 text-safety-ink font-semibold shadow-lg shadow-safety-500/30 transition-colors whitespace-nowrap">
+          Testar grátis por 30 dias
         </a>
         <a href="#precos" class="h-12 px-6 inline-flex items-center justify-center rounded-lg border border-white/15 hover:bg-white/5 font-semibold transition-colors">
           Ver planos e preços
@@ -84,7 +84,7 @@
             Ver demonstração <span class="material-symbols-outlined text-sm">play_circle</span>
           </a>
         </div>
-        <p class="mt-2 text-xs text-slate-400">Acesso da demonstração: <span class="text-slate-200 font-semibold">demo@obrareal.com</span> · senha <span class="text-slate-200 font-semibold">DemoReal</span> — dados de exemplo, sem cadastro.</p>
+        <p class="mt-2 text-xs text-slate-400">Demonstração: <span class="text-slate-200 font-semibold">demo@obrareal.com</span> · senha <span class="text-slate-200 font-semibold">DemoReal</span> — dados de exemplo.</p>
       </div>
       <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-400 font-medium">
         <li><span class="material-symbols-outlined text-safety-500 mr-1.5">check</span>30 dias grátis</li>
@@ -108,16 +108,16 @@
           </div>
         </div>
         <div class="mt-4 grid grid-cols-3 gap-3">
-          <div class="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
-            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Obras ativas</p>
+          <div class="p-3">
+            <p class="text-[11px] font-semibold text-slate-500">Obras ativas</p>
             <p class="font-display text-2xl font-extrabold text-graphite-900 mt-1">8</p>
           </div>
-          <div class="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
-            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Presença</p>
+          <div class="p-3">
+            <p class="text-[11px] font-semibold text-slate-500">Presença</p>
             <p class="font-display text-2xl font-extrabold text-emerald-600 mt-1">91%</p>
           </div>
-          <div class="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
-            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Executado</p>
+          <div class="p-3">
+            <p class="text-[11px] font-semibold text-slate-500">Executado</p>
             <p class="font-display text-2xl font-extrabold text-safety-500 mt-1">63%</p>
           </div>
         </div>
@@ -168,7 +168,7 @@
 <section id="features" class="py-20 lg:py-28">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="max-w-2xl">
-      <p class="text-sm font-bold text-safety-500 uppercase tracking-wider">Recursos</p>
+      <p class="text-sm font-semibold text-safety-500">Recursos</p>
       <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight mt-3">
         Tudo o que a construtora precisa, sem planilhas espalhadas.
       </h2>
@@ -228,8 +228,8 @@
           <p class="mt-2 text-sm text-slate-600 leading-relaxed">Fotos datadas com marca d&apos;água, organizadas por tarefa e obra, prontas para o cliente e auditoria.</p>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <div class="evidence-tile aspect-square rounded-xl border border-slate-100 shadow-sm" role="img" aria-label="Registro fotográfico da obra"><span class="material-symbols-outlined">photo_camera</span></div>
-          <div class="evidence-tile aspect-square rounded-xl border border-slate-100 shadow-sm" role="img" aria-label="Registro fotográfico da obra"><span class="material-symbols-outlined">description</span></div>
+          <div class="flex items-center justify-center aspect-square rounded-xl bg-slate-50 text-slate-400" role="img" aria-label="Registro fotográfico da obra"><span class="material-symbols-outlined">photo_camera</span></div>
+          <div class="flex items-center justify-center aspect-square rounded-xl bg-slate-50 text-slate-400" role="img" aria-label="Registro fotográfico da obra"><span class="material-symbols-outlined">description</span></div>
         </div>
       </div>
     </div>
@@ -249,7 +249,7 @@
       </div>
       <div class="relative rounded-2xl bg-[#0B141A] p-5 space-y-3 text-sm max-w-md lg:ml-auto w-full shadow-2xl border border-white/5">
         <div class="flex items-center gap-3 pb-3 border-b border-white/10">
-          <span class="w-9 h-9 rounded-full bg-safety-500 flex items-center justify-center text-white"><span class="material-symbols-outlined text-sm">construction</span></span>
+          <span class="w-9 h-9 rounded-full bg-safety-500 flex items-center justify-center text-safety-ink"><span class="material-symbols-outlined text-sm">construction</span></span>
           <div><p class="font-semibold text-sm text-white">Obra Real</p><p class="text-[11px] text-emerald-400 font-medium">online</p></div>
         </div>
         <div class="ml-auto max-w-[85%] rounded-lg rounded-tr-none bg-[#005C4B] px-3 py-2 text-white">
@@ -257,7 +257,7 @@
           <p class="text-[10px] text-white/50 text-right mt-1">08:14</p>
         </div>
         <div class="max-w-[90%] rounded-lg rounded-tl-none bg-[#202C33] px-3 py-2 text-slate-200 border border-white/5">
-          ✅ Pedido de compra <b>#PC-0231</b> criado: 40 sc Cimento CP-II · Escola Municipal. Aguardando aprovação.
+          <span class="material-symbols-outlined text-emerald-500 text-sm">check_circle</span> Pedido de compra <b>#PC-0231</b> criado: 40 sc Cimento CP-II · Escola Municipal. Aguardando aprovação.
           <p class="text-[10px] text-white/50 text-right mt-1">08:14</p>
         </div>
         <div class="ml-auto max-w-[85%] rounded-lg rounded-tr-none bg-[#005C4B] px-3 py-2 text-white">
@@ -265,7 +265,7 @@
           <p class="text-[10px] text-white/50 text-right mt-1">08:21</p>
         </div>
         <div class="max-w-[90%] rounded-lg rounded-tl-none bg-[#202C33] px-3 py-2 text-slate-200 border border-white/5">
-          📸 6 evidências salvas em <b>Escola Municipal</b>.
+          <span class="material-symbols-outlined text-sm">photo_camera</span> 6 evidências salvas em <b>Escola Municipal</b>.
           <p class="text-[10px] text-white/50 text-right mt-1">08:21</p>
         </div>
       </div>
@@ -302,18 +302,18 @@
 <section id="depoimentos" class="py-16 bg-white border-t border-slate-200">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="text-center max-w-2xl mx-auto">
-      <p class="text-sm font-bold text-safety-500 uppercase tracking-wider">Na prática</p>
+      <p class="text-sm font-semibold text-safety-500">Na prática</p>
       <h2 class="font-display text-3xl font-extrabold tracking-tight mt-2">O que muda quando você sai do caderno e das planilhas.</h2>
     </div>
     <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
       <div class="bg-paper rounded-2xl border border-slate-200/80 p-7 flex flex-col justify-between">
-        <p class="text-slate-700 text-sm italic leading-relaxed">Folha fechada em 5 minutos pelo celular, ainda no canteiro, sem horas perdidas com cálculo manual.</p>
+        <p class="text-slate-700 text-sm leading-relaxed">Folha fechada em 5 minutos pelo celular, ainda no canteiro, sem horas perdidas com cálculo manual.</p>
       </div>
       <div class="bg-paper rounded-2xl border border-slate-200/80 p-7 flex flex-col justify-between">
-        <p class="text-slate-700 text-sm italic leading-relaxed">O controle de estoque avisa que o cimento está acabando antes de faltar, sem obra parada.</p>
+        <p class="text-slate-700 text-sm leading-relaxed">O controle de estoque avisa que o cimento está acabando antes de faltar, sem obra parada.</p>
       </div>
       <div class="bg-paper rounded-2xl border border-slate-200/80 p-7 flex flex-col justify-between">
-        <p class="text-slate-700 text-sm italic leading-relaxed">Seu cliente acompanha fotos datadas e o progresso direto pelo link, sem ligação para saber o andamento.</p>
+        <p class="text-slate-700 text-sm leading-relaxed">Seu cliente acompanha fotos datadas e o progresso direto pelo link, sem ligação para saber o andamento.</p>
       </div>
     </div>
   </div>
@@ -323,7 +323,7 @@
 <section id="precos" class="py-20 lg:py-28 bg-white border-y border-slate-200 scroll-mt-16">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="text-center max-w-2xl mx-auto">
-      <p class="text-sm font-bold text-safety-500 uppercase tracking-wider">Planos e preços</p>
+      <p class="text-sm font-semibold text-safety-500">Planos e preços</p>
       <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight mt-3">
         Escolha o ritmo da sua obra.
       </h2>
@@ -349,14 +349,14 @@
           <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Perfis de usuário</li>
           <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Diário de obra com fotos e suporte via WhatsApp</li>
         </ul>
-        <button type="button" onclick="startKiwifyCheckout('start')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg border-2 border-graphite-900 text-graphite-900 font-semibold hover:bg-graphite-900 hover:text-white transition-all">
+        <button type="button" onclick="startKiwifyCheckout('start')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg border-2 border-graphite-900 text-graphite-900 font-semibold hover:bg-graphite-900 hover:text-white transition-colors">
           Assinar Start
         </button>
       </article>
 
       <!-- Pro -->
       <article id="plan-pro" class="relative rounded-2xl bg-graphite-900 text-white p-8 flex flex-col shadow-2xl shadow-graphite-900/30 md:-my-4 border border-graphite-700">
-        <span class="absolute -top-3 left-8 text-xs font-bold uppercase tracking-wide bg-safety-500 text-white rounded-full px-3 py-1 shadow-sm">
+        <span class="absolute -top-3 left-8 text-xs font-bold bg-safety-500 text-safety-ink rounded-full px-3 py-1 shadow-sm">
           Mais escolhido
         </span>
         <h3 class="font-display text-2xl font-bold text-white">Pro</h3>
@@ -373,7 +373,7 @@
           <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Exportação de relatórios e imagens</li>
           <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Relatório diário no WhatsApp e subdomínio próprio</li>
         </ul>
-        <button type="button" onclick="startKiwifyCheckout('pro')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/30 transition-all">
+        <button type="button" onclick="startKiwifyCheckout('pro')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg bg-safety-500 hover:bg-safety-600 text-safety-ink font-semibold shadow-lg shadow-safety-500/30 transition-colors">
           Assinar Pro
         </button>
       </article>
@@ -394,7 +394,7 @@
           <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Fechamento de folha direto pelo sistema</li>
           <li class="flex gap-3"><span class="material-symbols-outlined text-safety-500 mt-0.5">check</span>Prioridade no suporte</li>
         </ul>
-        <button type="button" onclick="startKiwifyCheckout('ilimitado')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg border-2 border-graphite-900 text-graphite-900 font-semibold hover:bg-graphite-900 hover:text-white transition-all">
+        <button type="button" onclick="startKiwifyCheckout('ilimitado')" class="mt-8 w-full h-11 inline-flex items-center justify-center rounded-lg border-2 border-graphite-900 text-graphite-900 font-semibold hover:bg-graphite-900 hover:text-white transition-colors">
           Assinar Ilimitado
         </button>
       </article>
@@ -402,10 +402,10 @@
 
     <!-- Trial CTA banner inside Pricing -->
     <div class="mt-12 text-center">
-      <a href="login?mode=signup" class="inline-flex items-center gap-2 h-12 px-8 rounded-lg bg-safety-500 hover:bg-safety-600 text-white font-semibold shadow-lg shadow-safety-500/20 transition-all">
-        Testar grátis por 30 dias <span class="material-symbols-outlined text-sm">arrow_forward</span>
+      <a href="login?mode=signup" class="inline-flex items-center gap-2 h-12 px-8 rounded-lg bg-safety-500 hover:bg-safety-600 text-safety-ink font-semibold shadow-lg shadow-safety-500/20 transition-colors whitespace-nowrap">
+        Testar grátis por 30 dias
       </a>
-      <p class="mt-3 text-sm text-slate-500"><span class="material-symbols-outlined mr-1.5">lock</span>Sem cartão · Sem contrato de fidelidade · Seus dados permanecem seus</p>
+      <p class="mt-3 text-sm text-slate-500"><span class="material-symbols-outlined mr-1.5">lock</span>Sem cartão, sem contrato de fidelidade, seus dados permanecem seus.</p>
     </div>
   </div>
 </section>
@@ -413,65 +413,65 @@
 <!-- FAQ Section -->
 <section id="faq" class="py-20 lg:py-28 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-16">
   <div class="text-center mb-12">
-    <p class="text-sm font-bold text-safety-500 uppercase tracking-wider">Perguntas frequentes</p>
+    <p class="text-sm font-semibold text-safety-500">Perguntas frequentes</p>
     <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight mt-2">Antes de começar.</h2>
   </div>
 
   <div class="space-y-4">
-    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors duration-200">
       <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
         Posso testar antes de pagar?
-        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
       </summary>
       <p class="mt-4 text-sm text-slate-600 leading-relaxed">
         Sim. Todos os planos começam com 30 dias grátis e não pedimos cartão de crédito para o teste. <a href="login?mode=signup" class="text-safety-500 font-semibold hover:underline">Crie sua conta</a> e comece a usar agora mesmo.
       </p>
     </details>
 
-    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors duration-200">
       <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
         Como funciona o cancelamento?
-        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
       </summary>
       <p class="mt-4 text-sm text-slate-600 leading-relaxed">
         Você pode cancelar a qualquer momento pela Kiwify (canal da cobrança) ou pelo suporte, disponível na Administração da conta. O acesso permanece até o fim do ciclo já pago. Depois disso há 3 a 5 dias de carência, 7 dias em modo somente leitura e, por fim, o bloqueio. Veja a <a href="legal#reembolso" class="text-safety-500 font-semibold hover:underline">regra de reembolso</a>.
       </p>
     </details>
 
-    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors duration-200">
       <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
         O que acontece com meus dados se eu não renovar?
-        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
       </summary>
       <p class="mt-4 text-sm text-slate-600 leading-relaxed">
         Nada é apagado. Suas obras, medições, fotos e históricos ficam preservados no servidor. Durante a carência você continua usando normalmente; depois entra no modo somente leitura e, esgotado o prazo, o acesso é bloqueado até a reativação. Detalhes na <a href="legal#privacidade" class="text-safety-500 font-semibold hover:underline">política de privacidade</a>.
       </p>
     </details>
 
-    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors duration-200">
       <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
         Quais recursos entram em cada plano?
-        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
       </summary>
       <p class="mt-4 text-sm text-slate-600 leading-relaxed">
         Start: controle por empreiteiro e subetapa, perfis de usuário, presença, tarefas e estoque. Pro: relatório com a marca da sua empresa, exportação de relatórios e imagens, relatório diário no WhatsApp e subdomínio próprio. Ilimitado: tudo do Pro mais PIX e folha de pagamento, com fechamento de folha direto pelo sistema e limites ilimitados.
       </p>
     </details>
 
-    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors duration-200">
       <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
         Como recebo suporte?
-        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
       </summary>
       <p class="mt-4 text-sm text-slate-600 leading-relaxed">
         Atendimento direto pelo <a href="legal#suporte" class="text-safety-500 font-semibold hover:underline">WhatsApp</a>. Também há um botão de suporte rápido dentro da plataforma.
       </p>
     </details>
 
-    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200">
+    <details class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors duration-200">
       <summary class="flex items-center justify-between cursor-pointer font-bold text-graphite-900 select-none text-base">
         Posso pedir reembolso?
-        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        <svg class="chevron-icon w-5 h-5 text-slate-400 transition-transform duration-200" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
       </summary>
       <p class="mt-4 text-sm text-slate-600 leading-relaxed">
         Pode, dentro das condições descritas na <a href="legal#reembolso" class="text-safety-500 font-semibold hover:underline">regra de reembolso</a> (garantia de 7 dias conforme CDC art. 49). O pedido é analisado prontamente pelo suporte.
@@ -483,7 +483,7 @@
 <!-- Trial CTA Section -->
 <section id="trial" class="py-16 lg:py-24">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="relative overflow-hidden rounded-3xl bg-safety-500 text-white px-6 py-14 sm:px-12 lg:px-16 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center shadow-2xl shadow-safety-500/20">
+    <div class="relative overflow-hidden rounded-3xl bg-safety-500 text-safety-ink px-6 py-14 sm:px-12 lg:px-16 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center shadow-2xl shadow-safety-500/20">
       <div class="absolute inset-0 opacity-10 bg-[repeating-linear-gradient(45deg,#14171C_0,#14171C_24px,transparent_24px,transparent_48px)] pointer-events-none"></div>
       <div class="relative min-w-0">
         <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Teste grátis por 30 dias.</h2>
@@ -506,12 +506,13 @@
         </div>
         <p id="slug-status" class="mt-2 text-xs text-slate-500 font-medium"><span class="material-symbols-outlined mr-1">info</span>Digite o nome desejado para o seu endereço</p>
 
-        <a id="trial-submit-btn" href="login?mode=signup" class="mt-6 w-full h-12 inline-flex items-center justify-center rounded-lg bg-graphite-900 hover:bg-graphite-800 text-white font-semibold shadow-md transition-all">
-          Testar grátis por 30 dias <span class="material-symbols-outlined text-sm ml-2">arrow_forward</span>
+        <a id="trial-submit-btn" href="login?mode=signup" class="mt-6 w-full h-12 inline-flex items-center justify-center rounded-lg bg-graphite-900 hover:bg-graphite-800 text-white font-semibold shadow-md transition-colors whitespace-nowrap">
+          Testar grátis por 30 dias
         </a>
         <div class="mt-4 flex items-center gap-3 text-xs text-slate-400"><span class="flex-1 h-px bg-slate-200"></span>ou<span class="flex-1 h-px bg-slate-200"></span></div>
-        <a href="login" class="mt-4 w-full h-11 inline-flex items-center justify-center rounded-lg border border-slate-300 text-sm font-semibold hover:border-graphite-900 text-slate-700 transition-colors">
-          Já tenho uma conta · Fazer Login
+        <p class="mt-4 text-center text-xs text-slate-500">Já tenho uma conta</p>
+        <a href="login" class="mt-2 w-full h-11 inline-flex items-center justify-center rounded-lg border border-slate-300 text-sm font-semibold hover:border-graphite-900 text-slate-700 transition-colors">
+          Fazer login
         </a>
       </form>
     </div>
@@ -523,7 +524,7 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-2 md:grid-cols-5 gap-8 text-sm">
     <div class="col-span-2">
       <div class="flex items-center gap-2.5">
-        <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-white"><span class="material-symbols-outlined">construction</span></span>
+        <span class="w-9 h-9 rounded-lg bg-safety-500 flex items-center justify-center text-safety-ink"><span class="material-symbols-outlined">construction</span></span>
         <span class="font-display font-extrabold text-white text-xl">Obra Real</span>
       </div>
       <p class="mt-4 max-w-xs text-slate-400 leading-relaxed text-sm">
@@ -531,7 +532,7 @@
       </p>
     </div>
     <div>
-      <p class="font-bold text-white mb-3 text-xs uppercase tracking-wider">Produto</p>
+      <p class="font-semibold text-white mb-3 text-xs">Produto</p>
       <ul class="space-y-2">
         <li><a href="#features" class="hover:text-white transition-colors">Funcionalidades</a></li>
         <li><a href="#precos" class="hover:text-white transition-colors">Planos</a></li>
@@ -540,7 +541,7 @@
       </ul>
     </div>
     <div>
-      <p class="font-bold text-white mb-3 text-xs uppercase tracking-wider">Acesso</p>
+      <p class="font-semibold text-white mb-3 text-xs">Acesso</p>
       <ul class="space-y-2">
         <li><a href="login" class="hover:text-white transition-colors">Login</a></li>
         <li><a href="login?mode=signup" class="hover:text-white transition-colors">Criar conta</a></li>
@@ -548,7 +549,7 @@
       </ul>
     </div>
     <div>
-      <p class="font-bold text-white mb-3 text-xs uppercase tracking-wider">Legal</p>
+      <p class="font-semibold text-white mb-3 text-xs">Legal</p>
       <ul class="space-y-2">
         <li><a href="legal#termos" class="hover:text-white transition-colors">Termos de uso</a></li>
         <li><a href="legal#privacidade" class="hover:text-white transition-colors">Privacidade</a></li>
