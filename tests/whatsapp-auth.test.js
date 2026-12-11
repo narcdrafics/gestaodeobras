@@ -381,9 +381,11 @@ describe('WhatsApp — handler HTTP', () => {
   it('bloqueia automação no plano Start e orienta upgrade', async () => {
     let processou = false;
     const respostas = [];
+    // Boas-vindas já registrada: este é o 2º contato, então a 1ª resposta é o bloqueio.
     const db = criarDb({
       users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
-      tenants: { alpha: { status: 'ativo', billingState: 'ativo', plano: 'start' } }
+      tenants: { alpha: { status: 'ativo', billingState: 'ativo', plano: 'start' } },
+      whatsapp_boasvindas: { '11999999999': { recebidaEm: 1, primeiraMensagemEm: 1 } }
     });
     const res = resMock();
     await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
@@ -447,6 +449,7 @@ describe('WhatsApp — handler HTTP', () => {
   it('cancela a automação quando o trial vence sem upgrade', async () => {
     let processou = false;
     const respostas = [];
+    // Boas-vindas já registrada: este é o 2º contato, então a 1ª resposta é o bloqueio.
     const db = criarDb({
       users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
       tenants: {
@@ -456,7 +459,8 @@ describe('WhatsApp — handler HTTP', () => {
           plano: 'free_trial',
           trialExpiracao: Date.now() - 1000
         }
-      }
+      },
+      whatsapp_boasvindas: { '11999999999': { recebidaEm: 1, primeiraMensagemEm: 1 } }
     });
     const res = resMock();
     await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
@@ -477,9 +481,11 @@ describe('WhatsApp — handler HTTP', () => {
   it('responde e cancela quando o billing está somente leitura', async () => {
     let processou = false;
     const respostas = [];
+    // Boas-vindas já registrada: este é o 2º contato, então a 1ª resposta é o bloqueio.
     const db = criarDb({
       users: { 'admin@alpha,com': { tenantId: 'alpha', nome: 'Ana', status: 'ativo', telefone: '11999999999' } },
-      tenants: { alpha: { status: 'ativo', billingState: 'somente_leitura', plano: 'pro' } }
+      tenants: { alpha: { status: 'ativo', billingState: 'somente_leitura', plano: 'pro' } },
+      whatsapp_boasvindas: { '11999999999': { recebidaEm: 1, primeiraMensagemEm: 1 } }
     });
     const res = resMock();
     await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
@@ -521,7 +527,8 @@ describe('WhatsApp — handler HTTP', () => {
   });
 
   it('responde ao remetente não autorizado usando o número E.164 original', async () => {
-    const db = criarDb({ users: {}, tenants: {} });
+    // Boas-vindas já registrada: este é o 2º contato, então vale o bloqueio.
+    const db = criarDb({ users: {}, tenants: {}, whatsapp_boasvindas: { '11999999999': { recebidaEm: 1, primeiraMensagemEm: 1 } } });
     const respostas = [];
     const res = resMock();
     await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
@@ -567,7 +574,8 @@ describe('WhatsApp — handler HTTP', () => {
 
   it('remetente não autorizado não chega ao processamento', async () => {
     let processou = false;
-    const db = criarDb({ users: {}, tenants: {} });
+    // Boas-vindas já registrada: este é o 2º contato, então vale o bloqueio.
+    const db = criarDb({ users: {}, tenants: {}, whatsapp_boasvindas: { '11999999999': { recebidaEm: 1, primeiraMensagemEm: 1 } } });
     const res = resMock();
     await handleWhatsappWebhook(reqPost(mensagemValida()), res, {
       db, secrets,

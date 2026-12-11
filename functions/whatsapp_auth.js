@@ -260,6 +260,52 @@ async function concluirMensagem(ref, status) {
 }
 
 /**
+ * Mensagem de boas-vindas de primeiro contato (inicializador).
+ *
+ * No primeiro contato de um número, o bot envia UMA mensagem de boas-vindas
+ * com o e-mail de contato — uma única vez por telefone, para sempre. O
+ * registro é global por telefone (`whatsapp_boasvindas/<numero>`), não por
+ * tenant, porque o remetente desconhecido (cliente novo) ainda não tem tenant.
+ *
+ * A reserva é atômica (transação, como `reservarMensagem`): duas entregas
+ * concorrentes do primeiro contato não enviam a boas-vindas duas vezes.
+ * Falha ao registrar ou ao enviar nunca derruba o webhook.
+ */
+const TEXTO_BOAS_VINDAS =
+  'Olá! Este é o WhatsApp do ObraReal, sistema de gestão de obras. ' +
+  'Para falar com a gente: contato@obrareal.com ou https://obrareal.com.';
+
+async function enviarBoasVindasSePrimeiroContato(db, from, responder) {
+  const numero = normalizarTelefone(from);
+  if (!db || !numero || typeof responder !== 'function') return false;
+  const ref = db.ref(`whatsapp_boasvindas/${numero}`);
+  let reivindicado = false;
+  try {
+    if (typeof ref.transaction === 'function') {
+      const tx = await ref.transaction((atual) => (atual
+        ? undefined
+        : { recebidaEm: Date.now(), primeiraMensagemEm: Date.now() }));
+      reivindicado = !!tx.committed;
+    } else {
+      const snap = await ref.once('value');
+      if (snap.exists()) return false;
+      await ref.set({ recebidaEm: Date.now(), primeiraMensagemEm: Date.now() });
+      reivindicado = true;
+    }
+  } catch (err) {
+    console.warn('[WhatsApp] Falha ao registrar boas-vindas:', err && (err.message || err));
+    return false;
+  }
+  if (!reivindicado) return false;
+  try {
+    await responder(from, TEXTO_BOAS_VINDAS);
+  } catch (err) {
+    console.warn('[WhatsApp] Falha ao enviar boas-vindas:', err && (err.message || err));
+  }
+  return true;
+}
+
+/**
  * Orquestrador HTTP. `processar` e `responder` são injetados por index.js para
  * manter a lógica de negócio (GPT, tarefas, envio pela Graph) fora deste módulo.
  */
@@ -311,9 +357,18 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
   let respondido = false;
   let autorizacao = null;
   try {
+    // Boas-vindas de primeiro contato, ANTES da autorização: o cliente novo
+    // precisa receber a mensagem mesmo sem tenant; o trabalhador conhecido
+    // recebe a boas-vindas e segue o fluxo normal da mensagem.
+    const boasVindas = await enviarBoasVindasSePrimeiroContato(db, mensagem.from, responder);
     autorizacao = await autorizarRemetente(db, { from: mensagem.from });
     if (!autorizacao.ok) {
       console.warn(`[WhatsApp] Remetente não autorizado: ${autorizacao.motivo}`);
+      if (boasVindas) {
+        // Primeiro contato: só a boas-vindas, sem o texto de bloqueio.
+        await concluirMensagem(reserva.ref, 'done');
+        return res.status(200).send('WELCOME_SENT');
+      }
       if (typeof responder === 'function') {
         await responder(mensagem.from, 'Número não autorizado. Fale com o administrador.');
         respondido = true;
@@ -428,6 +483,8 @@ module.exports = {
   registrarAtividade,
   chaveDedup,
   reservarMensagem,
+  TEXTO_BOAS_VINDAS,
+  enviarBoasVindasSePrimeiroContato,
   handleWhatsappWebhook,
   DOMINIO_GRAPH,
   LIMITE_AUDIO
