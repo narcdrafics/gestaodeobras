@@ -5,6 +5,9 @@
 // o elemento não existia no modal — a função quebrava e a mensagem nunca aparecia.
 // O total da medição é quantidade do dia × valor unitário (mesma fonte de
 // recalcMedicao e de saveMedicao: vtotal = qreal * vunit).
+// md-qsaldo: recalcMedicao() já calculava o saldo (qprev − acumulado), mas o
+// campo não existia no modal — o set() descartava o valor em silêncio e o
+// saldo nunca aparecia (fix/ux-medicao-total-falta-pagar).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,6 +76,19 @@ describe('modal de medição — campo de total exibido', () => {
     expect(idxVtotal).toBeGreaterThan(secPagamento);
     expect(idxVtotal).toBeLessThan(idxStatus);
   });
+
+  it('tem o campo md-qsaldo (somente leitura) na seção de Produção do dia', () => {
+    expect(modal).toContain('id="md-qsaldo"');
+    expect(modal).toContain('id="md-qsaldo" readonly');
+    const secProducao = modal.indexOf('<h4>2. Produção do dia</h4>');
+    const idxQsaldo = modal.indexOf('id="md-qsaldo"');
+    const idxQacum = modal.indexOf('id="md-qacum"');
+    const idxAvanco = modal.indexOf('id="md-avanco"');
+    expect(secProducao).toBeGreaterThan(-1);
+    expect(idxQsaldo).toBeGreaterThan(secProducao);
+    expect(idxQsaldo).toBeGreaterThan(idxQacum);
+    expect(idxQsaldo).toBeLessThan(idxAvanco);
+  });
 });
 
 describe("calcParcial('md') — Falta Pagar da medição parcial", () => {
@@ -109,6 +125,20 @@ describe("calcParcial('md') — Falta Pagar da medição parcial", () => {
     expect(el('md-vtotal').value).toBe('400.00');
     expect(el('md-qacum').value).toBe(18);
     expect(el('md-avanco').value).toBe('18.0');
+  });
+
+  it('(c3) recalcMedicao preenche md-qsaldo com prevista − acumulada enquanto se digita', () => {
+    const { recalcMedicao, el } = carregar({ valores: { 'md-qreal': '8', 'md-vunit': '50', 'md-qprev': '100', 'md-qant': '10' } });
+    recalcMedicao();
+    // acumulada 10 + 8 = 18; saldo 100 − 18 = 82
+    expect(el('md-qacum').value).toBe(18);
+    expect(el('md-qsaldo').value).toBe(82);
+  });
+
+  it('(c4) parcial de R$ 100 sobre medição de R$ 500 → Falta Pagar R$ 400,00', () => {
+    const { calcParcial, el } = carregar({ valores: { 'md-qreal': '10', 'md-vunit': '50', 'md-vtotal': '500.00', 'md-valpago': '100' } });
+    calcParcial('md');
+    expect(el('md-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 400,00');
   });
 
   it('(d) mudar o valor pago atualiza a mensagem', () => {
