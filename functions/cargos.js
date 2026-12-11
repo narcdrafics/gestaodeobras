@@ -146,6 +146,23 @@ async function lerPassaporte(db, email) {
   return (snap && snap.val()) || null;
 }
 
+/**
+ * F5 — o e-mail administrador do tenant é o dono da empresa. As rules dão
+ * poder de admin a ele pelo e-mail, independente do cargo do perfil: um
+ * segundo admin que rebaixe o dono não tira os poderes dele, só quebra o
+ * cadastro (o perfil passa a dizer 'rh' e as rules continuam tratando o
+ * dono como admin). Por isso só o master pode alterar ou remover o dono.
+ * A API é a única via que escreve o cargo de outro usuário (as rules já
+ * negam escrita direta em profiles/<uid>/role e users/<email>/role para
+ * não-super-admin); o bloqueio aqui fecha o vetor real.
+ */
+async function ehEmailAdminDoTenant(db, tenantId, email) {
+  if (!db || !tenantId || tenantId === 'MASTER_SYSTEM' || !email) return false;
+  const snap = await db.ref(`tenants/${tenantId}/emailAdmin`).once('value').catch(() => null);
+  const emailAdmin = emailNormalizado(snap && snap.val());
+  return !!emailAdmin && emailAdmin === emailNormalizado(email);
+}
+
 async function registrarAuditoria(db, ator, acao, alvo, sucesso, detalhes, contexto, obrigatoria = false) {
   // ator null: token inválido/escalada negada também deixam rastro.
   return registrar(db, { ator, acao, alvo, sucesso, detalhes, contexto, obrigatoria });
@@ -198,6 +215,15 @@ async function acaoDefinirCargo({ db, auth }, dados, chamador) {
       throw erro(403, 'tenant_invalido', 'Não é possível mover usuário entre empresas.');
     }
     tenantId = chamador.tenantId;
+  }
+
+  // F5: o dono não pode ter o cargo alterado por outro administrador —
+  // nem para outro papel, nem "só" nome/módulos pelo endpoint de cargo.
+  // O dono altera os próprios dados pessoais pelo update próprio do
+  // perfil; o master continua podendo alterar o dono (ex.: transferência
+  // de titularidade, com atualização manual do emailAdmin).
+  if (!chamador.ehMaster && (await ehEmailAdminDoTenant(db, tenantId, alvo.email))) {
+    throw erro(403, 'dono_protegido', 'O dono da empresa não pode ter o cargo alterado por outro administrador. Peça ao Super Admin.');
   }
 
   const status = cargo === 'desativado' || cargo === 'bloqueado' ? 'bloqueado' : 'ativo';
@@ -300,6 +326,13 @@ async function acaoRemoverUsuario({ db, auth }, dados, chamador) {
     if (!chamador.tenantId || (tenantId && tenantId !== chamador.tenantId)) {
       throw erro(403, 'tenant_invalido', 'Este usuário pertence a outra empresa.');
     }
+  }
+
+  // F5: o dono não pode ser removido por outro administrador. A remoção
+  // desabilitaria o Auth (poderes cessam), mas o dono é o cliente que
+  // paga e a âncora do tenant — só o master remove o dono.
+  if (!chamador.ehMaster && (await ehEmailAdminDoTenant(db, tenantId, alvo.email))) {
+    throw erro(403, 'dono_protegido', 'O dono da empresa não pode ser removido por outro administrador. Peça ao Super Admin.');
   }
 
   // Carimbo sempre do servidor: o cliente não pode forjar cargoAtualizadoEm.
