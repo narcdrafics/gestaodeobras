@@ -159,6 +159,11 @@ async function decidir({ db, auth }, dados, chamador) {
     throw erro(400, 'solicitacao_invalida', 'Solicitação inválida.');
   }
 
+  // F2 — auto-aprovação: ninguém decide a própria solicitação, em nenhum papel.
+  if (String(ap.solicitadoPor || '') === chamador.uid) {
+    throw erro(403, 'auto_aprovacao', 'Você não pode decidir a sua própria solicitação.');
+  }
+
   const tenant = (tenantSnap && tenantSnap.val()) || {};
   if (tenant.billingState === 'somente_leitura' || tenant.billingState === 'bloqueado') {
     throw erro(403, 'plano_bloqueado', 'A empresa está com o plano bloqueado para alterações.');

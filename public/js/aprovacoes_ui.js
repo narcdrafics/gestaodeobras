@@ -151,6 +151,8 @@
 
   function podeDecidir(ap) {
     if (!ap) return false;
+    // F2 — auto-aprovação: o botão de decidir some na própria solicitação.
+    if (ap.solicitadoPor === uid()) return false;
     if (ehAdmin()) return ap.status === 'pendente';
     if (papel() === 'rh' && modulosRh && modulosRh.aprovacoes === true) {
       const modulo = MODULO_POR_TIPO[ap.tipo];
