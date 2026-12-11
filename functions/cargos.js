@@ -146,6 +146,26 @@ async function lerPassaporte(db, email) {
   return (snap && snap.val()) || null;
 }
 
+/**
+ * F5 — o e-mail administrador do tenant é o dono da empresa. As rules dão
+ * poder de admin a ele pelo e-mail, independente do cargo do perfil: um
+ * segundo admin que rebaixe o dono não tira os poderes dele, só quebra o
+ * cadastro (o perfil passa a dizer 'rh' e as rules continuam tratando o
+ * dono como admin). Por isso NINGUÉM altera ou remove o dono por
+ * definir_cargo/remover_usuario — nem o master. A única via para trocar
+ * o dono é a transferência de titularidade (acaoTransferirTitularidade),
+ * que troca o emailAdmin no tenant antes de qualquer rebaixamento.
+ * A API é a única via que escreve o cargo de outro usuário (as rules já
+ * negam escrita direta em profiles/<uid>/role e users/<email>/role para
+ * não-super-admin); o bloqueio aqui fecha o vetor real.
+ */
+async function ehEmailAdminDoTenant(db, tenantId, email) {
+  if (!db || !tenantId || tenantId === 'MASTER_SYSTEM' || !email) return false;
+  const snap = await db.ref(`tenants/${tenantId}/emailAdmin`).once('value').catch(() => null);
+  const emailAdmin = emailNormalizado(snap && snap.val());
+  return !!emailAdmin && emailAdmin === emailNormalizado(email);
+}
+
 async function registrarAuditoria(db, ator, acao, alvo, sucesso, detalhes, contexto, obrigatoria = false) {
   // ator null: token inválido/escalada negada também deixam rastro.
   return registrar(db, { ator, acao, alvo, sucesso, detalhes, contexto, obrigatoria });
@@ -198,6 +218,18 @@ async function acaoDefinirCargo({ db, auth }, dados, chamador) {
       throw erro(403, 'tenant_invalido', 'Não é possível mover usuário entre empresas.');
     }
     tenantId = chamador.tenantId;
+  }
+
+  // F5 (extensão): o dono não pode ter o cargo alterado por NINGUÉM via
+  // este endpoint — nem pelo master. Rebaixar o dono sem trocar o
+  // emailAdmin deixava o poder de admin dele intacto via rules. Para
+  // trocar o dono, use transferir_titularidade; depois o antigo dono
+  // vira um admin comum e pode ser rebaixado normalmente. O dono altera
+  // os próprios dados pessoais pelo update próprio do perfil.
+  if (await ehEmailAdminDoTenant(db, tenantId, alvo.email)) {
+    throw erro(403, 'use_transferencia', chamador.ehMaster
+      ? 'O dono da empresa não pode ter o cargo alterado por aqui. Use a transferência de titularidade para trocar o dono e depois altere o cargo do antigo dono, se necessário.'
+      : 'O dono da empresa não pode ter o cargo alterado por aqui. Peça ao Super Admin para transferir a titularidade.');
   }
 
   const status = cargo === 'desativado' || cargo === 'bloqueado' ? 'bloqueado' : 'ativo';
@@ -302,6 +334,16 @@ async function acaoRemoverUsuario({ db, auth }, dados, chamador) {
     }
   }
 
+  // F5 (extensão): nem o master remove o dono por aqui. A remoção
+  // desabilitaria o Auth, mas o emailAdmin continuaria no tenant — e
+  // um novo dono precisaria ser definido de qualquer forma. Para tirar
+  // o dono, transfira a titularidade primeiro e remova-o depois.
+  if (await ehEmailAdminDoTenant(db, tenantId, alvo.email)) {
+    throw erro(403, 'use_transferencia', chamador.ehMaster
+      ? 'O dono da empresa não pode ser removido por aqui. Transfira a titularidade para outro administrador e depois remova o antigo dono, se necessário.'
+      : 'O dono da empresa não pode ser removido por aqui. Peça ao Super Admin para transferir a titularidade.');
+  }
+
   // Carimbo sempre do servidor: o cliente não pode forjar cargoAtualizadoEm.
   const agora = Date.now();
   await db.ref(`profiles/${alvo.uid}`).update({
@@ -346,9 +388,83 @@ async function acaoRemoverUsuario({ db, auth }, dados, chamador) {
   return { uid: alvo.uid, email: alvo.email, removido: true, tenantId };
 }
 
+/**
+ * CMD: transfere a titularidade do tenant para outro administrador.
+ * Só o master (Super Admin). O novo dono precisa JÁ ser membro do
+ * tenant com cargo 'admin' — não há promoção implícita: quem não é
+ * admin deve ser promovido primeiro pelo fluxo normal de cargos.
+ *
+ * Efeito: troca apenas tenants/<tid>/emailAdmin (uma escrita atômica).
+ * O antigo dono mantém o cargo que tinha no perfil (se era 'admin',
+ * continua um admin comum); depois da transferência ele pode ser
+ * rebaixado/removido normalmente, porque o emailAdmin já não é ele.
+ * Tokens do antigo dono só são revogados se o cargo dele no perfil NÃO
+ * é 'admin' — nesse caso o acesso dele vinha só do emailAdmin e a
+ * transferência o retira (estado legado inconsistente da F5).
+ */
+async function acaoTransferirTitularidade({ db, auth }, dados, chamador) {
+  if (!chamador.ehMaster) {
+    throw erro(403, 'sem_permissao', 'Somente o Super Admin pode transferir a titularidade de uma empresa.');
+  }
+
+  const tenantId = String(dados.tenantId || '').trim();
+  if (!tenantId || tenantId === 'MASTER_SYSTEM') {
+    throw erro(400, 'tenant_obrigatorio', 'Informe a empresa (tenantId) da transferência.');
+  }
+
+  const novo = await resolverAlvo(db, auth, dados);
+
+  const tenantSnap = await db.ref(`tenants/${tenantId}`).once('value');
+  const tenant = (tenantSnap && tenantSnap.val()) || null;
+  if (!tenant) throw erro(404, 'tenant_nao_encontrado', 'Empresa não encontrada.');
+
+  const emailAtual = emailNormalizado(tenant.emailAdmin);
+  if (emailAtual && emailAtual === novo.email) {
+    throw erro(400, 'mesmo_dono', 'O novo dono já é o dono atual da empresa.');
+  }
+
+  const [perfilNovo, passaporteNovo] = await Promise.all([
+    lerPerfil(db, novo.uid),
+    lerPassaporte(db, novo.email)
+  ]);
+  const membro = (perfilNovo.tenantId || (passaporteNovo && passaporteNovo.tenantId) || null) === tenantId;
+  if (!membro) {
+    throw erro(403, 'novo_dono_nao_membro', 'O novo dono precisa ser um usuário da empresa.');
+  }
+  const cargoNovo = perfilNovo.role || (passaporteNovo && passaporteNovo.role) || '';
+  if (cargoNovo !== 'admin') {
+    throw erro(403, 'novo_dono_nao_admin', 'O novo dono precisa ter cargo de administrador. Promova-o primeiro pelo fluxo normal de cargos.');
+  }
+
+  await db.ref(`tenants/${tenantId}`).update({ emailAdmin: novo.email });
+
+  // O antigo dono perde o poder que vinha do emailAdmin. Se o perfil
+  // dele já é 'admin', nada muda no acesso (sem revogação à toa); se
+  // não é, o acesso dele acaba aqui e os tokens são revogados.
+  if (emailAtual) {
+    try {
+      const antigo = await resolverAlvo(db, auth, { email: emailAtual });
+      const perfilAntigo = await lerPerfil(db, antigo.uid);
+      if ((perfilAntigo.role || '') !== 'admin') {
+        try {
+          await auth.revokeRefreshTokens(antigo.uid);
+        } catch (e) {
+          console.warn('[Cargos] Falha ao revogar tokens do antigo dono:', e.message || e);
+        }
+      }
+    } catch (e) {
+      // Sem conta/perfil para o antigo dono: nada a revogar.
+      if (!e || e.code !== 'alvo_nao_encontrado') throw e;
+    }
+  }
+
+  return { uid: novo.uid, email: novo.email, tenantId, emailAdmin: novo.email, anterior: emailAtual || null };
+}
+
 const ACOES = {
   definir_cargo: acaoDefinirCargo,
   remover_usuario: acaoRemoverUsuario,
+  transferir_titularidade: acaoTransferirTitularidade,
   // Cadastro self-service dos números de WhatsApp (mesma autenticação admin).
   ...acoesWhatsapp
 };
@@ -392,7 +508,9 @@ async function handleCargoRequest(req, res, options) {
     efeitoAplicado = true;
     const detalhes = acao === 'definir_cargo'
       ? `${resultado.role} @ ${resultado.tenantId || 'sem tenant'}`
-      : String(resultado.tenantId || '');
+      : acao === 'transferir_titularidade'
+        ? `${resultado.anterior || 'sem dono'} -> ${resultado.emailAdmin} @ ${resultado.tenantId}`
+        : String(resultado.tenantId || '');
     await registrarAuditoria(options.db, chamador, acao, alvo, true, detalhes, contexto, true);
     return responder(res, 200, { ok: true, ...resultado, requestId: contexto.requestId });
   } catch (err) {
