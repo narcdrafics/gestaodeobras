@@ -7309,19 +7309,56 @@ function filterTrabByObra() {
     tsel.innerHTML = filtered.map(t => `<option value="${t.cod}">${t.nome}</option>`).join('');
   }
 
-  // 2. Popula Lista de Checkboxes para Modo Massa
+  // 2. Popula Lista de Checkboxes para Modo Massa — cada linha mostra a
+  // função, a diária da ficha do trabalhador e o total que ele receberia
+  // com as horas/status do formulário (prévia por trabalhador; o save
+  // calcula o total de cada um com a própria diária — ver calcCustoPresenca).
   if (listaMassa) {
     listaMassa.innerHTML = filtered.length > 0
       ? filtered.map(t => `
-        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; background: rgba(var(--accent-rgb), 0.03); padding: 5px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);">
-          <input type="checkbox" class="pr-massa-check" value="${t.cod}">
-          <span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.nome}</span>
+        <label style="display: flex; flex-direction: column; gap: 2px; cursor: pointer; background: rgba(var(--accent-rgb), 0.03); padding: 8px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);">
+          <span style="display: flex; align-items: center; gap: 6px;">
+            <input type="checkbox" class="pr-massa-check" value="${t.cod}">
+            <span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.nome}</span>
+          </span>
+          <span style="font-size: 12px; color: var(--text3); padding-left: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.funcao || '—'} • Diária ${fmt(t.diaria)}</span>
+          <span style="font-size: 12px; padding-left: 22px;">Total: <b class="pr-massa-total" data-cod="${t.cod}">${fmt(0)}</b></span>
         </label>
       `).join('')
       : '<p style="font-size: 12px; color: var(--text3); padding: 5px;">Nenhum funcionário ativo na obra.</p>';
   }
 
+  // Prévia dos totais por trabalhador (modo massa).
+  if (typeof atualizarTotaisMassa === 'function') atualizarTotaisMassa();
+
   fillTrabInfo();
+}
+
+// Prévia do total por trabalhador no modo massa: cada linha da lista mostra
+// o total que aquele trabalhador receberia com as horas e o status do
+// formulário, calculado com a diária da ficha dele (regra única — ver
+// calcCustoPresenca). Chamado ao montar a lista e a cada recálculo do
+// formulário em massa (calcPresenca/calcTotalManual).
+function atualizarTotaisMassa() {
+  const spans = typeof document.querySelectorAll === 'function'
+    ? document.querySelectorAll('.pr-massa-total') : [];
+  if (!spans || spans.length === 0) return;
+  const presenca = document.getElementById('pr-presenca')?.value || 'Presente';
+  const hnorm = parseFloat(document.getElementById('pr-hnorm')?.value) || 0;
+  const hextra = parseFloat(document.getElementById('pr-hextra')?.value) || 0;
+  const trabs = (typeof window !== 'undefined' && window.DB && DB.trabalhadores) ? DB.trabalhadores : [];
+  spans.forEach(sp => {
+    const cod = sp.dataset ? sp.dataset.cod : (sp.getAttribute ? sp.getAttribute('data-cod') : '');
+    const t = trabs.find(x => x && x.cod === cod);
+    if (!t) return;
+    sp.textContent = fmt(calcCustoPresenca({
+      diaria: t.diaria,
+      presenca,
+      hnorm,
+      hextra,
+      isInformal: t.vinculo === 'Informal'
+    }));
+  });
 }
 
 function fillTrabInfo() {
@@ -7402,7 +7439,10 @@ function calcPresenca() {
   // Em massa o total é calculado por trabalhador no save: não exibir aqui um
   // valor único (calculado com a diária do campo) que não será usado.
   const emMassa = typeof document.querySelector === 'function' && document.querySelector('input[name="pr-modo"]:checked')?.value === 'massa';
-  if (!emMassa) {
+  if (emMassa) {
+    // Em massa o total é por trabalhador: atualiza a prévia de cada linha.
+    if (typeof atualizarTotaisMassa === 'function') atualizarTotaisMassa();
+  } else {
     document.getElementById('pr-total').value = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal }).toFixed(2);
   }
   if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('pr');
@@ -7427,7 +7467,10 @@ function calcTotalManual() {
   // Em massa o total é calculado por trabalhador no save: não exibir aqui um
   // valor único que não será usado.
   const emMassa = typeof document.querySelector === 'function' && document.querySelector('input[name="pr-modo"]:checked')?.value === 'massa';
-  if (!emMassa) {
+  if (emMassa) {
+    // Em massa o total é por trabalhador: atualiza a prévia de cada linha.
+    if (typeof atualizarTotaisMassa === 'function') atualizarTotaisMassa();
+  } else {
     const total = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal });
     document.getElementById('pr-total').value = total.toFixed(2);
   }
