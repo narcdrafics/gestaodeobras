@@ -5,6 +5,10 @@
  * `index.js` para poder ser testado com um banco falso, sem inicializar o
  * firebase-admin.
  *
+ * O mesmo nó transitório guarda o rascunho de cadastro de trabalhador
+ * (`tipo: 'trabalhador'`, resgate do a201c1b): CONFIRMAR grava direto
+ * (admin) ou gera a solicitação de aprovação, via `fluxo-trabalhador.js`.
+ *
  * Resgate do commit b768a71 (04/12/2026). O rascunho vive no nó transitório
  * `tarefas_pendentes/<tenantId>/<telefone>` (top-level, isolado por tenant
  * e telefone). O `audioUrl` das mensagens de voz vive em outro nó
@@ -22,6 +26,11 @@ const {
   montarTarefaSalva,
   montarMensagemTarefaSalva
 } = require('./tarefas');
+const {
+  montarPreviewTrabalhador,
+  atualizarDraftTrabalhador
+} = require('./trabalhador');
+const { confirmarCadastroTrabalhador } = require('./fluxo-trabalhador');
 
 function caminhoDraft(tenantId, from) {
   return `tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`;
@@ -51,9 +60,9 @@ async function tratarAcaoPendente({
   let draft = snap.val();
   let expirado = false;
 
-  // Só um rascunho de tarefa (tipo === 'tarefa') participa da confirmação;
-  // qualquer outro registro no mesmo caminho é ignorado.
-  if (draft && draft.tipo !== 'tarefa') draft = null;
+  // Só rascunhos de tarefa/cadastro participam da confirmação; qualquer
+  // outro registro no mesmo caminho (ex.: audioUrl) é ignorado.
+  if (draft && draft.tipo !== 'tarefa' && draft.tipo !== 'trabalhador') draft = null;
 
   if (draft && draftExpirado(draft, agora)) {
     await draftRef.remove().catch(() => {});
@@ -63,7 +72,7 @@ async function tratarAcaoPendente({
 
   if (!draft) {
     if (expirado) {
-      await responder(phoneId, '⌛ A confirmação anterior expirou (mais de 1 hora). Peça a tarefa novamente.');
+      await responder(phoneId, '⌛ A confirmação anterior expirou (mais de 1 hora). Peça novamente.');
       return true;
     }
     // SIM/OK/NÃO sem rascunho seguem o fluxo normal; comandos explícitos
@@ -80,11 +89,23 @@ async function tratarAcaoPendente({
 
   if (acao.acao === 'cancelar') {
     await draftRef.remove();
-    await responder(phoneId, '❌ Tarefa descartada. Nada foi salvo.');
+    await responder(phoneId, draft.tipo === 'trabalhador'
+      ? '❌ Cadastro descartado. Nada foi salvo.'
+      : '❌ Tarefa descartada. Nada foi salvo.');
     return true;
   }
 
   if (acao.acao === 'editar') {
+    if (draft.tipo === 'trabalhador') {
+      const atualizado = atualizarDraftTrabalhador(draft, acao.novaDescricao);
+      if (!atualizado) {
+        await responder(phoneId, '✏️ Envie: EDITAR <nome> [como <função>]');
+        return true;
+      }
+      await draftRef.set(atualizado);
+      await responder(phoneId, montarPreviewTrabalhador(atualizado));
+      return true;
+    }
     const atualizado = atualizarDraftComDescricao(draft, acao.novaDescricao);
     if (!atualizado) {
       await responder(phoneId, '✏️ Envie: EDITAR <nova descrição da tarefa>');
@@ -96,13 +117,25 @@ async function tratarAcaoPendente({
   }
 
   // CONFIRMAR: revalida o portão de escrita (o plano/escopo pode ter mudado
-  // entre a prévia e a confirmação) e só então grava a tarefa.
-  const gate = await podeRegistrarEscrita(db, tenantId, user, draft.obra);
+  // entre a prévia e a confirmação) e só então grava.
+  const gate = await podeRegistrarEscrita(
+    db, tenantId, user, draft.obra || undefined,
+    draft.tipo === 'trabalhador' ? { cadastroTrabalhador: true } : undefined
+  );
   if (!gate.ok) {
     await draftRef.remove().catch(() => {});
     await responder(phoneId, gate.motivo === 'obra_fora_do_escopo'
       ? '⚠️ A confirmação foi bloqueada: a obra está fora do seu escopo de acesso.'
       : '⚠️ A confirmação foi bloqueada pelo segurança do bot. Fale com o administrador.');
+    return true;
+  }
+
+  if (draft.tipo === 'trabalhador') {
+    const resultado = await confirmarCadastroTrabalhador({
+      db, tenantId, draft, user, hoje, agora
+    });
+    await draftRef.remove();
+    await responder(phoneId, resultado.mensagem);
     return true;
   }
 
