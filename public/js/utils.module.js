@@ -754,6 +754,49 @@ const buildOrcamentoBoard = (db, options = {}) => {
     (resumo.servicos || []).forEach(s => medidoPorChave.set(s.key, s));
   });
 
+  // Adiantamentos a empreiteiros (lançamentos manuais sem serviço vinculado):
+  // aparecem na linha do orçamento do empreiteiro e somam ao valor pago.
+  // Se o pago total passar do previsto da linha, o excedente é sinalizado.
+  // Calculado antes de `outrosPorEtapa` para o mesmo lançamento não contar
+  // duas vezes no subtotal (linha + custo sem vínculo da etapa).
+  const adiantamentoPorBenef = new Map();
+  const adiantamentoFinIdx = new Set();
+  const benefsNoOrcamento = new Set(budget.map(o => normalizeText(o.empreiteiro)).filter(Boolean));
+  (safeDb.financeiro || []).forEach((f, finIdx) => {
+    if (!f || String(f.serviceId || '') !== '') return;
+    if (normalizeText(f.tipo) !== 'adiantamento') return;
+    const status = normalizePgtoStatus(f.status || f.pgtoStatus);
+    if (status !== 'Pago' && status !== 'Parcial') return;
+    if (obra && f.obra && f.obra !== obra) return;
+    // Mesmo valor que o financeiro reconhece como já pago (jaPago).
+    const realEfetivo = parseMoney(f.real) > 0 ? parseMoney(f.real) : parseMoney(f.prev);
+    const valor = status === 'Parcial'
+      ? Math.min(parseMoney(f.valpago), realEfetivo)
+      : realEfetivo;
+    if (!(valor > 0)) return;
+    const nomeBenef = f.forn || '';
+    let nomeTrab = '';
+    if (f.trab) {
+      const t = (safeDb.trabalhadores || []).find(x => x && String(x.cod) === String(f.trab));
+      if (t && t.nome) nomeTrab = t.nome;
+    }
+    // Prefere o nome que realmente existe no orçamento (trabalhador ou beneficiário).
+    // Sem empreiteiro correspondente no orçamento, o lançamento continua como
+    // custo sem vínculo da etapa (comportamento atual), sem somar em linha alguma.
+    const chave = [nomeTrab, nomeBenef].map(normalizeText)
+      .find(k => k && benefsNoOrcamento.has(k));
+    if (!chave) return;
+    adiantamentoPorBenef.set(chave, (adiantamentoPorBenef.get(chave) || 0) + valor);
+    adiantamentoFinIdx.add(finIdx);
+  });
+  const restanteAdiant = new Map(adiantamentoPorBenef);
+  // Última linha de cada empreiteiro recebe a sobra para o excesso aparecer.
+  const ultimaLinhaDoBenef = new Map();
+  budget.forEach(o => {
+    const k = normalizeText(o.empreiteiro);
+    if (k) ultimaLinhaDoBenef.set(k, o._idx);
+  });
+
   const financeiro = buildFinanceEntries(
     safeDb.financeiro || [], safeDb.presenca || [],
     safeDb.medicao || [], safeDb.almocos || [], {}
@@ -771,45 +814,10 @@ const buildOrcamentoBoard = (db, options = {}) => {
     }
     if (!e.etapa) return;
     const outro = outrosPorEtapa.get(e.etapa) || { pago: 0, aPagar: 0 };
-    outro.pago += e.jaPago;
+    // Adiantamento já somado na linha do empreiteiro: só o pendente fica aqui.
+    if (!(e.source === 'fin' && adiantamentoFinIdx.has(e.idx))) outro.pago += e.jaPago;
     outro.aPagar += e.pendente;
     outrosPorEtapa.set(e.etapa, outro);
-  });
-
-  // Adiantamentos a empreiteiros (lançamentos manuais sem serviço vinculado):
-  // aparecem na linha do orçamento do empreiteiro e somam ao valor pago.
-  // Se o pago total passar do previsto da linha, o excedente é sinalizado.
-  const adiantamentoPorBenef = new Map();
-  const benefsNoOrcamento = new Set(budget.map(o => normalizeText(o.empreiteiro)).filter(Boolean));
-  (safeDb.financeiro || []).forEach(f => {
-    if (!f || String(f.serviceId || '') !== '') return;
-    if (normalizeText(f.tipo) !== 'adiantamento') return;
-    const status = normalizePgtoStatus(f.status);
-    if (status !== 'Pago' && status !== 'Parcial') return;
-    if (obra && f.obra && f.obra !== obra) return;
-    const valor = status === 'Parcial'
-      ? parseMoney(f.valpago)
-      : (parseMoney(f.valpago) || parseMoney(f.real) || parseMoney(f.prev));
-    if (!(valor > 0)) return;
-    const nomeBenef = f.forn || '';
-    let nomeTrab = '';
-    if (f.trab) {
-      const t = (safeDb.trabalhadores || []).find(x => x && String(x.cod) === String(f.trab));
-      if (t && t.nome) nomeTrab = t.nome;
-    }
-    // Prefere o nome que realmente existe no orçamento (trabalhador ou beneficiário).
-    const chave = [nomeTrab, nomeBenef].map(normalizeText)
-      .find(k => k && benefsNoOrcamento.has(k))
-      || normalizeText(nomeTrab || nomeBenef);
-    if (!chave) return;
-    adiantamentoPorBenef.set(chave, (adiantamentoPorBenef.get(chave) || 0) + valor);
-  });
-  const restanteAdiant = new Map(adiantamentoPorBenef);
-  // Última linha de cada empreiteiro recebe a sobra para o excesso aparecer.
-  const ultimaLinhaDoBenef = new Map();
-  budget.forEach(o => {
-    const k = normalizeText(o.empreiteiro);
-    if (k) ultimaLinhaDoBenef.set(k, o._idx);
   });
 
   const linhas = budget.map(o => {

@@ -55,8 +55,13 @@ describe('trabalhadores — saldo não herda código reaproveitado', () => {
   });
 
   it('último pagamento no modal também respeita a admissão', () => {
+    // Desde o resgate do destino do valor, o filtro vive em
+    // finVinculadoAoTrabalhador (admissão incluída) e o modal o reutiliza.
     const edit = trecho(appSrc, 'async function editTrabalhador(', 'function savePresenca(');
     const bloco = edit.length > 200 ? edit : appSrc.slice(appSrc.indexOf('async function editTrabalhador('), appSrc.indexOf('async function editTrabalhador(') + 6000);
-    expect(bloco).toContain("String(f.data) >= String(t.admissao)");
+    expect(bloco).toContain('finVinculadoAoTrabalhador(f, t)');
+    expect(bloco).toContain('entradasTrab.find(finEntradaPaga)');
+    const helper = trecho(appSrc, 'function finVinculadoAoTrabalhador(', 'function finValorEntrada(');
+    expect(helper).toContain('String(f.data) >= String(t.admissao)');
   });
 });

@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261210001';
+const HTML_CACHE_VERSION = '20261212001';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -2021,8 +2021,8 @@ window.finVinculadoAoTrabalhador = finVinculadoAoTrabalhador;
 
 function finValorEntrada(f) {
   if (!f) return 0;
-  if (f.status === 'Parcial') return Number(f.valpago) || 0;
-  return Number(f.valpago) || Number(f.real) || Number(f.prev) || 0;
+  if (f.status === 'Parcial') return parseMoney(f.valpago);
+  return parseMoney(f.valpago) || parseMoney(f.real) || parseMoney(f.prev);
 }
 window.finValorEntrada = finValorEntrada;
 
