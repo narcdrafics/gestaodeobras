@@ -46,7 +46,7 @@ describe('cartões de obra no celular — contraste legível', () => {
   });
 
   it('a última linha do card (Tarefas) também é clara no mobile', () => {
-    expect(css).toMatch(/\.ux-light-page\s+\.table-wrap\s+td:last-child\s*\{\s*background:\s*#F8FAFC/i);
+    expect(css).toMatch(/\.ux-light-page\s+\.table-wrap\s+td:last-child:not\(\[data-label\]\):not\(\[colspan\]\)\s*\{\s*background:\s*#F8FAFC/i);
   });
 
   it('o card genérico escuro continua existindo para as telas escuras', () => {

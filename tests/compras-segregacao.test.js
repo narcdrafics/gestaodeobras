@@ -131,8 +131,19 @@ describe('compras — fiação no app e regras', () => {
     );
     expect(render).toContain("const head = document.getElementById('compras-head')");
     expect(render).toContain('colunas.map(col => `<th>${col.titulo}</th>`)');
-    expect(render).toContain("colunas.map(col => `<td>${col.celula(c, i)}</td>`)");
+    expect(render).toContain('colunas.map(col => `<td data-label="${col.titulo}">${col.celula(c, i)}</td>`)');
     expect(render).toContain("if (comercial)");
+  });
+
+  it('mantém o estado vazio como uma única linha da tabela', () => {
+    // uiEmptyState já devolve um <tr>; envolvê-lo em outro <tr><td> gera uma
+    // linha extra vazia (e um card fantasma no celular).
+    const render = appSrc.slice(
+      appSrc.indexOf('function renderCompras('),
+      appSrc.indexOf('async function verEvidenciaCompra(')
+    );
+    expect(render).toContain(": uiEmptyState('Nenhuma Compra'");
+    expect(render).not.toContain('`<tr><td colspan="${colunas.length}">${uiEmptyState(');
   });
 
   it('o papel restrito vê apenas quantidade, material, recebimento, conferência, status e evidência', () => {

@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261212002';
+const HTML_CACHE_VERSION = '20261212003';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3617,9 +3617,11 @@ function renderCompras() {
   const head = document.getElementById('compras-head');
   if (head) head.innerHTML = colunas.map(col => `<th>${col.titulo}</th>`).join('');
 
+  // Os data-labels alimentam os cards do celular: sem eles a célula mostra o
+  // valor sem dizer a que coluna pertence. uiEmptyState já devolve um <tr>.
   tbody.innerHTML = DB.compras.length
-    ? DB.compras.map((c, i) => `<tr>${colunas.map(col => `<td>${col.celula(c, i)}</td>`).join('')}</tr>`).join('')
-    : `<tr><td colspan="${colunas.length}">${uiEmptyState('Nenhuma Compra', 'Crie um pedido de material novo para acompanhar as entregas.', 'shopping_cart', 'Nova Compra', "openModal('modal-compra')")}</td></tr>`;
+    ? DB.compras.map((c, i) => `<tr>${colunas.map(col => `<td data-label="${col.titulo}">${col.celula(c, i)}</td>`).join('')}</tr>`).join('')
+    : uiEmptyState('Nenhuma Compra', 'Crie um pedido de material novo para acompanhar as entregas.', 'shopping_cart', 'Nova Compra', "openModal('modal-compra')");
 }
 
 /** Abre a galeria já filtrada pela obra da compra (evidência de recebimento). */

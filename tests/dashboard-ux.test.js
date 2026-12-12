@@ -94,13 +94,35 @@ describe('dashboard — shell do UX Pilot com escopo próprio', () => {
     }
   });
 
-  it('mantém o espaço do rótulo nos cards mobile (sem sobrepor o valor)', () => {
+  it('alinha rótulo e valor nos cards mobile usando flex estático', () => {
     // O padding base das telas claras usa :where() para ter especificidade
-    // baixa; assim o padding dos cards (.table-wrap td, 45% à esquerda)
-    // vence e o rótulo não cai em cima do valor.
+    // baixa; assim o padding dos cards (.table-wrap td) vence esta regra.
     expect(css).toContain(':where(.ux-light-page) tbody td { padding: 11px 14px; }');
     expect(css).not.toMatch(/\.ux-light-page tbody td\s*\{\s*padding:\s*11px 14px/);
-    expect(css).toContain('.table-wrap td { padding: 14px 16px 14px 45%;');
+    // O rótulo (::before) não usa position:absolute: no Chrome mobile o
+    // pseudo-elemento absoluto alternava com o valor durante o scroll.
+    expect(css).toContain('.table-wrap td {\n    display: flex; flex-wrap: wrap; align-items: baseline;');
+    const blocoRotulo = css.slice(
+      css.indexOf('.table-wrap td::before'),
+      css.indexOf('.table-wrap td::before') + 420
+    );
+    expect(blocoRotulo).toContain('content: attr(data-label);');
+    expect(blocoRotulo).toContain('position: static;');
+    expect(blocoRotulo).toContain('flex: 0 0 38%;');
+    expect(blocoRotulo).not.toContain('position: absolute;');
+    expect(css).not.toContain('padding: 14px 16px 14px 45%');
+    // Células sem rótulo não reservam a coluna da esquerda; células mescladas
+    // vazias (fim do subtotal) não viram uma linha fantasma do card.
+    expect(css).toContain('.table-wrap td:not([data-label])::before { content: none; display: none; }');
+    expect(css).toContain('.table-wrap td[colspan]::before { content: none; display: none; }');
+    expect(css).toContain('.table-wrap td[colspan]:empty { display: none; }');
+    // Só a última célula sem rótulo é rodapé de ações; a rotulada mantém o
+    // rótulo e não ganha o fundo de rodapé das telas claras.
+    expect(css).toContain('.table-wrap td:last-child:not([data-label]):not([colspan]) {');
+    expect(css).toContain('.ux-light-page .table-wrap td:last-child:not([data-label]):not([colspan]) { background: #F8FAFC; }');
+    // Cabeçalhos de grupo/subtotal alinham à esquerda; estados vazios, centro.
+    expect(css).toContain('.table-wrap tr.orc-subtotal td[colspan]');
+    expect(css).toContain('.table-wrap tr.empty-row td[colspan]');
   });
 });
 

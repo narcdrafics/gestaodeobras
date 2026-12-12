@@ -81,6 +81,21 @@ describe('HOJE — shell do UX Pilot com escopo próprio', () => {
     expect(css).toContain('.hj-presenca-resumo {');
   });
 
+  it('diferencia o resumo de presença da tabela detalhada', () => {
+    expect(html).toContain('<h2>Resumo de presença</h2>');
+    expect(html).not.toContain('Presança');
+    expect((html.match(/<h2>Presença por obra<\/h2>/g) || [])).toHaveLength(1);
+  });
+
+  it('reserva espaço para o WhatsApp flutuante no celular', () => {
+    expect(css).toContain('.app-shell-ux .ux-light-page.hoje-page { padding-bottom: 96px; }');
+    // O botão flutuante é global: todas as páginas ganham a folga inferior.
+    expect(css).toContain('.app-shell-ux .main { padding: 16px 12px 96px; }');
+    // Hoje já resolve largura/overflow dos cards na main; não regredir.
+    expect(css).toContain('.hoje-page .table-wrap { overflow-x: visible; }');
+    expect(css).toContain('.hoje-page .table-wrap table { min-width: 0; }');
+  });
+
   it('mantém todos os IDs contratuais e os handlers de data', () => {
     for (const trecho of [
       'id="hoje-data"', 'id="hoje-date-picker"', 'id="kpi-grid"', 'id="alerts-grid"',
