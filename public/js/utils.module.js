@@ -1777,6 +1777,42 @@ const autoBindTableLabels = function(tbody) {
 
 window.autoBindTableLabels = autoBindTableLabels;
 
+// Valida um campo obrigatório: marca o campo inline (is-invalid +
+// aria-invalid), foca nele e mostra o toast. Retorna true quando preenchido.
+// A marcação é só visual: não altera o valor, então não conta como alteração
+// no snapshot de descarte dos modais.
+const exigir = function(id, mensagem) {
+  const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+  if (!el) return true;
+  const valor = String(el.value == null ? '' : el.value).trim();
+  if (valor) {
+    el.classList.remove('is-invalid');
+    el.removeAttribute('aria-invalid');
+    return true;
+  }
+  el.classList.add('is-invalid');
+  el.setAttribute('aria-invalid', 'true');
+  try { el.focus(); } catch (e) {}
+  if (typeof toast === 'function') toast(mensagem || 'Preencha os campos obrigatórios.', 'error');
+  return false;
+};
+
+window.exigir = exigir;
+
+// Ao corrigir o campo, a marcação some. Input/change ainda vazio (ex.:
+// digitou e apagou) mantém o inválido até haver valor de verdade.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  const limparInvalidoCorrigido = function(e) {
+    const el = e && e.target;
+    if (!el || !el.classList || !el.classList.contains('is-invalid')) return;
+    if (!String(el.value == null ? '' : el.value).trim()) return;
+    el.classList.remove('is-invalid');
+    el.removeAttribute('aria-invalid');
+  };
+  document.addEventListener('input', limparInvalidoCorrigido, true);
+  document.addEventListener('change', limparInvalidoCorrigido, true);
+}
+
 const safeSetText = function(id, text) {
   const el = document.getElementById(id);
   if (el) el.textContent = text;

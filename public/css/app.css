@@ -487,6 +487,16 @@ tbody td { padding: 14px 20px; font-size: 14px; vertical-align: middle; }
   font-family: var(--font-main); width: 100%; transition: all 0.2s;
 }
 .form-control:focus { border-color: var(--accent); outline: none; }
+/* Validação inline (exigir): campo obrigatório vazio fica marcado até corrigir. */
+.form-control.is-invalid,
+.form-control[aria-invalid="true"],
+.ux-light-page .form-control.is-invalid,
+.ux-light-page .form-control[aria-invalid="true"],
+.ux-light-page .form-control.is-invalid:focus,
+.ux-light-page .form-control[aria-invalid="true"]:focus {
+  border-color: var(--red, #ef4444);
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.16);
+}
 select.form-control option { background: var(--bg2); }
 /* Textarea não pode herdar a altura fixa usada por inputs no tema claro. */
 textarea.form-control { height: auto; min-height: 76px; line-height: 1.5; resize: vertical; }
