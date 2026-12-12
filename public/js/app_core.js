@@ -2540,7 +2540,7 @@ async function saveAlmoco(keepOpen = false) {
     salvos++;
   }
 
-  closeModal('modal-almoco');
+  fecharModalSalvo('modal-almoco');
   await persistDB();
   if (typeof renderAlmocos === 'function') renderAlmocos();
   if (keepOpen) {
@@ -7184,6 +7184,102 @@ async function applySuperAdminTenant() {
   toast('Empresa ' + nome + ' carregada! Agora você pode salvar.', 'success');
 }
 
+// ==================== CONFIRMAÇÃO DE DESCARTE DE MODAIS ====================
+// Se a pessoa altera um formulário e tenta fechar sem salvar (x, Cancelar,
+// clique fora ou Esc), o app pergunta antes de descartar as alterações.
+// Modal intacto fecha direto; salvar fecha sem perguntar (fecharModalSalvo
+// renova o snapshot antes de fechar).
+let _modalAbertoId = null;
+let _snapshotModal = null;
+
+// Campos que não sao dados do formulário: seletor de empresa do master e
+// filtro de obra do lote não marcam o formulário como alterado.
+const CAMPOS_FORA_DO_SNAPSHOT = new Set(['sa-tenant-select', 'lote-obra-filtro']);
+
+// Chave estável do campo no snapshot. Checkboxes gerados em listas (presença
+// e almoço em massa, módulos/obras do usuario, itens do lote) não tem id nem
+// name: sem a chave por classe+valor eles colidiriam num único registro.
+function chaveDoCampoModal(el) {
+  if (el.id) return el.id;
+  if (el.type === 'checkbox') return 'chk:' + el.className + ':' + el.value;
+  if (el.name) return el.name;
+  return null;
+}
+
+// Valor comparável do campo: checkbox guarda o estado marcado; select
+// múltiplo guarda todas as seleções; dinheiro compara o número, para a
+// formatação pt-BR automática ao sair do campo não contar como alteracao.
+function valorDoCampoModal(el) {
+  if (el.type === 'checkbox') return el.checked ? '1' : '0';
+  if (el.tagName === 'SELECT' && el.multiple) {
+    return Array.from(el.selectedOptions || []).map(o => o.value).join(',');
+  }
+  if (el.dataset && el.dataset.money === '1' && typeof parseMoney === 'function') {
+    return String(parseMoney(el.value));
+  }
+  return String(el.value == null ? '' : el.value);
+}
+
+function capturarSnapshotModal(m) {
+  const snap = {};
+  const radios = {};
+  m.querySelectorAll('input, select, textarea').forEach(el => {
+    // Oculto, somente leitura e desabilitado não sao editaveis pela pessoa:
+    // totais calculados e codigos automaticos não marcam o formulário.
+    if (el.type === 'hidden' || el.readOnly || el.disabled) return;
+    if (CAMPOS_FORA_DO_SNAPSHOT.has(el.id)) return;
+    if (el.type === 'radio') {
+      if (!el.name) return;
+      if (!radios[el.name]) radios[el.name] = {};
+      radios[el.name][el.value] = !!el.checked;
+      return;
+    }
+    const chave = chaveDoCampoModal(el);
+    if (chave) snap[chave] = valorDoCampoModal(el);
+  });
+  Object.keys(radios).forEach(nome => { snap['radio:' + nome] = radios[nome]; });
+  _snapshotModal = snap;
+}
+
+function modalEstaMudado() {
+  const m = document.getElementById('modal-content');
+  if (!m || !_snapshotModal) return false;
+  let mudou = false;
+  m.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.type === 'hidden') return;
+    if (el.type === 'radio') {
+      const grupo = el.name ? _snapshotModal['radio:' + el.name] : null;
+      if (grupo && String(grupo[el.value] ? '1' : '0') !== String(el.checked ? '1' : '0')) mudou = true;
+      return;
+    }
+    const chave = chaveDoCampoModal(el);
+    if (chave && chave in _snapshotModal && valorDoCampoModal(el) !== String(_snapshotModal[chave])) mudou = true;
+  });
+  return mudou;
+}
+
+// Fecha depois de salvar/aplicar a ação: renova o snapshot antes do close
+// para a checagem não perguntar "Descartar?" sobre dados já gravados.
+function fecharModalSalvo(id) {
+  const conteudo = document.getElementById('modal-content');
+  if (conteudo) capturarSnapshotModal(conteudo);
+  closeModal(id);
+}
+window.fecharModalSalvo = fecharModalSalvo;
+
+// Esc fecha o modal pelo mesmo caminho do ×/Cancelar (com a confirmação).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const overlay = document.getElementById('modal-container');
+  if (!overlay || !overlay.classList.contains('open') || !_modalAbertoId) return;
+  // Galeria/lightbox por cima do modal: o Esc fecha eles, nao o formulario.
+  if (window._medicaoGallery) return;
+  const lightbox = document.getElementById('lightbox-container');
+  if (lightbox && lightbox.classList.contains('open')) return;
+  e.preventDefault();
+  closeModal(_modalAbertoId);
+});
+
 async function openModal(id) {
   const modalContainer = document.getElementById('modal-container');
   const modalContent = document.getElementById('modal-content');
@@ -7358,10 +7454,24 @@ async function openModal(id) {
       toggleUsrObras();
     }
   }
+  _modalAbertoId = id;
+  setTimeout(() => {
+    const container = document.getElementById('modal-container');
+    if (_modalAbertoId === id && container && container.classList.contains('open')) {
+      capturarSnapshotModal(modalContent);
+    }
+  }, 0);
 }
 
 function closeModal(id) {
+  // Pergunta antes de fechar com alterações não salvas: "Cancelar" no
+  // confirm mantem o modal aberto com os dados digitados.
+  if (id && modalEstaMudado()) {
+    if (!confirm('Descartar as alterações?\n\nOK = descartar\nCancelar = continuar editando')) return;
+  }
   document.getElementById('modal-container').classList.remove('open');
+  _modalAbertoId = null;
+  _snapshotModal = null;
   const editIdx = document.getElementById('usr-edit-idx');
   if (id === 'modal-usuario' && editIdx) editIdx.value = '-1';
   const alEditIdx = document.getElementById('al-edit-idx');
@@ -7630,7 +7740,7 @@ async function saveObra() {
     DB.obras.push(data);
     toast('Obra cadastrada!');
   }
-  closeModal('modal-obra'); await persistDB(); renderObras(); renderDashboard();
+  fecharModalSalvo('modal-obra'); await persistDB(); renderObras(); renderDashboard();
   if (typeof document !== 'undefined' && document.getElementById('page-obra-detalhe')) renderObraDetalhe();
 }
 
@@ -7707,7 +7817,7 @@ async function saveTrabalhador() {
     }
     const desviado = await window.desviarParaAprovacao('trabalhador_add', { trabalhador: data },
       `Incluir trabalhador ${data.nome || cod} (${cod})`);
-    if (desviado) { closeModal('modal-trabalhador'); return; }
+    if (desviado) { fecharModalSalvo('modal-trabalhador'); return; }
   }
 
   if (editIdx >= 0 && DB.trabalhadores[editIdx]) {
@@ -7807,7 +7917,7 @@ async function saveTrabalhador() {
     toast('Novo trabalhador cadastrado!');
   }
 
-  closeModal('modal-trabalhador');
+  fecharModalSalvo('modal-trabalhador');
 
   // Atualizações Globais na UI (antes do sync para UX mais rápida)
   if (typeof renderTrabalhadores === 'function') renderTrabalhadores();
@@ -8032,7 +8142,7 @@ async function savePresenca(keepOpen = false) {
     document.getElementById('pr-edit-idx').value = '-1';
     togglePresenca();
   } else {
-    closeModal('modal-presenca');
+    fecharModalSalvo('modal-presenca');
   }
 
   try {
@@ -8514,7 +8624,7 @@ window.processLotePgto = async function () {
   });
 
   toast(`${cks.length} pagamentos realizados com sucesso!`);
-  closeModal('modal-lote');
+  fecharModalSalvo('modal-lote');
   await persistDB();
 
   renderPresenca();
@@ -8553,7 +8663,7 @@ async function saveTarefa() {
     DB.tarefas.push(data);
     toast('Tarefa criada!');
   }
-  closeModal('modal-tarefa'); await persistDB(); renderTarefas();
+  fecharModalSalvo('modal-tarefa'); await persistDB(); renderTarefas();
 }
 
 async function editTarefa(idx) {
@@ -8621,7 +8731,7 @@ async function saveEstoque() {
     DB.estoque.push(data);
     toast('Item de estoque cadastrado!');
   }
-  closeModal('modal-estoque'); await persistDB(); renderEstoque();
+  fecharModalSalvo('modal-estoque'); await persistDB(); renderEstoque();
 }
 
 async function editEstoque(idx) {
@@ -8728,7 +8838,7 @@ async function saveMovEstoque() {
     }
   }
 
-  closeModal('modal-movest'); await persistDB(); renderMovEstoque(); renderEstoque();
+  fecharModalSalvo('modal-movest'); await persistDB(); renderMovEstoque(); renderEstoque();
 }
 
 async function editMovEstoque(idx) {
@@ -8813,7 +8923,7 @@ async function saveCompra() {
     const desviado = await window.desviarParaAprovacao('compra_criacao', {
       compra: { ...publicas, id: data.num || undefined }
     }, `Compra ${data.mat} (${data.qtd} ${data.unid || ''})`);
-    if (desviado) { closeModal('modal-compra'); return; }
+    if (desviado) { fecharModalSalvo('modal-compra'); return; }
   }
 
   // Admin/comprador: registro público sem dados comerciais; os campos
@@ -8829,7 +8939,7 @@ async function saveCompra() {
     DB.compras.push(publica);
     toast('Compra registrada!');
   }
-  closeModal('modal-compra');
+  fecharModalSalvo('modal-compra');
   await persistDB();
   if (typeof window.salvarDadosComerciais === 'function') {
     await window.salvarDadosComerciais(id, data);
@@ -8958,7 +9068,7 @@ async function saveFinanceiro() {
         ...(editIdx >= 0 ? { indice: editIdx } : {})
       }, `${data.desc || 'Lançamento'} — ${data.obra}`);
     }
-    if (desviado) { closeModal('modal-financeiro'); return; }
+    if (desviado) { fecharModalSalvo('modal-financeiro'); return; }
   }
 
   if (editIdx >= 0) {
@@ -8982,7 +9092,7 @@ async function saveFinanceiro() {
     }
     toast(tmsg);
   }
-  closeModal('modal-financeiro'); await persistDB(); renderFinanceiro(); renderDashboard();
+  fecharModalSalvo('modal-financeiro'); await persistDB(); renderFinanceiro(); renderDashboard();
 }
 
 async function editFinanceiro(idx) {
@@ -9070,7 +9180,7 @@ async function saveOrcamento() {
       ...(editIdx >= 0 ? { indice: editIdx } : { criar: true }),
       item: data
     }, `Orçamento — ${data.desc || data.id || ''} (${data.obra})`);
-    if (desviado) { closeModal('modal-orcamento'); return; }
+    if (desviado) { fecharModalSalvo('modal-orcamento'); return; }
   }
 
   if (editIdx >= 0) {
@@ -9080,7 +9190,7 @@ async function saveOrcamento() {
     DB.orcamento.push(data);
     toast('Serviço de orçamento salvo!');
   }
-  closeModal('modal-orcamento'); await persistDB(); renderOrcamento();
+  fecharModalSalvo('modal-orcamento'); await persistDB(); renderOrcamento();
 }
 
 async function editOrcamento(idx) {
@@ -9196,7 +9306,7 @@ async function saveMedicao() {
       item
     }, `Medição — ${data.servico || data.obra} (${data.semana})`);
     if (desviado) {
-      closeModal('modal-medicao');
+      fecharModalSalvo('modal-medicao');
       window._medicaoPhotos = [];
       return;
     }
@@ -9210,7 +9320,7 @@ async function saveMedicao() {
     toast('Medição registrada!');
   }
 
-  closeModal('modal-medicao');
+  fecharModalSalvo('modal-medicao');
   window._medicaoPhotos = [];
   await persistDB();
   if (typeof renderMedicao === 'function') renderMedicao();
@@ -9401,7 +9511,7 @@ async function saveUsuario() {
     if (btnSalvar) { btnSalvar.disabled = false; btnSalvar.textContent = textoBotao; }
     DB.usuarios[editIdx] = { email, name, role, ...escopoObras, ...(modulosRh ? { modulosPermitidos: modulosRh } : {}) };
     toast('Permissões de Usuário atualizadas!');
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     renderAdmin();
     persistDB();
     return;
@@ -9449,10 +9559,10 @@ async function saveUsuario() {
     abrirModalCredenciaisUsuario(credencial, name);
   } else if (credencial && credencial.contaExistente) {
     // Conta já existia no Firebase Auth: a senha atual foi preservada.
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     toast('Convite salvo. Este e-mail já possui conta; o usuário deve usar a senha atual.', 'success');
   } else {
-    closeModal('modal-usuario');
+    fecharModalSalvo('modal-usuario');
     toast('Convite salvo. Não foi possível gerar a senha automática; o usuário poderá criar a senha no primeiro acesso.', 'warning');
   }
 }
@@ -9580,7 +9690,7 @@ window.onclick = function (e) {
       cancelPixPayment();
       return;
     }
-    closeModal(); // Fecha qualquer modal que estiver aberto se clicar fora
+    closeModal(_modalAbertoId); // Fecha qualquer modal que estiver aberto se clicar fora
   }
 };
 

@@ -51,7 +51,7 @@ function carregarSavePresenca({ DB, modo, checks = [], editIdx = '-1', trab = ''
   const fabrica = new Function(
     'window', 'document', 'DB', 'toast', 'fmtDate', 'persistDB', 'obraNoEscopoAtual',
     'codigosObraSimples', 'parseEditIdx', 'closeModal', 'renderPresenca', 'renderFinanceiro',
-    'renderDashboard', 'calcCustoPresenca',
+    'renderDashboard', 'calcCustoPresenca', 'fecharModalSalvo',
     codigoSave + '\nreturn { savePresenca };'
   );
   const api = fabrica(
@@ -71,7 +71,8 @@ function carregarSavePresenca({ DB, modo, checks = [], editIdx = '-1', trab = ''
     () => {},
     () => {},
     () => {},
-    calcCustoPresenca
+    calcCustoPresenca,
+    () => {}
   );
   return { savePresenca: api.savePresenca, toasts };
 }

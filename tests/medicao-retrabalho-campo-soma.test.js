@@ -44,7 +44,7 @@ function carregarSaveMedicao({ DB, campos = {} }) {
   const fakeWindow = {};
   const fabrica = new Function(
     'window', 'document', 'DB', 'toast', 'parseEditIdx', 'medicaoLinhaOrcamento',
-    'closeModal', 'persistDB', 'renderMedicao', 'renderFinanceiro', 'renderDashboard', 'renderFotos',
+    'closeModal', 'persistDB', 'renderMedicao', 'renderFinanceiro', 'renderDashboard', 'renderFotos', 'fecharModalSalvo',
     codigoSave + '\nreturn { saveMedicao };'
   );
   const api = fabrica(
@@ -56,6 +56,7 @@ function carregarSaveMedicao({ DB, campos = {} }) {
     () => null,
     () => {},
     async () => {},
+    () => {},
     () => {},
     () => {},
     () => {},
