@@ -137,6 +137,12 @@ const parseMoney = (v) => {
 
 window.parseMoney = parseMoney;
 
+const formatMoneyBR = (v) => {
+  const n = parseMoney(v);
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+window.formatMoneyBR = formatMoneyBR;
+
 const normalizePgtoStatus = (status) => {
   const s = normalizeText(status);
   if (s === 'pago' || s === 'quitado') return 'Pago';

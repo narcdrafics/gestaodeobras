@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseMoney, formatMoneyBR } from './utils_wrapper.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const appSrc = fs.readFileSync(path.join(root, 'public/js/app_core.js'), 'utf8');
@@ -52,10 +53,10 @@ function carregar({ valores = {}, semVtotal = false } = {}) {
   };
   const fakeWindow = {};
   const fabrica = new Function(
-    'window', 'document',
+    'window', 'document', 'parseMoney', 'formatMoneyBR',
     codigoParcial + '\n' + codigoAlmoco + '\nreturn { calcParcial: window.calcParcial, toggleAlmocoParcial: window.toggleAlmocoParcial, calcAlmocoTotal };'
   );
-  const api = fabrica(fakeWindow, document);
+  const api = fabrica(fakeWindow, document, parseMoney, formatMoneyBR);
   return { ...api, el };
 }
 
@@ -118,12 +119,12 @@ describe("calcParcial('al') — Falta Pagar do almoço parcial", () => {
     const { calcAlmocoTotal, el } = carregar();
     // estado inicial: total 200, pago 80
     calcAlmocoTotal();
-    expect(el('al-vtotal').value).toBe('200.00');
+    expect(el('al-vtotal').value).toBe('200,00');
     expect(el('al-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 120,00');
     // muda a quantidade: total passa a 15 × 20 = 300
     el('al-qtd').value = '15';
     calcAlmocoTotal();
-    expect(el('al-vtotal').value).toBe('300.00');
+    expect(el('al-vtotal').value).toBe('300,00');
     expect(el('al-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 220,00');
   });
 
@@ -131,7 +132,7 @@ describe("calcParcial('al') — Falta Pagar do almoço parcial", () => {
     const { toggleAlmocoParcial, el } = carregar({ valores: { 'al-status': 'Pago', 'al-valpago': '0' } });
     toggleAlmocoParcial();
     // Pago -> valpago vira o total; grupo e mensagem ficam escondidos
-    expect(el('al-valpago').value).toBe('200.00');
+    expect(el('al-valpago').value).toBe('200,00');
     expect(el('al-parcial-grp').style.display).toBe('none');
     expect(el('al-parcial-msg').style.display).toBe('none');
   });
