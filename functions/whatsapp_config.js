@@ -353,10 +353,124 @@ async function acaoTestar({ db }, dados, chamador) {
   };
 }
 
+// ==================== VÍNCULO NÚMERO ↔ USUÁRIO ====================
+// É o vínculo em `users/<email>.whatsappId` que faz o bot herdar o papel do
+// usuário (admin, engenheiro, RH...). Sem ele, o número cai na allowlist da
+// empresa e o bot recusa lançamentos por falta de autoridade.
+
+function chaveEmail(email) {
+  return String(email || '').trim().toLowerCase().replace(/\./g, ',');
+}
+
+function emailDeChave(chave) {
+  return String(chave || '').replace(/,/g, '.');
+}
+
+async function acaoListarVinculos({ db }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  const snap = await db.ref('users').once('value');
+  const users = (snap && typeof snap.val === 'function' ? snap.val() : null) || {};
+  const vinculos = [];
+  for (const [chave, user] of Object.entries(users)) {
+    if (!user || String(user.tenantId || '') !== tenantId) continue;
+    const numero = normalizarTelefone(user.whatsappId || user.telefone);
+    if (!numero) continue;
+    vinculos.push({
+      email: emailDeChave(chave),
+      nome: user.nome || user.name || '',
+      numero,
+      formatado: formatarTelefone(numero)
+    });
+  }
+  return { ok: true, tenantId, vinculos };
+}
+
+async function acaoVincular({ db, auth }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  await carregarTenant(db, tenantId);
+
+  const email = String(dados.email || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) {
+    throw erro(400, 'email_invalido', 'Informe o e-mail do usuário.');
+  }
+  const chave = chaveEmail(email);
+  const snap = await db.ref(`users/${chave}`).once('value');
+  const user = (snap && typeof snap.val === 'function' ? snap.val() : null) || null;
+
+  // O passaporte `users/<email>` pode não existir (contas antigas vivem só em
+  // `profiles/<uid>`). Resolve o uid pelo Auth e trata o perfil como fonte.
+  let uid = String((user && user.uid) || '');
+  if (!uid && auth && typeof auth.getUserByEmail === 'function') {
+    const registro = await auth.getUserByEmail(email).catch(() => null);
+    uid = String((registro && registro.uid) || '');
+  }
+  if (!uid && !user) {
+    throw erro(404, 'usuario_nao_encontrado', 'Usuário não encontrado no sistema de acesso.');
+  }
+  const perfilSnap = uid ? await db.ref(`profiles/${uid}`).once('value') : null;
+  const perfil = (perfilSnap && typeof perfilSnap.val === 'function' ? perfilSnap.val() : null) || {};
+
+  const tenantDoUsuario = String(perfil.tenantId || (user && user.tenantId) || '');
+  if (tenantDoUsuario && tenantDoUsuario !== tenantId) {
+    throw erro(403, 'tenant_invalido', 'Este usuário pertence a outra empresa.');
+  }
+
+  // O papel gravado no passaporte é o que o bot herda. Um admin de empresa
+  // não pode vincular um número a uma conta super_admin (nem gravar esse
+  // papel no passaporte dela): vínculo de super_admin é só do master.
+  const papel = perfil.role || (user && user.role) || null;
+  if (papel === 'super_admin' && !(chamador && chamador.ehMaster)) {
+    throw erro(403, 'sem_permissao', 'Somente o administrador geral pode vincular número a uma conta super_admin.');
+  }
+
+  const bruto = String(dados.telefone == null ? '' : dados.telefone).trim();
+  const numero = bruto ? normalizarTelefone(bruto) : '';
+  if (bruto && !numero) {
+    throw erro(400, 'telefone_invalido', 'Use DDD + número (ex.: 98 98526-2006).');
+  }
+
+  if (numero) {
+    const { usuarios, tenants } = await carregarMapas(db);
+    if (conflitoDoNumero(numero, tenantId, usuarios, tenants)) {
+      throw erro(409, 'numero_de_outra_empresa', `O número ${formatarTelefone(numero)} já está vinculado a outra empresa.`);
+    }
+    const mesmoTenant = (usuarios.get(numero) || [])
+      .find((u) => u.tenantId === tenantId && u.email !== chave);
+    if (mesmoTenant) {
+      throw erro(409, 'numero_em_uso', `O número ${formatarTelefone(numero)} já está vinculado a ${emailDeChave(mesmoTenant.email)}.`);
+    }
+  }
+
+  // Cria/atualiza o passaporte global: é dele que o webhook lê o número e o papel.
+  await db.ref(`users/${chave}`).update({
+    uid: uid || null,
+    tenantId,
+    role: papel,
+    nome: perfil.name || (user && user.nome) || '',
+    // Usuário desativado no perfil não ganha acesso ao bot por um passaporte
+    // recém-criado sem status (o webhook barra por `users/<email>.status`).
+    ...(perfil.status ? { status: perfil.status } : {}),
+    whatsappId: numero || null
+  });
+  if (uid) {
+    try { await db.ref(`profiles/${uid}`).update({ whatsappId: numero || null }); } catch (_) { /* espelho best effort */ }
+  }
+
+  return {
+    ok: true,
+    tenantId,
+    email,
+    numero,
+    formatado: numero ? formatarTelefone(numero) : ''
+  };
+}
+
 const acoesWhatsapp = {
   whatsapp_listar: acaoListar,
   whatsapp_salvar: acaoSalvar,
-  whatsapp_testar: acaoTestar
+  whatsapp_testar: acaoTestar,
+  whatsapp_vinculos: acaoListarVinculos,
+  whatsapp_vincular: acaoVincular
 };
 
 module.exports = {
