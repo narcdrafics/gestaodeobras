@@ -1,0 +1,36 @@
+<div class="modal-header">
+  <span class="modal-title"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">cancel</span> Cancelar assinatura</span>
+  <button class="modal-close" onclick="closeModal('modal-cancelar-assinatura')"><span class="material-symbols-outlined md-18">close</span></button>
+</div>
+
+<div id="cancel-corpo" style="padding:20px 22px;">
+  <p id="cancel-resumo" style="font-size:13px; color:var(--text2); line-height:1.6; margin:0 0 14px;"></p>
+
+  <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:8px;">Qual o motivo do cancelamento?</div>
+  <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+    <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+      <input type="radio" name="cancel-motivo" value="preco"> Está caro para o meu momento
+    </label>
+    <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+      <input type="radio" name="cancel-motivo" value="nao_uso"> Não estou usando
+    </label>
+    <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+      <input type="radio" name="cancel-motivo" value="falta_recurso"> Falta um recurso que eu preciso
+    </label>
+    <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+      <input type="radio" name="cancel-motivo" value="outro"> Outro motivo
+    </label>
+  </div>
+
+  <label class="form-label" for="cancel-texto">Quer contar mais? (opcional)</label>
+  <textarea id="cancel-texto" class="form-control" rows="3" maxlength="500" placeholder="Ex.: a obra parou, achei caro, faltou tal relatório..." style="margin-bottom:14px;"></textarea>
+
+  <div id="cancel-oferta" style="display:none; background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:12px; font-size:13px; line-height:1.6; color:var(--text2); margin-bottom:14px;"></div>
+
+  <p style="font-size:11px; color:var(--text3); line-height:1.5; margin:0;">Sem multa e sem labirinto: ao continuar, mostramos como concluir o cancelamento na Kiwify ou pelo suporte.</p>
+</div>
+
+<div class="modal-footer">
+  <button class="btn btn-secondary" onclick="closeModal('modal-cancelar-assinatura')">Voltar</button>
+  <button class="btn btn-danger" onclick="continuarCancelamentoAssinatura()">Continuar para cancelar</button>
+</div>
