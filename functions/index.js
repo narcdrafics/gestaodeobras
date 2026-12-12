@@ -16,6 +16,7 @@ const crypto = require('crypto');
 
 const { detectarEtapas, detectarPrioridade } = require('./whatsapp/obra-etapas');
 const { identificarObraNoTexto } = require('./whatsapp/obra-texto');
+const { perguntarObra, resolverEscolhaObra, obrasNoEscopo } = require('./whatsapp/obra-pendente');
 const {
   detectarAcaoPendente,
   chaveRemetente,
@@ -322,7 +323,19 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     let dados = null;
     let usarGPT = true;
 
-    if (isTextoCurto) {
+    // Continuação de "em qual obra?": a resposta com número/nome retoma o
+    // comando original (tarefa/ponto) já com a obra escolhida, sem passar
+    // pela detecção local nem pelo GPT. CONFIRMAR/EDITAR/CANCELAR do
+    // rascunho foram resolvidos acima; CANCELAR aqui cancela a pergunta.
+    const pendente = await resolverEscolhaObra({ db, tenantId, from, txt });
+    if (pendente) {
+      if (pendente.cancelado) { await responder(phoneId, 'Ok, cancelei o lançamento.'); return; }
+      if (pendente.aviso) { await responder(phoneId, pendente.aviso); return; }
+      dados = pendente.dados;
+      usarGPT = false;
+    }
+
+    if (isTextoCurto && !dados) {
       const matchTarefa = txt.replace(/^(TAREFA| TAREFAS?)\s*-?\s*/i, '').trim();
       const matchPonto = txt
         .replace(/^(PONTO|PRESENÇA|ENTRADA|SAÍDA|FALTA)\s*/i, '')
@@ -430,6 +443,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       console.log(`🔍 Detecção local:`, JSON.stringify(dados));
     }
 
+    let obrasAtivasDaBusca = [];
     const buscarObra = async () => {
       const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome || dados.trabalhador?.obra_nome;
 
@@ -442,6 +456,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const listaAtivas = listaObras.filter(o => o && (
         ['ativa', 'em andamento', 'planejada', 'execucao'].includes(norm(o.status))
       ));
+      obrasAtivasDaBusca = listaAtivas;
 
       // Sem obra na mensagem: assume a única obra ativa; com várias, pede o nome.
       if (!nomeOuId || nomeOuId === 'nao_informada') {
@@ -478,12 +493,32 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       return melhorMatch(nomeOuId, listaAtivas, o => o.nome, 0.3);
     };
 
+    // Obra não identificada em tarefa/ponto: com mais de uma ativa, pergunta
+    // qual é (lista no escopo de quem lança) e retoma o comando na resposta;
+    // sem pergunta possível, mantém o erro orientando a sintaxe. O gate de
+    // escrita roda antes de listar obras para não expor nomes a papel sem
+    // autoridade; na retomada, o handler revalida o gate com a obra escolhida.
+    async function tratarObraNaoIdentificada(motivo, instrucao) {
+      const noEscopo = obrasNoEscopo(obrasAtivasDaBusca, user);
+      if (obrasAtivasDaBusca.length > 1 && noEscopo.length > 0) {
+        const gatePrevio = await podeRegistrarEscrita(db, tenantId, user, null);
+        if (!gatePrevio.ok) {
+          await responder(phoneId, '⚠️ A ação foi bloqueada pelo segurança do bot. Fale com o administrador.');
+          return;
+        }
+        const pergunta = await perguntarObra({ db, tenantId, from, dados, obras: noEscopo });
+        await responder(phoneId, pergunta);
+        return;
+      }
+      await responder(phoneId, `${motivo}\n${instrucao}`);
+    }
+
     if (dados.intencao === 'criar_tarefa') {
       const obraMatch = await buscarObra();
       if (!obraMatch) {
         const alvo = dados.tarefa?.obra_nome;
         const motivo = alvo ? `Obra "${alvo}" não encontrada.` : 'Não identifiquei a obra.';
-        await responder(phoneId, `${motivo}\nEnvie: TAREFA <Obra> - <descrição>`);
+        await tratarObraNaoIdentificada(motivo, 'Envie: TAREFA <Obra> - <descrição>');
         return;
       }
       const gateEscrita = await podeRegistrarEscrita(db, tenantId, user, obraMatch?.cod);
@@ -566,7 +601,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       if (!obraMatch) {
         const alvo = dados.ponto?.obra_nome;
         const motivo = alvo ? `Obra "${alvo}" não identificada.` : 'Não identifiquei a obra.';
-        await responder(phoneId, `${motivo}\nEnvie: PONTO <Obra> - <nome> Presente`);
+        await tratarObraNaoIdentificada(motivo, 'Envie: PONTO <Obra> - <nome> Presente');
         return;
       }
       const gateEscrita = await podeRegistrarEscrita(db, tenantId, user, obraMatch?.cod);
