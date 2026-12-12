@@ -115,7 +115,7 @@ describe('tabelas no celular — padrão de scroll horizontal', () => {
   });
 
   it('a última coluna do card permite quebra de linha (botões não são cortados)', () => {
-    expect(css).toMatch(/\.table-wrap\s+td:last-child\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(css).toMatch(/\.table-wrap\s+td:last-child:not\(\[data-label\]\):not\(\[colspan\]\)\s*\{[^}]*flex-wrap:\s*wrap/);
   });
 });
 
