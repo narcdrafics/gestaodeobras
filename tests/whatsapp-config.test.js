@@ -3,6 +3,7 @@
 // cadastro ainda não está pronto para uso (plano, trial ou atividade inbound).
 import { describe, it, expect } from 'vitest';
 import { acoesWhatsapp, formatarTelefone } from '../functions/whatsapp_config.js';
+import { autorizarRemetente } from '../functions/whatsapp_auth.js';
 
 const AGORA = Date.now();
 
@@ -371,5 +372,69 @@ describe('WhatsApp — vínculo número ↔ usuário', () => {
     await expect(
       acoesWhatsapp.whatsapp_vincular({ db }, { email: 'admin@alpha.com', telefone: '11999999999' }, CHAMADOR)
     ).rejects.toMatchObject({ status: 409, code: 'numero_de_outra_empresa' });
+  });
+
+  it('recusa vincular número a conta super_admin sendo admin da empresa', async () => {
+    const db = criarDb(estadoBase({
+      profiles: { u10: { email: 'chefe@geral.com', role: 'super_admin', name: 'Chefe' } }
+    }));
+    const auth = { getUserByEmail: async () => ({ uid: 'u10' }) };
+
+    await expect(
+      acoesWhatsapp.whatsapp_vincular({ db, auth }, { email: 'chefe@geral.com', telefone: '11999999999' }, CHAMADOR)
+    ).rejects.toMatchObject({ status: 403, code: 'sem_permissao' });
+    expect(db.dados.users['chefe@geral,com']).toBeUndefined();
+  });
+
+  it('master vincula número a conta super_admin sem empresa no perfil', async () => {
+    const db = criarDb(estadoBase({
+      profiles: { u10: { email: 'chefe@geral.com', role: 'super_admin', name: 'Chefe' } }
+    }));
+    const auth = { getUserByEmail: async () => ({ uid: 'u10' }) };
+    const master = { ehMaster: true, tenantId: null, email: 'master@geral.com' };
+
+    const dados = await acoesWhatsapp.whatsapp_vincular(
+      { db, auth }, { tenantId: 'alpha', email: 'chefe@geral.com', telefone: '11999999999' }, master
+    );
+
+    expect(dados.ok).toBe(true);
+    expect(db.dados.users['chefe@geral,com']).toMatchObject({
+      tenantId: 'alpha', role: 'super_admin', whatsappId: '11999999999'
+    });
+  });
+
+  it('passaporte criado herda o status desativado do perfil', async () => {
+    const db = criarDb(estadoBase({
+      profiles: { u11: { email: 'fora@alpha.com', tenantId: 'alpha', role: 'rh', status: 'desativado' } }
+    }));
+    const auth = { getUserByEmail: async () => ({ uid: 'u11' }) };
+
+    await acoesWhatsapp.whatsapp_vincular(
+      { db, auth }, { email: 'fora@alpha.com', telefone: '11999999999' }, CHAMADOR
+    );
+
+    expect(db.dados.users['fora@alpha,com'].status).toBe('desativado');
+  });
+
+  it('vínculo faz o bot resolver o remetente; desvincular volta a recusar', async () => {
+    const db = criarDb(estadoBase({
+      users: { 'admin@alpha,com': { tenantId: 'alpha', uid: 'u1', role: 'admin' } }
+    }));
+
+    const antes = await autorizarRemetente(db, { from: '5511999999999' });
+    expect(antes).toMatchObject({ ok: false, motivo: 'numero_nao_autorizado' });
+
+    await acoesWhatsapp.whatsapp_vincular(
+      { db }, { email: 'admin@alpha.com', telefone: '11999999999' }, CHAMADOR
+    );
+    const vinculado = await autorizarRemetente(db, { from: '5511999999999' });
+    expect(vinculado).toMatchObject({ ok: true, tenantId: 'alpha', origem: 'users' });
+    expect(vinculado.user.role).toBe('admin');
+
+    await acoesWhatsapp.whatsapp_vincular(
+      { db }, { email: 'admin@alpha.com', telefone: '' }, CHAMADOR
+    );
+    const depois = await autorizarRemetente(db, { from: '5511999999999' });
+    expect(depois).toMatchObject({ ok: false, motivo: 'numero_nao_autorizado' });
   });
 });

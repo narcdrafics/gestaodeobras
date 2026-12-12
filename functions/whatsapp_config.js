@@ -415,6 +415,14 @@ async function acaoVincular({ db, auth }, dados, chamador) {
     throw erro(403, 'tenant_invalido', 'Este usuário pertence a outra empresa.');
   }
 
+  // O papel gravado no passaporte é o que o bot herda. Um admin de empresa
+  // não pode vincular um número a uma conta super_admin (nem gravar esse
+  // papel no passaporte dela): vínculo de super_admin é só do master.
+  const papel = perfil.role || (user && user.role) || null;
+  if (papel === 'super_admin' && !(chamador && chamador.ehMaster)) {
+    throw erro(403, 'sem_permissao', 'Somente o administrador geral pode vincular número a uma conta super_admin.');
+  }
+
   const bruto = String(dados.telefone == null ? '' : dados.telefone).trim();
   const numero = bruto ? normalizarTelefone(bruto) : '';
   if (bruto && !numero) {
@@ -437,8 +445,11 @@ async function acaoVincular({ db, auth }, dados, chamador) {
   await db.ref(`users/${chave}`).update({
     uid: uid || null,
     tenantId,
-    role: perfil.role || (user && user.role) || null,
+    role: papel,
     nome: perfil.name || (user && user.nome) || '',
+    // Usuário desativado no perfil não ganha acesso ao bot por um passaporte
+    // recém-criado sem status (o webhook barra por `users/<email>.status`).
+    ...(perfil.status ? { status: perfil.status } : {}),
     whatsappId: numero || null
   });
   if (uid) {
