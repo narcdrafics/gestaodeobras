@@ -204,7 +204,7 @@ function carregarSavePresenca({ DB, campos = {} }) {
   };
   const fakeWindow = { trabNaObra: () => true };
   const fabrica = new Function(
-    'window', 'document', 'DB', 'toast', 'persistDB', 'renderPresenca', 'renderFinanceiro', 'renderDashboard', 'obraNoEscopoAtual', 'parseEditIdx', 'calcCustoPresenca', 'closeModal', 'parseMoney', 'formatMoneyBR',
+    'window', 'document', 'DB', 'toast', 'persistDB', 'renderPresenca', 'renderFinanceiro', 'renderDashboard', 'obraNoEscopoAtual', 'parseEditIdx', 'calcCustoPresenca', 'closeModal', 'parseMoney', 'formatMoneyBR', 'fecharModalSalvo',
     codigoSavePresenca + '\nreturn { savePresenca };'
   );
   const api = fabrica(
@@ -216,7 +216,8 @@ function carregarSavePresenca({ DB, campos = {} }) {
     () => 0,
     () => {},
     parseMoney,
-    formatMoneyBR
+    formatMoneyBR,
+    () => {}
   );
   return { savePresenca: api.savePresenca, toasts };
 }
@@ -307,7 +308,7 @@ function carregarSaveAlmoco({ DB, campos = {} }) {
   };
   const fakeWindow = {};
   const fabrica = new Function(
-    'window', 'document', 'DB', 'toast', 'persistDB', 'renderAlmocos', 'obraNoEscopoAtual', 'parseEditIdx', 'closeModal', 'parseMoney', 'formatMoneyBR',
+    'window', 'document', 'DB', 'toast', 'persistDB', 'renderAlmocos', 'obraNoEscopoAtual', 'parseEditIdx', 'closeModal', 'parseMoney', 'formatMoneyBR', 'fecharModalSalvo',
     codigoSaveAlmoco + '\nreturn { saveAlmoco };'
   );
   const api = fabrica(
@@ -318,7 +319,8 @@ function carregarSaveAlmoco({ DB, campos = {} }) {
     (v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : -1; },
     () => {},
     parseMoney,
-    formatMoneyBR
+    formatMoneyBR,
+    () => {}
   );
   return { saveAlmoco: api.saveAlmoco, toasts };
 }
@@ -385,14 +387,14 @@ function carregarSaveMedicao({ DB, campos = {} }) {
   const fakeWindow = {};
   const fabrica = new Function(
     'window', 'document', 'DB', 'toast', 'parseEditIdx', 'medicaoLinhaOrcamento',
-    'closeModal', 'persistDB', 'renderMedicao', 'renderFinanceiro', 'renderDashboard', 'renderFotos', 'parseMoney', 'formatMoneyBR',
+    'closeModal', 'persistDB', 'renderMedicao', 'renderFinanceiro', 'renderDashboard', 'renderFotos', 'parseMoney', 'formatMoneyBR', 'fecharModalSalvo',
     codigoSaveMedicao + '\nreturn { saveMedicao };'
   );
   const api = fabrica(
     fakeWindow, document, DB,
     (msg, tipo) => toasts.push({ msg, tipo }),
     (v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : -1; },
-    () => null, () => {}, async () => {}, () => {}, () => {}, () => {}, () => {}, parseMoney, formatMoneyBR
+    () => null, () => {}, async () => {}, () => {}, () => {}, () => {}, () => {}, parseMoney, formatMoneyBR, () => {}
   );
   return { saveMedicao: api.saveMedicao, toasts };
 }
