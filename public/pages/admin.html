@@ -150,12 +150,13 @@
     <div id="billing-manage" style="margin-top:12px; padding:12px; background:var(--bg2); border:1px solid var(--border); border-radius:8px;">
       <div style="font-size:11px; opacity:0.7; margin-bottom:4px;">Situação da assinatura</div>
       <div id="billing-status-text" style="font-size:13px; font-weight:600; color:var(--text);">Carregando...</div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+      <div id="billing-status-detail" style="font-size:12px; color:var(--text2); line-height:1.6; margin-top:4px;"></div>
+      <div id="billing-actions" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
         <button type="button" class="btn btn-secondary btn-sm" onclick="openWhatsApp('Olá, preciso de ajuda para gerenciar ou cancelar minha assinatura do Obra Real.')">
           <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">support_agent</span>Gerenciar / cancelar pelo suporte
         </button>
       </div>
-      <p style="font-size:11px; color:var(--text3); margin-top:8px; line-height:1.5;">A cobrança é processada pela Kiwify. Para alterar cartão, cancelar ou revisar pagamentos, fale com o suporte ou use o e-mail/área da sua compra na Kiwify.</p>
+      <p style="font-size:11px; color:var(--text3); margin-top:8px; line-height:1.5;">A cobrança é processada pela Kiwify. Para alterar o cartão ou cancelar por conta própria, use o botão "Gerenciar assinatura" do e-mail "Pagamento de assinatura aprovado" da Kiwify. Cancelar não tem multa e o acesso continua até o fim do período já pago.</p>
     </div>
     <p style="font-size:11px; opacity:0.6; margin-top:8px; text-align:center;" id="billing-footer-text">Pagamento
       processado com segurança via Kiwify.</p>

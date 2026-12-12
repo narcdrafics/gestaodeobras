@@ -50,6 +50,7 @@ function makeBilling(db) {
   const src =
     'const PLAN_DEFAULTS = { obras: 1, usuarios: 1, trabalhadores: 9999 };\n' +
     slice(dataCore, 'function getPlanLimits()', '/**\n * Capacidades do plano atual') +
+    slice(dataCore, '// ==================== CANCELAMENTO / RETENÇÃO DA ASSINATURA', '/**\n * Popula a seção de billing') +
     slice(dataCore, 'function renderBillingSection()', 'async function updateSubdomainSlug');
   const els = {};
   const documentMock = {
@@ -58,10 +59,12 @@ function makeBilling(db) {
       return els[id];
     }
   };
-  const windowMock = {};
+  const windowMock = { OBRA_PLANOS: {} };
   const factory = new Function('window', 'document', 'DB', '_currentTenantId',
+    'CURRENT_TENANT_ID', 'firebase', '_getBillingSessionUser', '_sessionRole', 'openModal',
     src + '\nreturn renderBillingSection;');
-  const renderBillingSection = factory(windowMock, documentMock, db, db.tenantId || '');
+  const renderBillingSection = factory(windowMock, documentMock, db, db.tenantId || '',
+    db.tenantId || '', undefined, () => ({ role: 'admin' }), (u) => u.role, async () => {});
   return { renderBillingSection, els };
 }
 

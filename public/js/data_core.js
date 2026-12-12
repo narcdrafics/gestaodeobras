@@ -869,7 +869,7 @@ const PROTECTED_CONFIG_FIELDS = new Set([
 // Nós gerenciados por escrita direta (Cloud Function) ou por trigger de servidor.
 // Nunca entram no update em lote do persistDB(), mesmo para o admin.
 const SERVER_OR_TARGETED_NODES = new Set([
-  'aprovacoes', 'auditoria', 'notificacoes', 'comprasPrivadas'
+  'aprovacoes', 'auditoria', 'notificacoes', 'comprasPrivadas', 'cancelamentoMotivo'
 ]);
 
 // Escrita em lote: allow-list explícita por papel (mais segura que block-list —
@@ -1285,6 +1285,292 @@ window.toggleMenu = function() {
 // ==================== BILLING / PLANOS ====================
 // Catálogo e checkout centralizados em js/plans.js (usado também pela landing).
 
+
+// ==================== CANCELAMENTO / RETENÇÃO DA ASSINATURA ====================
+// A Kiwify não oferece URL pública estável para o comprador gerenciar a
+// assinatura: o caminho oficial é o botão "Gerenciar assinatura" do e-mail
+// "Pagamento de assinatura aprovado" (ajuda.kiwify.com.br, artigo
+// "Como cancelar a assinatura do produto que comprei", atualizado 30/10/2026).
+// Por isso o app orienta esse caminho e mantém o suporte como alternativa;
+// quem efetiva o cancelamento é a Kiwify, e o webhook agenda o fim do acesso.
+const KIWIFY_AJUDA_CANCELAR_URL = 'https://ajuda.kiwify.com.br/pt-br/article/como-cancelar-a-assinatura-do-produto-que-comprei-19d0my1/';
+const KIWIFY_REEMBOLSO_URL = 'https://reembolso.kiwify.com.br/';
+
+const PLANO_ORDEM_ASSINATURA = ['start', 'pro', 'ilimitado'];
+const PLANO_ALIASES_ASSINATURA = {
+  start_anual: 'start', pro_anual: 'pro', premium: 'pro',
+  ilimitado_anual: 'ilimitado', full_anual: 'ilimitado', full: 'ilimitado',
+  master: 'ilimitado', MASTER_SYSTEM: 'ilimitado'
+};
+
+const MOTIVOS_CANCELAMENTO = [
+  { id: 'preco', rotulo: 'Está caro para o meu momento' },
+  { id: 'nao_uso', rotulo: 'Não estou usando' },
+  { id: 'falta_recurso', rotulo: 'Falta um recurso que eu preciso' },
+  { id: 'outro', rotulo: 'Outro motivo' }
+];
+
+function planoBaseAssinatura(plano) {
+  const bruto = String(plano || '').trim();
+  const base = PLANO_ALIASES_ASSINATURA[bruto] || bruto;
+  return PLANO_ORDEM_ASSINATURA.includes(base) ? base : null;
+}
+
+function planoInferiorAssinatura(plano) {
+  const base = planoBaseAssinatura(plano);
+  if (!base) return null;
+  const idx = PLANO_ORDEM_ASSINATURA.indexOf(base);
+  return idx > 0 ? PLANO_ORDEM_ASSINATURA[idx - 1] : null;
+}
+
+function _fmtDataAssinatura(ts) {
+  const n = Number(ts) || 0;
+  return n ? new Date(n).toLocaleDateString('pt-BR') : '';
+}
+
+/**
+ * Estado da assinatura para a caixa da página admin. Puro (recebe os dados),
+ * para ser testável sem Firebase/DOM. Preços vêm do catálogo único
+ * (window.OBRA_PLANOS, js/plans.js); sem catálogo, não inventa valor.
+ */
+function montarEstadoAssinatura(db, papel, agora) {
+  const t = db || {};
+  const agoraMs = Number(agora) || Date.now();
+  const planoBase = planoBaseAssinatura(t.plano);
+  const catalogo = (typeof window !== 'undefined' && window.OBRA_PLANOS) || {};
+  const dadosPlano = planoBase ? catalogo[planoBase] : null;
+  const vencimento = Number(t.planoVencimento) || 0;
+  const carenciaAte = Number(t.carenciaAte) || 0;
+  // Só o admin/dono do tenant gerencia a assinatura (a página já é
+  // admin-only; isto é a segunda trava, também para o master operando).
+  const podeGerenciar = papel === 'admin';
+  const base = {
+    planoBase,
+    planoNome: dadosPlano ? dadosPlano.nome : (planoBase || ''),
+    preco: dadosPlano ? dadosPlano.preco : '',
+    periodo: dadosPlano ? dadosPlano.periodo : '',
+    vencimento,
+    carenciaAte,
+    podeGerenciar,
+    podeCancelar: false,
+    podeReativar: false,
+    downgradePara: null,
+    titulo: '',
+    detalhe: ''
+  };
+  const precoTxt = base.preco ? `Plano ${base.planoNome} — ${base.preco}${base.periodo}` : '';
+
+  if (t.demo === true) {
+    return { ...base, tipo: 'demo', titulo: 'Demonstração',
+      detalhe: 'Conta de demonstração somente leitura: não há assinatura para gerenciar ou cancelar.' };
+  }
+
+  if (!planoBase) { // free_trial ou plano desconhecido: sem assinatura paga
+    const expiracao = Number(t.trialExpiracao) || 0;
+    const dias = expiracao ? Math.max(0, Math.ceil((expiracao - agoraMs) / 86400000)) : null;
+    return { ...base, tipo: 'trial', titulo: 'Teste grátis em andamento',
+      detalhe: expiracao
+        ? `Seu teste grátis ${dias > 0 ? `termina em ${dias} dia(s), em ${_fmtDataAssinatura(expiracao)}` : `terminou em ${_fmtDataAssinatura(expiracao)}`}. Não há assinatura paga para cancelar; assine um plano para continuar depois do teste.`
+        : 'Não há assinatura paga para cancelar; assine um plano para continuar depois do teste.' };
+  }
+
+  const downgradePara = planoInferiorAssinatura(planoBase);
+  const estadoBruto = t.billingState ||
+    (t.status === 'bloqueado_pagamento' ? 'bloqueado' : t.status === 'carencia' ? 'carencia' : 'ativo');
+
+  if (t.cancelamentoAgendado === true && vencimento > agoraMs) {
+    return { ...base, tipo: 'cancelamento_agendado', podeReativar: podeGerenciar,
+      titulo: `Cancelamento agendado — acesso até ${_fmtDataAssinatura(vencimento)}`,
+      detalhe: `${precoTxt}. Você mantém o acesso completo até o fim do período já pago e nenhuma nova cobrança será feita. Seus dados ficam guardados; para voltar, reative a assinatura.` };
+  }
+
+  if (estadoBruto === 'carencia' || (carenciaAte > agoraMs && vencimento && agoraMs >= vencimento)) {
+    const ate = carenciaAte > agoraMs ? carenciaAte : vencimento;
+    return { ...base, tipo: 'carencia', podeReativar: podeGerenciar,
+      titulo: `Em carência${ate ? ` até ${_fmtDataAssinatura(ate)}` : ''}`,
+      detalhe: `${precoTxt}. Regularize ou reative a assinatura para não perder o acesso; seus dados ficam guardados mesmo se o acesso pausar.` };
+  }
+
+  if (estadoBruto === 'somente_leitura' || estadoBruto === 'bloqueado' || estadoBruto === 'pendente') {
+    const titulos = { somente_leitura: 'Somente leitura', bloqueado: 'Assinatura bloqueada', pendente: 'Aguardando pagamento' };
+    return { ...base, tipo: estadoBruto, podeReativar: podeGerenciar,
+      titulo: titulos[estadoBruto],
+      detalhe: `${precoTxt}. Reative a assinatura para voltar a lançar; seus dados continuam guardados.` };
+  }
+
+  return { ...base, tipo: 'ativo', podeCancelar: podeGerenciar, downgradePara,
+    titulo: 'Assinatura ativa',
+    detalhe: `${precoTxt}${vencimento ? ` · próxima cobrança / vencimento em ${_fmtDataAssinatura(vencimento)}` : ''}.` };
+}
+
+/** Registro do motivo, saneado. Gravado em tenants/<id>/cancelamentoMotivo. */
+function montarRegistroMotivoCancelamento({ motivo, texto, plano, agora, email } = {}) {
+  const valido = MOTIVOS_CANCELAMENTO.some(m => m.id === motivo) ? motivo : 'nao_informado';
+  return {
+    motivo: valido,
+    texto: String(texto || '').trim().slice(0, 500),
+    plano: planoBaseAssinatura(plano) || String(plano || ''),
+    registradoEm: Number(agora) || Date.now(),
+    email: String(email || '').trim().toLowerCase()
+  };
+}
+
+/**
+ * Grava o motivo direto no tenant (escrita alvo, fora do persistDB em lote).
+ * As rules permitem ao admin do tenant (nó novo sem .validate; os campos de
+ * billing protegidos não são tocados) e negam a qualquer outro papel.
+ * Falha de rede não pode travar o cancelamento: registra e segue.
+ */
+async function salvarMotivoCancelamento(registro) {
+  const tenantId = _currentTenantId || CURRENT_TENANT_ID;
+  if (!tenantId || typeof firebase === 'undefined') return false;
+  try {
+    await firebase.database().ref(`tenants/${tenantId}/cancelamentoMotivo`).set(registro);
+    if (typeof DB !== 'undefined' && DB) DB.cancelamentoMotivo = registro;
+    return true;
+  } catch (e) {
+    console.warn('[Assinatura] Não foi possível gravar o motivo do cancelamento:', e);
+    return false;
+  }
+}
+
+function _escAssinatura(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function _estadoAssinaturaAtual() {
+  const papel = _sessionRole(_getBillingSessionUser());
+  return montarEstadoAssinatura(DB, papel);
+}
+
+/** Botões da caixa de assinatura conforme o estado (sem dark pattern). */
+function htmlAcoesAssinatura(estado) {
+  if (!estado.podeGerenciar || estado.tipo === 'demo' || estado.tipo === 'trial') return '';
+  const catalogo = (typeof window !== 'undefined' && window.OBRA_PLANOS) || {};
+  const botoes = [];
+  if (estado.podeReativar && estado.planoBase) {
+    botoes.push(`<button type="button" class="btn btn-primary btn-sm" onclick="startKiwifyCheckout('${estado.planoBase}')">Reativar assinatura</button>`);
+  }
+  if (estado.tipo === 'ativo' && estado.downgradePara && catalogo[estado.downgradePara]) {
+    const menor = catalogo[estado.downgradePara];
+    botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="abrirDowngradeAssinatura()">Descer para ${menor.nome} (${menor.preco}${menor.periodo})</button>`);
+  }
+  if (estado.podeCancelar) {
+    botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="abrirModalCancelamento()">Cancelar assinatura</button>`);
+  }
+  botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="openWhatsApp('Olá, preciso de ajuda para gerenciar ou cancelar minha assinatura do Obra Real.')"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">support_agent</span>Gerenciar / cancelar pelo suporte</button>`);
+  return botoes.join('');
+}
+
+function renderAcoesAssinatura() {
+  const estado = _estadoAssinaturaAtual();
+  const statusEl = document.getElementById('billing-status-text');
+  const detalheEl = document.getElementById('billing-status-detail');
+  const acoesEl = document.getElementById('billing-actions');
+  if (statusEl) statusEl.textContent = estado.titulo;
+  if (detalheEl) detalheEl.textContent = estado.detalhe;
+  if (acoesEl) acoesEl.innerHTML = htmlAcoesAssinatura(estado);
+  return estado;
+}
+
+/**
+ * Downgrade honesto: a Kiwify não troca o plano da assinatura vigente.
+ * Descer = cancelar a atual (acesso até o vencimento) e assinar o plano
+ * menor; assinar o menor com a atual ativa duplicaria a cobrança. Por isso
+ * o caminho principal é o suporte fazer a troca com o cliente, e o checkout
+ * do plano menor vem com o aviso explícito.
+ */
+function abrirDowngradeAssinatura() {
+  const estado = _estadoAssinaturaAtual();
+  const catalogo = (typeof window !== 'undefined' && window.OBRA_PLANOS) || {};
+  const menor = estado.downgradePara ? catalogo[estado.downgradePara] : null;
+  if (!menor) return;
+  const venc = estado.vencimento ? ` Seu acesso atual vai até ${_fmtDataAssinatura(estado.vencimento)}.` : '';
+  const msg = `Olá, quero descer do plano ${estado.planoNome} para o ${menor.nome} (${menor.preco}${menor.periodo}) do Obra Real, sem duplicar cobrança. Pode me ajudar com a troca?`;
+  if (typeof confirm === 'function' && !confirm(
+    `Descer para o plano ${menor.nome} (${menor.preco}${menor.periodo})?\n\n` +
+    `A Kiwify não troca o plano da assinatura vigente: é preciso cancelar a atual e assinar o plano menor.${venc} ` +
+    `Para não duplicar a cobrança, o suporte faz a troca com você pelo WhatsApp.\n\nOK = falar com o suporte\nCancelar = ficar no plano atual`)) return;
+  if (typeof window.openWhatsApp === 'function') window.openWhatsApp(msg);
+}
+
+async function abrirModalCancelamento() {
+  const estado = _estadoAssinaturaAtual();
+  if (!estado.podeCancelar) return;
+  if (typeof openModal !== 'function') return;
+  await openModal('modal-cancelar-assinatura');
+  const resumo = document.getElementById('cancel-resumo');
+  if (resumo) {
+    resumo.textContent = `${estado.detalhe} Cancelar não tem multa e você mantém o acesso até o fim do período já pago.`;
+  }
+  document.querySelectorAll('input[name="cancel-motivo"]').forEach(radio => {
+    radio.addEventListener('change', () => mostrarOfertaRetencao(radio.value));
+  });
+}
+
+/** Oferta conforme o motivo — só alternativas que realmente funcionam. */
+function mostrarOfertaRetencao(motivo) {
+  const oferta = document.getElementById('cancel-oferta');
+  if (!oferta) return;
+  const estado = _estadoAssinaturaAtual();
+  const catalogo = (typeof window !== 'undefined' && window.OBRA_PLANOS) || {};
+  const menor = estado.downgradePara ? catalogo[estado.downgradePara] : null;
+  let html = '';
+  if (motivo === 'preco' && menor) {
+    html = `<p style="margin:0 0 8px;">Antes de cancelar: o plano <b>${menor.nome}</b> custa <b>${menor.preco}${menor.periodo}</b> (${menor.obras}, ${menor.usuarios}). A troca é feita com o suporte para não duplicar a cobrança.</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="abrirDowngradeAssinatura()">Descer para ${menor.nome}</button>`;
+  } else if (motivo === 'preco') {
+    html = `<p style="margin:0 0 8px;">Você já está no plano mais barato. Se o momento apertou, fale com o suporte antes de cancelar — a gente vê o que dá para fazer.</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, estou pensando em cancelar minha assinatura do Obra Real por causa do preço. Podemos conversar?')">Falar com o suporte</button>`;
+  } else if (motivo === 'nao_uso') {
+    html = `<p style="margin:0 0 8px;">Se é uma pausa nas obras, fale com o suporte: não há pausa automática da cobrança, mas a gente combina o melhor caminho. Seus dados ficam guardados mesmo cancelando.</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, estou pensando em cancelar minha assinatura do Obra Real porque não estou usando agora. Podemos conversar sobre uma pausa?')">Falar com o suporte</button>`;
+  } else if (motivo === 'falta_recurso') {
+    html = `<p style="margin:0 0 8px;">Conta para a gente o que faltou no campo acima — e, se quiser, fale com o suporte: às vezes o recurso já existe de outro jeito.</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, estou pensando em cancelar minha assinatura do Obra Real porque falta um recurso que eu preciso. Podemos conversar?')">Falar com o suporte</button>`;
+  } else {
+    html = `<p style="margin:0 0 8px;">Se preferir, o suporte pode ajudar antes de você cancelar.</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, estou pensando em cancelar minha assinatura do Obra Real. Podemos conversar?')">Falar com o suporte</button>`;
+  }
+  oferta.innerHTML = html;
+  oferta.style.display = 'block';
+}
+
+/**
+ * Passo final: grava o motivo e mostra como concluir o cancelamento.
+ * Não finge cancelamento instantâneo no app: quem cancela é a Kiwify
+ * (botão no e-mail da compra) ou o suporte pelo WhatsApp.
+ */
+async function continuarCancelamentoAssinatura() {
+  const estado = _estadoAssinaturaAtual();
+  const escolhido = document.querySelector('input[name="cancel-motivo"]:checked');
+  const textoEl = document.getElementById('cancel-texto');
+  const registro = montarRegistroMotivoCancelamento({
+    motivo: escolhido ? escolhido.value : '',
+    texto: textoEl ? textoEl.value : '',
+    plano: estado.planoBase || DB.plano,
+    email: _getBillingSessionUser().email
+  });
+  await salvarMotivoCancelamento(registro);
+
+  const corpo = document.getElementById('cancel-corpo');
+  if (!corpo) return;
+  const venc = estado.vencimento ? _fmtDataAssinatura(estado.vencimento) : '';
+  corpo.innerHTML = `
+    <p style="font-size:13px; line-height:1.6; margin:0 0 10px;">Para concluir, escolha um caminho — o cancelamento vale a partir da confirmação da Kiwify, sem multa${venc ? `, e seu acesso continua até <b>${venc}</b>` : ''}. Seus dados ficam guardados.</p>
+    <ol style="font-size:13px; line-height:1.7; margin:0 0 12px; padding-left:18px;">
+      <li>Abra o e-mail <b>"Pagamento de assinatura aprovado"</b> da Kiwify (o mesmo da compra/renovação) e toque em <b>Gerenciar assinatura → Cancelar</b>. <a href="${KIWIFY_AJUDA_CANCELAR_URL}" target="_blank" rel="noopener">Passo a passo da Kiwify</a></li>
+      <li>Ou peça para o suporte cancelar para você pelo WhatsApp.</li>
+    </ol>
+    <p style="font-size:12px; line-height:1.6; margin:0 0 12px;">Comprou há até 7 dias? Você tem direito a reembolso integral pelo <a href="${KIWIFY_REEMBOLSO_URL}" target="_blank" rel="noopener">link de reembolso da Kiwify</a> (cancelar sozinho não reembolsa).</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, quero cancelar minha assinatura do Obra Real. Pode cancelar para mim?')">Pedir cancelamento ao suporte</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="fecharModalSalvo('modal-cancelar-assinatura')">Fechar</button>
+    </div>`;
+}
+
 /**
  * Popula a seção de billing na aba Admin usando DB (já carregado).
  * Chamada dentro de renderAdmin() — síncrona, sem leitura extra do Firebase.
@@ -1317,28 +1603,13 @@ function renderBillingSection() {
   if (el('limit-obras')) el('limit-obras').textContent = limiteObras >= 99  ? 'Ilimitado' : limiteObras;
   if (el('limit-usr'))   el('limit-usr').textContent   = limiteUsers >= 99  ? 'Ilimitado' : limiteUsers;
 
-  if (el('subscription-info')) {
-    el('subscription-info').innerHTML = vencimento
-      ? `<span style="font-size:11px;color:var(--text3)">Vencimento / Renovação: ${new Date(vencimento).toLocaleDateString('pt-BR')}</span>`
-      : '';
-  }
+  if (el('subscription-info')) el('subscription-info').innerHTML = '';
 
-  // Situação da assinatura: espelha o estado calculado pelo enforcement de billing.
-  const ESTADOS_BILLING = {
-    ativo: 'Assinatura ativa',
-    carencia: 'Em carência',
-    somente_leitura: 'Somente leitura',
-    bloqueado: 'Assinatura bloqueada',
-    pendente: 'Aguardando pagamento'
-  };
-  const estadoBruto = window.__billingState || DB.billingState ||
-    (DB.status === 'bloqueado_pagamento' ? 'bloqueado' : DB.status === 'carencia' ? 'carencia' : 'ativo');
-  if (el('billing-status-text')) {
-    el('billing-status-text').textContent = ESTADOS_BILLING[estadoBruto] || (plano === 'free_trial' ? 'Teste grátis em andamento' : 'Assinatura ativa');
-  }
-  if (el('billing-manage')) {
-    el('billing-manage').style.display = plano === 'free_trial' ? 'none' : 'block';
-  }
+  // Situação da assinatura: estado detalhado + ações (reativar, downgrade,
+  // cancelar com retenção, suporte). Trial e demo mostram o estado, sem
+  // UI de cancelamento.
+  if (el('billing-manage')) el('billing-manage').style.display = 'block';
+  renderAcoesAssinatura();
 
   const isFree   = plano === 'free_trial';
   const isStart  = (plano === 'start' || plano === 'start_anual');
@@ -1470,5 +1741,10 @@ async function updateSubdomainSlug() {
 // Expõe para chamada global no renderAdmin
 // startKiwifyCheckout é fornecido por js/plans.js (mesmo catálogo da landing).
 window.renderBillingSection = renderBillingSection;
+window.montarEstadoAssinatura = montarEstadoAssinatura;
+window.abrirModalCancelamento = abrirModalCancelamento;
+window.mostrarOfertaRetencao = mostrarOfertaRetencao;
+window.continuarCancelamentoAssinatura = continuarCancelamentoAssinatura;
+window.abrirDowngradeAssinatura = abrirDowngradeAssinatura;
 window.updateSubdomainSlug = updateSubdomainSlug;
 
