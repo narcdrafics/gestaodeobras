@@ -32,7 +32,7 @@ const norm = (str) => String(str == null ? '' : str)
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 // Mensagem que começa um comando novo abandona a pergunta pendente.
-const NOVO_COMANDO = /^(tarefa|tarefas|ponto|presenca|entrada|saida|falta|presente|meio periodo|trabalhador|trabalhadora|cadastrar|adicionar|incluir|registrar|oi|ola|bom dia|boa tarde|boa noite|lista|menu)\b/;
+const NOVO_COMANDO = /^(tarefa|tarefas|ponto|presenca|entrada|saida|falta|presente|meio periodo|trabalhador|trabalhadora|cadastrar|adicionar|incluir|registrar|adiantamento|pagamento|despesa|gasto|financeiro|pagar|paguei|gastei|recebi|oi|ola|bom dia|boa tarde|boa noite|lista|menu)\b/;
 
 function nomeObra(o) {
   return String((o && (o.nome || o.cod)) || '').trim();
@@ -114,6 +114,7 @@ async function resolverEscolhaObra({ db, tenantId, from, txt, agora = Date.now()
   const dados = { ...(pend.dados || {}), intencao: pend.intencao };
   if (dados.ponto) dados.ponto = { ...dados.ponto, obra_nome: escolhida.nome };
   if (dados.tarefa) dados.tarefa = { ...dados.tarefa, obra_nome: escolhida.nome };
+  if (dados.financeiro) dados.financeiro = { ...dados.financeiro, obra_nome: escolhida.nome };
   return { dados };
 }
 

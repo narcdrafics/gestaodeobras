@@ -389,7 +389,7 @@ describe('WhatsApp — fiação no webhook', () => {
     expect(indexSrc).toContain('extrairComandoTrabalhador(txt)');
     expect(indexSrc).toContain('"cadastrar_trabalhador"');
     expect(indexSrc).toContain(
-      "'lancar_ponto', 'criar_tarefa', 'cadastrar_trabalhador', 'consultar', 'consultar_ponto'"
+      "'lancar_ponto', 'criar_tarefa', 'cadastrar_trabalhador', 'lancar_financeiro', 'consultar', 'consultar_ponto'"
     );
     expect(indexSrc).toContain('dados.trabalhador?.obra_nome');
   });

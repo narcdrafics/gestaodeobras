@@ -199,10 +199,10 @@ describe('WhatsApp — fiação da pergunta no webhook', () => {
     expect(indexSrc).toContain('return listaAtivas.length === 1 ? listaAtivas[0] : null');
   });
 
-  it('pergunta só nos handlers de tarefa e ponto', () => {
+  it('pergunta só nos handlers de tarefa, ponto e financeiro', () => {
     const ocorrencias = indexSrc.split('tratarObraNaoIdentificada(').length - 1;
-    // definição + chamada na tarefa + chamada no ponto
-    expect(ocorrencias).toBe(3);
+    // definição + chamada na tarefa + chamada no ponto + chamada no financeiro
+    expect(ocorrencias).toBe(4);
   });
 
   it('estado da pergunta é deny-all para cliente nas rules', () => {
