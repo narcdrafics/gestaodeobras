@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildObraReport, migrateServiceIds } from './utils_wrapper.js';
+import { buildObraReport, migrateServiceIds, exigir } from './utils_wrapper.js';
 
 const HOJE = '2026-11-19';
 const OB = 'OB001';
@@ -185,8 +185,8 @@ describe('saveOrcamento (código real)', () => {
 
   const rodar = async (over = {}) => {
     document.body.innerHTML = Object.entries({ ...campos, ...over }).map(([id, v]) => `<input id="${id}" value="${String(v).replace(/"/g, '&quot;')}">`).join('');
-    const fn = new Function('DB', 'toast', 'closeModal', 'persistDB', 'renderOrcamento', 'escHtml', 'parseEditIdx', 'fecharModalSalvo',
-      `${extract('saveOrcamento')}\nreturn saveOrcamento;`)(DB, toast, vi.fn(), persistDB, vi.fn(), window.escHtml, window.parseEditIdx, vi.fn());
+    const fn = new Function('DB', 'toast', 'closeModal', 'persistDB', 'renderOrcamento', 'escHtml', 'parseEditIdx', 'fecharModalSalvo', 'exigir',
+      `${extract('saveOrcamento')}\nreturn saveOrcamento;`)(DB, toast, vi.fn(), persistDB, vi.fn(), window.escHtml, window.parseEditIdx, vi.fn(), exigir);
     await fn();
   };
 

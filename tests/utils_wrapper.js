@@ -33,6 +33,7 @@ export const obName = window.obName;
 export const nextCod = window.nextCod;
 export const safeSetInner = window.safeSetInner;
 export const autoBindTableLabels = window.autoBindTableLabels;
+export const exigir = window.exigir;
 export const safeSetText = window.safeSetText;
 export const safeSetValue = window.safeSetValue;
 export const safeSetStyle = window.safeSetStyle;

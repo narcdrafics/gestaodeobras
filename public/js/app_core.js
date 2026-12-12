@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261212003';
+const HTML_CACHE_VERSION = '20261212004';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -7704,7 +7704,8 @@ function calcTotalManual() {
 async function saveObra() {
 
   const cod = document.getElementById('ob-cod').value.trim();
-  if (!cod) { toast('Informe o código da obra', 'error'); return; }
+  if (!exigir('ob-cod', 'Informe o código da obra')) return;
+  if (!exigir('ob-nome', 'Informe o nome da obra')) return;
   const editIdx = parseEditIdx(document.getElementById('ob-edit-idx').value);
   // Verifica unicidade do código (exceto ao editar o próprio registro)
   const duplicado = DB.obras.some((o, i) => o.cod === cod && i !== editIdx);
@@ -7771,7 +7772,8 @@ async function saveTrabalhador() {
   const editIdx = parseInt(hiddenIdxVal) >= 0 ? parseInt(hiddenIdxVal) : -1;
 
   const cod = document.getElementById('tr-cod').value.trim();
-  if (!cod) { toast('Informe o código', 'error'); return; }
+  if (!exigir('tr-cod', 'Informe o código')) return;
+  if (!exigir('tr-nome', 'Informe o nome completo')) return;
 
   // Verifica unicidade do código (desconsiderando o registro em edição)
   const duplicado = DB.trabalhadores.some((t, i) => t.cod === cod && i !== editIdx);
@@ -8635,6 +8637,8 @@ window.processLotePgto = async function () {
 
 
 async function saveTarefa() {
+  if (!exigir('tf-obra', 'Selecione a obra')) return;
+  if (!exigir('tf-desc', 'Informe a descrição')) return;
   const editIdx = parseEditIdx(document.getElementById('tf-edit-idx').value);
   const photos = (Array.isArray(window._tarefaPhotos) ? window._tarefaPhotos : []).filter(Boolean);
 
@@ -8890,6 +8894,8 @@ async function editMovEstoque(idx) {
 }
 
 async function saveCompra() {
+  if (!exigir('cp-obra', 'Selecione a obra')) return;
+  if (!exigir('cp-mat', 'Informe o material/serviço')) return;
 
   const data = {
     num: document.getElementById('cp-num').value,
@@ -8983,6 +8989,9 @@ async function saveFinanceiro() {
     toast('Erro: Elementos do formulário não encontrados!', 'error');
     return;
   }
+  if (!exigir('fn-data', 'Informe a data')) return;
+  if (!exigir('fn-obra', 'Selecione a obra')) return;
+  if (!exigir('fn-desc', 'Informe a descrição')) return;
 
   const prev = parseMoney(prevEl.value);
   const real = parseMoney(realEl.value);
@@ -9139,6 +9148,9 @@ function calcOrcTotal() {
 }
 
 async function saveOrcamento() {
+  if (!exigir('oc-obra', 'Selecione a obra')) return;
+  if (!exigir('oc-etapa', 'Informe a etapa')) return;
+  if (!exigir('oc-desc', 'Informe a descrição')) return;
   const val = (id) => (document.getElementById(id)?.value || '').trim();
   const qtd = parseFloat(val('oc-qtd')) || 0;
   const vunit = parseMoney(val('oc-vunit'));
