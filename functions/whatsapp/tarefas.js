@@ -53,7 +53,14 @@ function montarPreviewTarefa(pedido = {}) {
   if (etapa) {
     const frente = etapa.frente || '—';
     const prio = prioridade || etapa.prioridade || 'Média';
-    linhas.push(`📂 *Etapa:* ${etapa.etapa || '—'} | 🔨 ${frente} | ${prio}`);
+    // Etapa vinculada ao orçamento da obra (12/12/2026): a prévia deixa
+    // claro a origem e mostra a subetapa citada, quando houver.
+    if (etapa.fonte === 'orcamento') {
+      const nome = etapa.subEtapa ? `${etapa.etapa} · ${etapa.subEtapa}` : etapa.etapa;
+      linhas.push(`📂 *Etapa (orçamento):* ${nome || '—'} | 🔨 ${frente} | ${prio}`);
+    } else {
+      linhas.push(`📂 *Etapa:* ${etapa.etapa || '—'} | 🔨 ${frente} | ${prio}`);
+    }
   } else {
     linhas.push('📂 *Etapa:* não identificada (a tarefa será salva para revisão)');
     if (prioridade) linhas.push(`⚡ *Prioridade:* ${prioridade}`);
@@ -122,7 +129,9 @@ function montarDraft({ pedido, user, from, textoOriginal } = {}) {
     obraNome: String(obra.nome || obra.cod || '').trim(),
     descricao: pedido?.descricao || '',
     etapa: pedido?.etapa?.etapa || '',
+    subEtapa: pedido?.etapa?.subEtapa || '',
     etapaCodigo: pedido?.etapa?.codigo || '',
+    etapaFonte: pedido?.etapa?.fonte || '',
     frente: pedido?.etapa?.frente || '',
     prioridade: pedido?.prioridade || pedido?.etapa?.prioridade || 'Média',
     criadoEm: Date.now(),
@@ -132,17 +141,38 @@ function montarDraft({ pedido, user, from, textoOriginal } = {}) {
   };
 }
 
-function atualizarDraftComDescricao(draft, novaDescricao) {
+/**
+ * EDITAR refaz a classificação da nova descrição. `vinculo` é o casamento
+ * com a etapa real do orçamento da obra do rascunho (etapa-orcamento.js),
+ * resolvido pelo chamador que tem acesso ao banco; quando existe, vence o
+ * catálogo — mesma precedência da criação. Sem vínculo, comportamento
+ * atual: catálogo ou "não identificada".
+ */
+function atualizarDraftComDescricao(draft, novaDescricao, vinculo = null) {
   const descricao = limparDescricao(novaDescricao);
   if (!descricao) return null;
 
   const etapas = detectarEtapas(descricao);
   const etapa = etapas[0] || null;
+  if (vinculo) {
+    return {
+      ...draft,
+      descricao,
+      etapa: vinculo.etapa || '',
+      subEtapa: vinculo.subEtapa || '',
+      etapaCodigo: '',
+      etapaFonte: 'orcamento',
+      frente: vinculo.frente || etapa?.frente || vinculo.subEtapa || vinculo.etapa || '',
+      prioridade: detectarPrioridade(descricao) || etapa?.prioridade || draft?.prioridade || 'Média'
+    };
+  }
   return {
     ...draft,
     descricao,
     etapa: etapa?.etapa || '',
+    subEtapa: '',
     etapaCodigo: etapa?.codigo || '',
+    etapaFonte: etapa ? 'catalogo' : '',
     frente: etapa?.frente || '',
     prioridade: detectarPrioridade(descricao) || etapa?.prioridade || draft?.prioridade || 'Média'
   };
@@ -155,8 +185,10 @@ function draftParaPedido(draft = {}) {
     etapa: draft.etapa
       ? {
           etapa: draft.etapa,
+          subEtapa: draft.subEtapa || '',
           codigo: draft.etapaCodigo,
           frente: draft.frente,
+          fonte: draft.etapaFonte || '',
           prioridade: draft.prioridade
         }
       : null,
@@ -187,7 +219,9 @@ function montarTarefaSalva(draft, { user, hoje, cod } = {}) {
     obra: String(draft?.obra || ''),
     desc: draft?.descricao || '',
     etapa: draft?.etapa || '',
+    subEtapa: draft?.subEtapa || '',
     etapaCodigo: draft?.etapaCodigo || '',
+    etapaFonte: draft?.etapaFonte || '',
     frente: draft?.frente || '',
     prior: draft?.prioridade || 'Média',
     resp: 'Equipe',
@@ -204,7 +238,7 @@ function montarTarefaSalva(draft, { user, hoje, cod } = {}) {
 function montarMensagemTarefaSalva(tarefa, obra) {
   const nomeObra = String(obra?.nome || obra?.obraNome || tarefa?.obra || '—');
   const etapa = tarefa?.etapa
-    ? `\n📂 ${tarefa.etapa} | 🔨 ${tarefa.frente || '—'} | ${tarefa.prior || 'Média'}`
+    ? `\n📂 ${tarefa.etapa}${tarefa.subEtapa ? ` · ${tarefa.subEtapa}` : ''}${tarefa.etapaFonte === 'orcamento' ? ' (orçamento)' : ''} | 🔨 ${tarefa.frente || '—'} | ${tarefa.prior || 'Média'}`
     : '';
   return (
     `✅ *Tarefa salva!* (${tarefa?.cod || 'TF'})\n\n` +
