@@ -35,6 +35,19 @@ const {
   validarSolicitanteCadastro,
   mensagemMotivoCadastro
 } = require('./whatsapp/fluxo-trabalhador');
+const {
+  extrairComandoFinanceiro,
+  normalizarComandoFinanceiro,
+  montarPreviewFinanceiro
+} = require('./whatsapp/financeiro');
+const {
+  modoFinanceiro,
+  validarSolicitanteFinanceiro,
+  mensagemMotivoFinanceiro,
+  prepararDraftFinanceiro,
+  perguntarDestino,
+  resolverEscolhaDestino
+} = require('./whatsapp/fluxo-financeiro');
 const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado } = require('./whatsapp_auth');
 const { getStorage } = require('firebase-admin/storage');
 const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
@@ -302,6 +315,17 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     const txt = textoTarefa.trim();
     const txtUpper = txt.toUpperCase();
 
+    // Pergunta de destino financeiro ambíguo aguardando resposta: o
+    // número/nome retoma o comando original com o destino escolhido.
+    // Comando novo abandona a pergunta (resolver devolve null).
+    let dadosDestinoPendente = null;
+    const destinoPendente = await resolverEscolhaDestino({ db, tenantId, from, txt });
+    if (destinoPendente) {
+      if (destinoPendente.cancelado) { await responder(phoneId, 'Ok, cancelei o lançamento.'); return; }
+      if (destinoPendente.aviso) { await responder(phoneId, destinoPendente.aviso); return; }
+      dadosDestinoPendente = destinoPendente.dados;
+    }
+
     // Se existe uma tarefa aguardando confirmação, CONFIRMAR/CANCELAR/EDITAR
     // são resolvidos antes de qualquer outra intenção.
     const acaoPendente = detectarAcaoPendente(txt);
@@ -328,7 +352,9 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     // comando original (tarefa/ponto) já com a obra escolhida, sem passar
     // pela detecção local nem pelo GPT. CONFIRMAR/EDITAR/CANCELAR do
     // rascunho foram resolvidos acima; CANCELAR aqui cancela a pergunta.
-    const pendente = await resolverEscolhaObra({ db, tenantId, from, txt });
+    const pendente = dadosDestinoPendente
+      ? { dados: dadosDestinoPendente }
+      : await resolverEscolhaObra({ db, tenantId, from, txt });
     if (pendente) {
       if (pendente.cancelado) { await responder(phoneId, 'Ok, cancelei o lançamento.'); return; }
       if (pendente.aviso) { await responder(phoneId, pendente.aviso); return; }
@@ -368,6 +394,12 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       } else if (extrairComandoTrabalhador(txt)) {
         dados = { intencao: 'cadastrar_trabalhador', trabalhador: extrairComandoTrabalhador(txt) };
         usarGPT = false;
+      } else if (extrairComandoFinanceiro(txt, { hoje: getHojeBR() })) {
+        dados = {
+          intencao: 'lancar_financeiro',
+          financeiro: extrairComandoFinanceiro(txt, { hoje: getHojeBR() })
+        };
+        usarGPT = false;
       } else if (txtUpper === 'OI' || txtUpper === 'OLA' || txtUpper.match(/^BOM DIA/i)) {
         dados = { intencao: 'consultar' };
         usarGPT = false;
@@ -389,9 +421,17 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     const dataHojeBR = getHojeBR();
 
     if (!dados) {
+      const comandoFinanceiro = extrairComandoFinanceiro(txt, { hoje: dataHojeBR });
+      if (comandoFinanceiro && Number(comandoFinanceiro.valor) > 0) {
+        dados = { intencao: 'lancar_financeiro', financeiro: comandoFinanceiro };
+        usarGPT = false;
+      }
+    }
+
+    if (!dados) {
       const prompt = `Você é um assistente de gestão de obras. Extraia as informações da mensagem para o seguinte formato JSON:
       { 
-        "intencao": "lancar_ponto" | "criar_tarefa" | "cadastrar_trabalhador" | "consultar", 
+        "intencao": "lancar_ponto" | "criar_tarefa" | "cadastrar_trabalhador" | "lancar_financeiro" | "consultar", 
         "ponto": { 
           "trabalhadores": ["Nomes mencionados"], 
           "presenca": "Presente" | "Falta" | "Meio período", 
@@ -407,6 +447,15 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
           "funcao": "Função/cargo mencionado (pedreiro, servente, etc.) ou vazio",
           "obra_nome": "Nome da obra mencionado",
           "diaria": 0
+        },
+        "financeiro": {
+          "tipo": "adiantamento" | "pagamento" | "despesa" | "entrada",
+          "valor": 0,
+          "nome_destino": "Nome de quem recebe/paga, ou vazio",
+          "descricao": "Descrição curta do lançamento",
+          "obra_nome": "Nome da obra mencionado",
+          "data": "${dataHojeBR}",
+          "status": "Pago" | "Pendente"
         }
       }
       Instruções:
@@ -415,6 +464,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       - Se o usuário pedir para ADICIONAR/CADASTRAR/INCLUIR um trabalhador, funcionário, peão ou colaborador, intencao = "cadastrar_trabalhador" (NUNCA "criar_tarefa").
       - Em "trabalhador teste", o nome do trabalhador é "teste" (a palavra após "trabalhador" é o nome).
       - Use "criar_tarefa" apenas quando a mensagem descrever um serviço/atividade a executar (ex.: "fazer reboco no banheiro").
+      - Se a mensagem registrar dinheiro (adiantamento, pagamento, despesa, gasto, entrada/recebimento com valor), intencao = "lancar_financeiro" (NUNCA "criar_tarefa"). Em "financeiro.valor", coloque só o número em reais (ex.: 600 ou 1234.56); se não houver valor, use 0. Em "financeiro.nome_destino", coloque o nome de quem recebe exatamente como falado; se não houver, use vazio.
       - No campo "trabalhadores", se disser "toda a equipe", tente identificar se há nomes específicos ou use a frase.
       - Em "tarefa.titulo", coloque somente a descrição da tarefa: sem o verbo "adicionar tarefa" e sem o nome da obra.
       - Em "tarefa.obra_nome", coloque o nome/código da obra exatamente como o usuário falou; se não houver, use null.
@@ -437,7 +487,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       console.log(`🤖 GPT JSON:`, JSON.stringify(dados));
       // Um JSON sem intenção válida não pode derrubar o processamento.
       if (!dados || typeof dados !== 'object' ||
-        !['lancar_ponto', 'criar_tarefa', 'cadastrar_trabalhador', 'consultar', 'consultar_ponto'].includes(dados.intencao)) {
+        !['lancar_ponto', 'criar_tarefa', 'cadastrar_trabalhador', 'lancar_financeiro', 'consultar', 'consultar_ponto'].includes(dados.intencao)) {
         dados = { intencao: 'consultar' };
       }
     } else {
@@ -446,7 +496,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
 
     let obrasAtivasDaBusca = [];
     const buscarObra = async () => {
-      const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome || dados.trabalhador?.obra_nome;
+      const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome || dados.trabalhador?.obra_nome || dados.financeiro?.obra_nome;
 
       const obrasSnap = await db.ref(`tenants/${tenantId}/obras`).once('value');
       console.log(`🔍 DB path: tenants/${tenantId}/obras`);
@@ -626,6 +676,70 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       });
       await db.ref(`tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`).set(draft);
       await responder(phoneId, montarPreviewTrabalhador(draft));
+      return;
+
+    } else if (dados.intencao === 'lancar_financeiro') {
+      const comando = normalizarComandoFinanceiro(dados.financeiro || {}, { hoje: dataHojeBR });
+      // Papel sem acesso ao financeiro é recusado antes de qualquer busca,
+      // para não expor obras/destinos a quem não pode lançar.
+      if (!modoFinanceiro(user)) {
+        await responder(phoneId, mensagemMotivoFinanceiro('sem_autoridade'));
+        return;
+      }
+      if (!(Number(comando.valor) > 0)) {
+        await responder(phoneId,
+          '💸 Qual o valor do lançamento?\n' +
+          'Envie: adiantamento ao <nome> de R$ <valor> obra <obra>');
+        return;
+      }
+      const obraMatch = await buscarObra();
+      if (!obraMatch) {
+        const alvo = comando.obra_nome;
+        const motivo = alvo ? `Obra "${alvo}" não encontrada.` : 'Não identifiquei a obra.';
+        await tratarObraNaoIdentificada(
+          motivo, 'Envie: adiantamento ao <nome> de R$ <valor> obra <obra>');
+        return;
+      }
+      const gateEscrita = await podeRegistrarEscrita(db, tenantId, user, obraMatch?.cod);
+      if (!gateEscrita.ok) {
+        await responder(phoneId, gateEscrita.motivo === 'obra_fora_do_escopo'
+          ? '⚠️ A ação foi bloqueada: a obra informada está fora do seu escopo de acesso.'
+          : '⚠️ A ação foi bloqueada pelo segurança do bot. Fale com o administrador.');
+        return;
+      }
+      // Admin grava direto; engenheiro/RH viram solicitação de aprovação
+      // (validarSolicitanteFinanceiro refaz as travas das rules: módulo
+      // Financeiro do RH, escopo de obras, uid do solicitante).
+      const validacao = await validarSolicitanteFinanceiro({
+        db, tenantId, user, obraCod: obraMatch?.cod || ''
+      });
+      if (!validacao.ok) {
+        await responder(phoneId, mensagemMotivoFinanceiro(validacao.motivo));
+        return;
+      }
+      // Destino: trabalhadores E empreiteiros do orçamento da obra.
+      // Ambíguo pergunta com lista numerada; nada é gravado ainda.
+      const preparado = await prepararDraftFinanceiro({
+        db,
+        tenantId,
+        comando,
+        obra: obraMatch,
+        user,
+        from,
+        textoOriginal: txt,
+        hoje: dataHojeBR,
+        modo: validacao.modo,
+        destinoEscolhido: dados.financeiro?.destinoEscolhido || null
+      });
+      if (preparado.ambiguo) {
+        const pergunta = await perguntarDestino({
+          db, tenantId, from, dados, candidatos: preparado.ambiguo
+        });
+        await responder(phoneId, pergunta);
+        return;
+      }
+      await db.ref(`tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`).set(preparado.draft);
+      await responder(phoneId, montarPreviewFinanceiro(preparado.draft));
       return;
 
     } else if (dados.intencao === 'lancar_ponto') {
