@@ -23,6 +23,16 @@ const {
   montarPreviewTarefa
 } = require('./whatsapp/tarefas');
 const { tratarAcaoPendente } = require('./whatsapp/fluxo-tarefas');
+const {
+  extrairComandoTrabalhador,
+  montarDraftTrabalhador,
+  montarPreviewTrabalhador,
+  norm: normTrabalhador
+} = require('./whatsapp/trabalhador');
+const {
+  validarSolicitanteCadastro,
+  mensagemMotivoCadastro
+} = require('./whatsapp/fluxo-trabalhador');
 const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado } = require('./whatsapp_auth');
 const { getStorage } = require('firebase-admin/storage');
 const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
@@ -173,7 +183,7 @@ function melhorMatch(termo, lista, getFn, threshold = 0.4) {
 // (que ignora as rules do cliente e aplicaria qualquer payload).
 const ROLES_AUTORIZADOS_WA = new Set(['admin', 'super_admin', 'engenheiro', 'rh']);
 
-async function podeRegistrarEscrita(db, tenantId, user = {}, obraCod) {
+async function podeRegistrarEscrita(db, tenantId, user = {}, obraCod, opcoes = {}) {
   const tenant = (await db.ref(`tenants/${tenantId}`).once('value')).val() || {};
   const autorizacao = verificarEstado(user, tenant);
   if (!autorizacao.ok) return autorizacao;
@@ -181,8 +191,14 @@ async function podeRegistrarEscrita(db, tenantId, user = {}, obraCod) {
   const modulo = hasFeature('whatsapp.automacao', tenant.plano, tenant);
   if (!modulo) return { ok: false, motivo: 'modulo_inativo' };
 
-  const papel = String(user?.papelRole || user?.role || '').toLowerCase();
-  const autorizado = ROLES_AUTORIZADOS_WA.has(papel) || (papel === 'rh' && tenant?.config?.aprovacoes === true);
+  const papelBruto = String(user?.papelRole || user?.role || '').toLowerCase();
+  const papel = papelBruto === 'mestre' ? 'encarregado' : papelBruto;
+  // Cadastro de trabalhador é a única escrita que o encarregado pode pedir
+  // pelo bot — e mesmo assim só como solicitação de aprovação (quem grava
+  // é o administrador que decide, igual ao painel).
+  const autorizado = ROLES_AUTORIZADOS_WA.has(papel)
+    || (papel === 'rh' && tenant?.config?.aprovacoes === true)
+    || (opcoes.cadastroTrabalhador === true && papel === 'encarregado');
   if (!autorizado) return { ok: false, motivo: 'sem_autoridade' };
 
   if (obraCod) {
@@ -335,6 +351,9 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
           : ['Equipe'];
         dados = { intencao: 'lancar_ponto', ponto: { trabalhadores: nomes, presenca, obra_nome: obraNome } };
         usarGPT = false;
+      } else if (extrairComandoTrabalhador(txt)) {
+        dados = { intencao: 'cadastrar_trabalhador', trabalhador: extrairComandoTrabalhador(txt) };
+        usarGPT = false;
       } else if (txtUpper === 'OI' || txtUpper === 'OLA' || txtUpper.match(/^BOM DIA/i)) {
         dados = { intencao: 'consultar' };
         usarGPT = false;
@@ -358,7 +377,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     if (!dados) {
       const prompt = `Você é um assistente de gestão de obras. Extraia as informações da mensagem para o seguinte formato JSON:
       { 
-        "intencao": "lancar_ponto" | "criar_tarefa" | "consultar", 
+        "intencao": "lancar_ponto" | "criar_tarefa" | "cadastrar_trabalhador" | "consultar", 
         "ponto": { 
           "trabalhadores": ["Nomes mencionados"], 
           "presenca": "Presente" | "Falta" | "Meio período", 
@@ -368,11 +387,20 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         "tarefa": { 
           "titulo": "Descrição clara da tarefa", 
           "obra_nome": "Nome da obra mencionado" 
-        } 
+        },
+        "trabalhador": {
+          "nome": "Nome do trabalhador",
+          "funcao": "Função/cargo mencionado (pedreiro, servente, etc.) ou vazio",
+          "obra_nome": "Nome da obra mencionado",
+          "diaria": 0
+        }
       }
       Instruções:
       - Se a mensagem for "Oi", "Bom dia", etc, intencao = "consultar".
       - Se a mensagem pedir para adicionar/criar/registrar/abrir uma tarefa, intencao = "criar_tarefa".
+      - Se o usuário pedir para ADICIONAR/CADASTRAR/INCLUIR um trabalhador, funcionário, peão ou colaborador, intencao = "cadastrar_trabalhador" (NUNCA "criar_tarefa").
+      - Em "trabalhador teste", o nome do trabalhador é "teste" (a palavra após "trabalhador" é o nome).
+      - Use "criar_tarefa" apenas quando a mensagem descrever um serviço/atividade a executar (ex.: "fazer reboco no banheiro").
       - No campo "trabalhadores", se disser "toda a equipe", tente identificar se há nomes específicos ou use a frase.
       - Em "tarefa.titulo", coloque somente a descrição da tarefa: sem o verbo "adicionar tarefa" e sem o nome da obra.
       - Em "tarefa.obra_nome", coloque o nome/código da obra exatamente como o usuário falou; se não houver, use null.
@@ -395,7 +423,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       console.log(`🤖 GPT JSON:`, JSON.stringify(dados));
       // Um JSON sem intenção válida não pode derrubar o processamento.
       if (!dados || typeof dados !== 'object' ||
-        !['lancar_ponto', 'criar_tarefa', 'consultar', 'consultar_ponto'].includes(dados.intencao)) {
+        !['lancar_ponto', 'criar_tarefa', 'cadastrar_trabalhador', 'consultar', 'consultar_ponto'].includes(dados.intencao)) {
         dados = { intencao: 'consultar' };
       }
     } else {
@@ -403,7 +431,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     }
 
     const buscarObra = async () => {
-      const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome;
+      const nomeOuId = dados.tarefa?.obra_nome || dados.ponto?.obra_nome || dados.trabalhador?.obra_nome;
 
       const obrasSnap = await db.ref(`tenants/${tenantId}/obras`).once('value');
       console.log(`🔍 DB path: tenants/${tenantId}/obras`);
@@ -478,6 +506,59 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const draft = montarDraft({ pedido, user, from, textoOriginal: txt });
       await db.ref(`tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`).set(draft);
       await responder(phoneId, montarPreviewTarefa(pedido));
+      return;
+
+    } else if (dados.intencao === 'cadastrar_trabalhador') {
+      const nome = String(dados.trabalhador?.nome || '').trim();
+      if (!nome) {
+        await responder(phoneId, '👷 Qual o nome do trabalhador?\nEnvie: TRABALHADOR <nome> [como <função>] [na obra <obra>]');
+        return;
+      }
+      const obraMatch = await buscarObra();
+      if (dados.trabalhador?.obra_nome && !obraMatch) {
+        await responder(phoneId, `Obra "${dados.trabalhador.obra_nome}" não encontrada.`);
+        return;
+      }
+      const gateEscrita = await podeRegistrarEscrita(
+        db, tenantId, user, obraMatch?.cod, { cadastroTrabalhador: true }
+      );
+      if (!gateEscrita.ok) {
+        await responder(phoneId, gateEscrita.motivo === 'obra_fora_do_escopo'
+          ? '⚠️ A ação foi bloqueada: a obra informada está fora do seu escopo de acesso.'
+          : '⚠️ A ação foi bloqueada pelo segurança do bot. Fale com o administrador.');
+        return;
+      }
+      // Admin grava direto; encarregado/engenheiro/RH viram solicitação de
+      // aprovação (validarSolicitanteCadastro refaz as travas das rules:
+      // módulo Funcionários do RH, escopo de obras, uid do solicitante).
+      const validacao = await validarSolicitanteCadastro({
+        db, tenantId, user, obraCod: obraMatch?.cod || ''
+      });
+      if (!validacao.ok) {
+        await responder(phoneId, mensagemMotivoCadastro(validacao.motivo));
+        return;
+      }
+      const trabSnap = await db.ref(`tenants/${tenantId}/trabalhadores`).once('value');
+      const listaTrabalhadores = Array.isArray(trabSnap.val())
+        ? trabSnap.val()
+        : Object.values(trabSnap.val() || {});
+      const existente = listaTrabalhadores.find(t => t && normTrabalhador(t.nome) === normTrabalhador(nome));
+      if (existente) {
+        await responder(phoneId, `⚠️ *${existente.nome}* já está cadastrado (${existente.cod || 'sem código'}).`);
+        return;
+      }
+      // Nada é gravado ainda: prévia + CONFIRMAR/EDITAR/CANCELAR, igual à
+      // tarefa. O rascunho vive no mesmo nó transitório, por tenant/telefone.
+      const draft = montarDraftTrabalhador({
+        trabalhador: dados.trabalhador,
+        obra: obraMatch,
+        user,
+        from,
+        textoOriginal: txt,
+        modo: validacao.modo
+      });
+      await db.ref(`tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`).set(draft);
+      await responder(phoneId, montarPreviewTrabalhador(draft));
       return;
 
     } else if (dados.intencao === 'lancar_ponto') {
