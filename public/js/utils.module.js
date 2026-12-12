@@ -1759,10 +1759,15 @@ const autoBindTableLabels = function(tbody) {
     const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
     if (!headers.length) return;
     Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
-      Array.from(tr.children).forEach((td, i) => {
-        if (headers[i] && !td.hasAttribute('data-label')) {
-          td.setAttribute('data-label', headers[i]);
+      // Coluna real da célula: avança pelo colspan, senão linhas de
+      // subtotal/grupo (primeira célula mesclada) deslocam os rótulos
+      // mobile de todos os valores seguintes.
+      let col = 0;
+      Array.from(tr.children).forEach(td => {
+        if (headers[col] && !td.hasAttribute('data-label')) {
+          td.setAttribute('data-label', headers[col]);
         }
+        col += td.colSpan || 1;
       });
     });
   } catch (e) {
