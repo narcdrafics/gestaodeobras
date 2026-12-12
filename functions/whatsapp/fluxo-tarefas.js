@@ -31,6 +31,7 @@ const {
   atualizarDraftTrabalhador
 } = require('./trabalhador');
 const { confirmarCadastroTrabalhador } = require('./fluxo-trabalhador');
+const { vincularEtapaOrcamento } = require('./etapa-orcamento');
 
 function caminhoDraft(tenantId, from) {
   return `tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`;
@@ -106,7 +107,19 @@ async function tratarAcaoPendente({
       await responder(phoneId, montarPreviewTrabalhador(atualizado));
       return true;
     }
-    const atualizado = atualizarDraftComDescricao(draft, acao.novaDescricao);
+    // EDITAR refaz também o vínculo com a etapa do orçamento da obra do
+    // rascunho (só aquela obra — escopo já validado na criação). Leitura
+    // best-effort: falhar aqui cai no catálogo, como antes.
+    let vinculo = null;
+    try {
+      const orcSnap = await db.ref(`tenants/${tenantId}/orcamento`).once('value');
+      vinculo = vincularEtapaOrcamento(
+        acao.novaDescricao,
+        orcSnap.val(),
+        { cod: draft.obra, nome: draft.obraNome }
+      );
+    } catch (_) { /* sem vínculo: catálogo */ }
+    const atualizado = atualizarDraftComDescricao(draft, acao.novaDescricao, vinculo);
     if (!atualizado) {
       await responder(phoneId, '✏️ Envie: EDITAR <nova descrição da tarefa>');
       return true;

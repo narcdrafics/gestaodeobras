@@ -191,7 +191,8 @@ describe('WhatsApp — fiação da pergunta no webhook', () => {
     expect(indexSrc).toContain('obrasAtivasDaBusca = listaAtivas');
     expect(indexSrc).toContain('obrasNoEscopo(obrasAtivasDaBusca, user)');
     expect(indexSrc).toContain('obrasAtivasDaBusca.length > 1');
-    expect(indexSrc).toContain('perguntarObra({ db, tenantId, from, dados, obras: noEscopo })');
+    expect(indexSrc).toContain('perguntarObra({');
+    expect(indexSrc).toContain('dados: { ...dados, _textoOriginal: txt }, obras: noEscopo');
   });
 
   it('uma única ativa e obra no texto continuam resolvendo sem pergunta', () => {

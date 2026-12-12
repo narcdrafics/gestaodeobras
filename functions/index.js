@@ -16,6 +16,7 @@ const crypto = require('crypto');
 
 const { detectarEtapas, detectarPrioridade } = require('./whatsapp/obra-etapas');
 const { identificarObraNoTexto } = require('./whatsapp/obra-texto');
+const { vincularEtapaOrcamento } = require('./whatsapp/etapa-orcamento');
 const { perguntarObra, resolverEscolhaObra, obrasNoEscopo } = require('./whatsapp/obra-pendente');
 const {
   detectarAcaoPendente,
@@ -506,7 +507,13 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
           await responder(phoneId, '⚠️ A ação foi bloqueada pelo segurança do bot. Fale com o administrador.');
           return;
         }
-        const pergunta = await perguntarObra({ db, tenantId, from, dados, obras: noEscopo });
+        // Guarda o texto original (áudio transcrito ou digitado): na
+        // retomada, a mensagem é só a resposta da obra, e a etapa citada
+        // no comando precisa continuar disponível para o vínculo com o
+        // orçamento.
+        const pergunta = await perguntarObra({
+          db, tenantId, from, dados: { ...dados, _textoOriginal: txt }, obras: noEscopo
+        });
         await responder(phoneId, pergunta);
         return;
       }
@@ -531,14 +538,39 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       // Nada é gravado em `tarefas` ainda: primeiro o usuário confere a obra,
       // a descrição e a etapa detectada. O rascunho fica no nó transitório
       // `tarefas_pendentes`, isolado por tenant e telefone.
-      const melhorEtapa = dados._etapas?.[0] || detectarEtapas(dados.tarefa.titulo || '')[0] || null;
+      // Etapa: o vínculo com a etapa real do orçamento da obra vence o
+      // catálogo de palavras-chave (pedido do Tony, 12/12/2026). O texto
+      // casado é o comando inteiro (transcrição do áudio ou digitado, mais
+      // o título extraído), porque a etapa citada pode não estar no título.
+      // Leitura best-effort: sem orçamento/sem casamento, catálogo como
+      // antes. A obra já passou pelo gate de escrita (escopo respeitado).
+      const textoEtapa = `${dados._textoOriginal || txt} ${dados.tarefa.titulo || ''}`;
+      const catalogo = dados._etapas?.[0] || detectarEtapas(dados.tarefa.titulo || '')[0] || null;
+      let vinculo = null;
+      try {
+        const orcSnap = await db.ref(`tenants/${tenantId}/orcamento`).once('value');
+        vinculo = vincularEtapaOrcamento(textoEtapa, orcSnap.val(), obraMatch);
+      } catch (_) { /* sem vínculo: catálogo */ }
+      const melhorEtapa = vinculo
+        ? {
+            etapa: vinculo.etapa,
+            subEtapa: vinculo.subEtapa,
+            // Frente do item do orçamento; sem ela, a frente do catálogo
+            // continua como informação complementar, e por último a
+            // subetapa/etapa vinculada.
+            frente: vinculo.frente || catalogo?.frente || vinculo.subEtapa || vinculo.etapa,
+            codigo: '',
+            prioridade: catalogo?.prioridade,
+            fonte: 'orcamento'
+          }
+        : (catalogo ? { ...catalogo, fonte: 'catalogo' } : null);
       const pedido = {
         obra: obraMatch,
         descricao: dados.tarefa.titulo,
         etapa: melhorEtapa,
-        prioridade: detectarPrioridade(dados.tarefa.titulo || '') || melhorEtapa?.prioridade || 'Média'
+        prioridade: detectarPrioridade(textoEtapa) || catalogo?.prioridade || 'Média'
       };
-      const draft = montarDraft({ pedido, user, from, textoOriginal: txt });
+      const draft = montarDraft({ pedido, user, from, textoOriginal: dados._textoOriginal || txt });
       await db.ref(`tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`).set(draft);
       await responder(phoneId, montarPreviewTarefa(pedido));
       return;
