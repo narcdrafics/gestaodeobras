@@ -3790,30 +3790,28 @@ body.rel-page-active .suporte-float { display: none !important; }
   .trabalhadores-page .trb-table-wrap tbody tr:last-child td { border-bottom: 0; }
 }
 
-/* Tarefas, Movimentação de estoque e Super admin no celular: as tabelas
-   têm min-width de 980px/1380px/820px, então devem rolar na horizontal,
-   como a de Trabalhadores (mesmo padrão acima). As regras globais de
-   "cards" para .table-wrap transformavam cada linha em um card da largura
-   da tabela, com rótulos fora da tela e valores cortados — o scroll até
-   existia, mas nada ficava legível sem rolar para os dois lados. */
+/* Movimentação de estoque e Super admin no celular: as tabelas têm
+   min-width de 1380px/820px, então devem rolar na horizontal, como a de
+   Trabalhadores (mesmo padrão acima). As regras globais de "cards" para
+   .table-wrap transformavam cada linha em um card da largura da tabela,
+   com rótulos fora da tela e valores cortados — o scroll até existia,
+   mas nada ficava legível sem rolar para os dois lados.
+   Tarefas saiu deste bloco em 13/12/2026: a tabela de 980px abria
+   rolada até a coluna Ações no celular e só os botões apareciam, sem
+   descrição/obra/responsável. A Lista de tarefas vira cards (bloco
+   logo abaixo), como Presença/Compras. */
 @media (max-width: 768px) {
-  .tarefas-page .tar-table-wrap table,
   .movestoque-page .mv-table-wrap table,
   .master-page .table-wrap table { display: table; }
-  .tarefas-page .tar-table-wrap thead,
   .movestoque-page .mv-table-wrap thead,
   .master-page .table-wrap thead { display: table-header-group; }
-  .tarefas-page .tar-table-wrap tbody,
   .movestoque-page .mv-table-wrap tbody,
   .master-page .table-wrap tbody { display: table-row-group; }
-  .tarefas-page .tar-table-wrap tr,
   .movestoque-page .mv-table-wrap tr,
   .master-page .table-wrap tr {
     display: table-row; margin: 0; padding: 0; overflow: visible;
     border: 0; border-radius: 0; background: transparent;
   }
-  .tarefas-page .tar-table-wrap td,
-  .tarefas-page .tar-table-wrap td:last-child,
   .movestoque-page .mv-table-wrap td,
   .movestoque-page .mv-table-wrap td:last-child,
   .master-page .table-wrap td,
@@ -3823,20 +3821,35 @@ body.rel-page-active .suporte-float { display: none !important; }
     background: transparent; border-bottom: 1px solid var(--ux-line);
     word-break: normal;
   }
-  .tarefas-page .tar-table-wrap .cod,
   .movestoque-page .mv-table-wrap .cod,
   .master-page .table-wrap .cod { white-space: nowrap; }
-  .tarefas-page .tar-table-wrap td::before,
   .movestoque-page .mv-table-wrap td::before,
   .master-page .table-wrap td::before { content: none; display: none; }
-  .tarefas-page .tar-table-wrap td:empty,
   .movestoque-page .mv-table-wrap td:empty,
   .master-page .table-wrap td:empty { display: table-cell; }
   /* Mantém as ações na mesma linha; a tabela rola na horizontal. */
-  .tarefas-page .tar-table-wrap td:last-child,
   .movestoque-page .mv-table-wrap td:last-child,
   .master-page .table-wrap td:last-child { white-space: nowrap; }
-  .tarefas-page .tar-table-wrap tbody tr:last-child td,
   .movestoque-page .mv-table-wrap tbody tr:last-child td,
   .master-page .table-wrap tbody tr:last-child td { border-bottom: 0; }
+}
+
+/* Lista de tarefas no celular: cards (padrao Presenca/Compras).
+   Sem o reset do min-width, cada card teria 980px (largura da tabela).
+   Os data-labels ja existem em todas as celulas de conteudo; a de acoes
+   (sem rotulo) vira o rodape do card pelas regras globais de cards. */
+@media (max-width: 768px) {
+  .tarefas-page .tar-table-wrap {
+    overflow-x: visible; background: transparent; border: 0;
+    border-radius: 0; padding: 12px;
+  }
+  .tarefas-page .tar-table-wrap table { min-width: 0; }
+  .tarefas-page .tar-table-wrap tr { margin-bottom: 12px; }
+  .tarefas-page .tar-table-wrap tr.tarefa-atrasada { border-left: 3px solid var(--ux-red); }
+  .tarefas-page .tar-table-wrap tr.tarefa-hoje { border-left: 3px solid var(--ux-safety); }
+  .tarefas-page .tar-table-wrap td { min-height: 0; padding: 10px 14px; }
+  .tarefas-page .tar-table-wrap td[data-label="Descrição"] b {
+    font-size: 13px; color: var(--ux-ink);
+  }
+  .tarefas-page .tar-table-wrap .tarefa-acoes { flex-wrap: wrap; }
 }
