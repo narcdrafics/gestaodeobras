@@ -2967,14 +2967,22 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 }
 .tar-kanban-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
 .tar-kanban-head p { margin: 3px 0 0; font-size: 12px; color: var(--ux-muted); }
+/* O quadro rola na horizontal dentro de si mesmo: sem min-width no
+   contêiner (antes 840px forçava o quadro mais largo que a tela e o
+   overflow-x do próprio quadro nunca disparava — quem cortava era o
+   .main com overflow-x:hidden, e a 2ª coluna ficava inalcançável no
+   celular). As colunas mantêm o mínimo de 260px e o excedente rola. */
 .tarefas-page .tar-board {
   display: grid; grid-template-columns: repeat(3, minmax(260px, 1fr)); gap: 12px;
-  min-width: 840px; min-height: 380px; margin: 0; padding: 16px 18px 18px;
+  max-width: 100%; min-height: 380px; margin: 0; padding: 16px 18px 18px;
   background: #fff; border: 1px solid var(--ux-line); border-top: 0;
   border-radius: 0 0 12px 12px; overflow-x: auto; align-items: start;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity; scroll-padding-left: 18px;
 }
 .tarefas-page .tar-board .kanban-col {
   flex: initial; min-width: 0; min-height: 340px; max-height: 560px;
+  scroll-snap-align: start;
   background: #F8FAFC; border: 1px solid var(--ux-line); border-radius: 10px;
 }
 .tarefas-page .tar-board .kanban-header {
