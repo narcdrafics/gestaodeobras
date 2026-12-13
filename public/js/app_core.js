@@ -1576,7 +1576,7 @@ function renderObraDetalhe() {
       : '<div class="od-empty">Nenhum trabalhador vinculado a esta obra.</div>'}
     <div class="od-responsavel"><span class="od-avatar">${escObra(String(responsavelDaObra(o)).slice(0, 2).toUpperCase())}</span>
       <span><b>${escObra(responsavelDaObra(o))}</b><small>Responsável técnico</small></span>
-      <button type="button" class="od-icon-btn" onclick="showPage('trabalhadores')" title="Ver equipe"><span class="material-symbols-outlined">arrow_forward</span></button>
+      <button type="button" class="od-icon-btn" onclick="showPage('trabalhadores')" title="Ver equipe" aria-label="Ver equipe"><span class="material-symbols-outlined">arrow_forward</span></button>
     </div>
   `);
 
@@ -3541,7 +3541,7 @@ function renderKanban(tasks) {
                 </div>
               </div>
               <div class="kanban-card-actions" onclick="event.stopPropagation()">
-                ${fotosDeRegistro(t).length ? `<button type="button" class="btn btn-secondary btn-sm" data-photo="${escHtml(String(fotosDeRegistro(t)[0]))}" onclick="openLightbox(this.dataset.photo)" title="Ver evidência"><span class="material-symbols-outlined md-16">photo_camera</span></button>` : ''}
+                ${fotosDeRegistro(t).length ? `<button type="button" class="btn btn-secondary btn-sm" data-photo="${escHtml(String(fotosDeRegistro(t)[0]))}" onclick="openLightbox(this.dataset.photo)" title="Ver evidência" aria-label="Ver evidência"><span class="material-symbols-outlined md-16">photo_camera</span></button>` : ''}
                 ${t.status === 'Concluída'
                   ? `<button class="btn btn-secondary btn-sm" onclick="toggleTarefaConcluida(${t._idx})">Reabrir</button>`
                   : `<button class="btn btn-primary btn-sm" onclick="concluirTarefaRapida(${t._idx})">Concluir</button>`}
@@ -5589,12 +5589,12 @@ function renderMedicaoGallery() {
           <b>${medicaoEsc(g.heading || 'Evidências da medição')}</b>
           <span>${medicaoEsc(g.title)}${g.meta ? ` — ${medicaoEsc(g.meta)}` : ''}</span>
         </div>
-        <button type="button" class="med-gallery-close" onclick="closeMedicaoGallery()" title="Fechar"><span class="material-symbols-outlined md-18">close</span></button>
+        <button type="button" class="med-gallery-close" onclick="closeMedicaoGallery()" title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined md-18">close</span></button>
       </div>
       <div class="med-gallery-stage">
-        ${total > 1 ? '<button type="button" class="med-gallery-nav prev" onclick="medicaoGalleryNav(-1)" title="Foto anterior">‹</button>' : ''}
+        ${total > 1 ? '<button type="button" class="med-gallery-nav prev" onclick="medicaoGalleryNav(-1)" title="Foto anterior" aria-label="Foto anterior">‹</button>' : ''}
         <img src="${medicaoEsc(current)}" alt="${medicaoEsc(legenda || `Evidência ${g.index + 1} de ${total}`)}" data-photo="${medicaoEsc(current)}" onclick="openLightbox(this.dataset.photo)">
-        ${total > 1 ? '<button type="button" class="med-gallery-nav next" onclick="medicaoGalleryNav(1)" title="Próxima foto">›</button>' : ''}
+        ${total > 1 ? '<button type="button" class="med-gallery-nav next" onclick="medicaoGalleryNav(1)" title="Próxima foto" aria-label="Próxima foto">›</button>' : ''}
       </div>
       ${legenda ? `<div class="med-gallery-caption">${medicaoEsc(legenda)}</div>` : ''}
       <div class="med-gallery-count">Foto ${g.index + 1} de ${total}</div>
