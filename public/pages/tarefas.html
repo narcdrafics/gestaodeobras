@@ -38,6 +38,11 @@
       <select id="tar-obra-filter" class="form-control" onchange="renderTarefas()" aria-label="Filtrar por obra">
         <option value="">Todas obras</option>
       </select>
+      <button type="button" id="tar-filtros-btn" class="tar-filtros-btn" onclick="toggleFiltrosTarefas()" aria-expanded="false" aria-controls="tar-filtros-painel">
+        <span class="material-symbols-outlined md-16">tune</span> Filtros
+        <span id="tar-filtros-count" class="tar-filtros-count" hidden>0</span>
+      </button>
+      <div class="tar-filtros-painel" id="tar-filtros-painel">
       <select id="tar-status-filter" class="form-control" onchange="renderTarefas()" aria-label="Filtrar por status">
         <option value="">Todos status</option>
         <option value="abertas">Abertas</option>
@@ -62,15 +67,15 @@
         <option value="status">Ordenar: status</option>
         <option value="recentes">Ordenar: recentes</option>
       </select>
+      </div>
       <div class="tar-checks">
-        <label class="tarefas-check" title="Mostrar apenas tarefas com prazo vencido">
-          <input type="checkbox" id="tar-vencidas" onchange="renderTarefas()"> Vencidas
-        </label>
-        <label class="tarefas-check" title="Mostrar apenas tarefas atribuídas a mim">
-          <input type="checkbox" id="tar-minhas" onchange="renderTarefas()"> Minhas
-        </label>
+        <button type="button" class="tar-chip" id="tar-vencidas-chip" aria-pressed="false" title="Mostrar apenas tarefas com prazo vencido" onclick="toggleChipTarefa('tar-vencidas')">Vencidas</button>
+        <input type="checkbox" id="tar-vencidas" class="tar-chip-input" onchange="renderTarefas()" tabindex="-1" aria-hidden="true">
+        <button type="button" class="tar-chip" id="tar-minhas-chip" aria-pressed="false" title="Mostrar apenas tarefas atribuídas a mim" onclick="toggleChipTarefa('tar-minhas')">Minhas</button>
+        <input type="checkbox" id="tar-minhas" class="tar-chip-input" onchange="renderTarefas()" tabindex="-1" aria-hidden="true">
         <button type="button" class="btn btn-secondary btn-sm" onclick="limparFiltrosTarefas()" title="Limpar todos os filtros">Limpar filtros</button>
       </div>
+      <div class="tar-filtros-ativos" id="tar-filtros-ativos"></div>
     </div>
   </section>
 

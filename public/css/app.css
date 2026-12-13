@@ -2947,6 +2947,23 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .tar-filters .form-control, .tar-filters .search-input { width: 100%; min-width: 0; }
 .tar-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: flex-end; }
 .tarefas-page .tarefas-check { white-space: nowrap; font-size: 11px; color: var(--ux-muted); }
+/* Barra de filtros otimizada: no mobile Status/Prioridade/Responsável/
+   Ordenar recolhem atrás do botão Filtros (contador + etiquetas
+   removíveis); Vencidas/Minhas viram chips. Desktop: painel é
+   display:contents, então os seletores seguem itens do grid como antes
+   e o botão Filtros nem aparece. */
+.tar-filtros-painel { display: contents; }
+.tar-filtros-btn { display: none; }
+.tar-filtros-ativos { display: none; }
+.tar-chip-input { display: none; }
+.tar-chip {
+  height: 32px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--ux-line); background: #fff; color: var(--ux-muted);
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.tar-chip.ativo { background: var(--ux-ink); border-color: var(--ux-ink); color: #fff; }
+/* No Quadro o filtro Status some (as colunas já são o status). */
+.tar-filters.tar-sem-status #tar-status-filter { display: none; }
 .tar-table-card { margin-bottom: 0; }
 .tarefas-page .tar-table-wrap { border: 0; border-radius: 0 0 12px 12px; }
 .tarefas-page .tar-table-wrap table { min-width: 980px; }
@@ -3011,8 +3028,40 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 @media (max-width: 720px) {
   .tarefas-page { padding: 18px 12px 30px; }
   .tar-heading-copy h1 { font-size: 24px; }
-  .tar-filters { grid-template-columns: 1fr; padding-left: 14px; padding-right: 14px; }
-  .tar-checks { grid-column: auto; }
+  .tar-filters { grid-template-columns: 1fr auto; padding-left: 14px; padding-right: 14px; }
+  .tar-search { grid-column: 1 / -1; }
+  .tar-filtros-btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 100%;
+    padding: 10px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--ux-line); background: #fff; color: var(--ux-ink);
+    font-size: 13px; font-weight: 700; white-space: nowrap;
+  }
+  .tar-filtros-count {
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+    background: var(--ux-safety); color: #fff; font-size: 11px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .tar-filtros-count[hidden] { display: none; }
+  .tar-filtros-painel { display: none; grid-column: 1 / -1; }
+  .tar-filtros-painel.aberto {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  }
+  .tar-checks { grid-column: 1 / -1; justify-content: flex-start; }
+  .tar-filtros-ativos {
+    display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1;
+  }
+  .tar-filtros-ativos:empty { display: none; }
+  .tar-filtro-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 6px 4px 10px; border-radius: 999px;
+    background: #FFF4EC; border: 1px solid #FBD9C2;
+    color: var(--ux-ink); font-size: 11px; font-weight: 700;
+  }
+  .tar-filtro-tag-x {
+    width: 18px; height: 18px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--ux-safety-dark, #C2410C);
+    font-size: 14px; line-height: 1; cursor: pointer; padding: 0;
+  }
   .tarefas-page .tar-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tarefas-page .tar-board { grid-template-columns: repeat(3, 260px); }
 }
