@@ -3444,6 +3444,34 @@ body.rel-page-active .suporte-float { display: none !important; }
   box-shadow: none;
 }
 
+/* Previa do relatorio de vistoria em tela (13/12/2026): o documento e
+   papel branco nos dois temas, mas as regras genericas das paginas claras
+   (.ux-light-page thead th / tbody td) venciam as do documento e, no tema
+   escuro, pintavam o texto das tabelas quase branco sobre o branco.
+   Regras SO de tela: a impressao/PDF (@media print) fica intacta. */
+@media screen {
+  .relatorio-page .audit-report .audit-table th {
+    background: #f1f5f9; color: #475569; font-size: 10px; padding: 8px;
+  }
+  .relatorio-page .audit-report .audit-table td {
+    color: #1e293b; font-size: 11.5px; padding: 7px 8px;
+  }
+  .relatorio-page .audit-report .audit-table tbody tr:hover { background: transparent; }
+  .relatorio-page .audit-report .audit-muted { color: #64748b; }
+  .relatorio-page .audit-report .audit-note { color: #475569; }
+  .relatorio-page .audit-report .audit-empty { color: #64748b; }
+}
+@media screen and (max-width: 768px) {
+  /* Tabelas largas rolam dentro da propria previa; a pagina nao rola
+     na horizontal. Largura minima legivel em vez de colunas espremidas. */
+  .relatorio-page .rel-preview-area,
+  .relatorio-page .audit-block { min-width: 0; }
+  .relatorio-page .audit-table-wrap {
+    max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
+  }
+  .relatorio-page .audit-table { min-width: 560px; }
+}
+
 @media (max-width: 1400px) {
   .relatorio-page .rel-filters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .relatorio-page .rel-obra-field, .relatorio-page .rel-filter-action { grid-column: 1 / -1; }
