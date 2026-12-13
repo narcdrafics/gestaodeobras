@@ -2017,6 +2017,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .presenca-page #pres-kpi .kpi-val.green { color: var(--ux-green); }
 .presenca-page #pres-kpi .kpi-val.red { color: var(--ux-red); }
 .presenca-page #pres-kpi .kpi-val.yellow { color: var(--ux-amber); }
+.presenca-page .pres-quadro { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; padding: 10px; }
 .presenca-page .presence-board { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 600px; }
 .presenca-page .presence-board th, .presenca-page .presence-board td { border-bottom: 1px solid var(--ux-line); border-right: 1px solid var(--ux-line); padding: 8px 4px; text-align: center; vertical-align: middle; }
 .presenca-page .presence-board th { border-top: 1px solid var(--ux-line); background: #F8FAFC; color: var(--ux-muted); font-size: 10px; }
@@ -2026,14 +2027,20 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   text-align: left; position: sticky; left: 0; background: #fff; z-index: 2;
   min-width: 160px; max-width: 220px; width: 160px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--ux-line);
+  box-shadow: 6px 0 8px -6px rgba(15, 23, 42, .18);
 }
 .presenca-page .presence-board th.worker-info { background: #F8FAFC; position: sticky; top: 0; left: 0; z-index: 5; }
+.presenca-page .presence-board .worker-info b, .presenca-page .presence-board .worker-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .presenca-page .presence-board th.worker-total, .presenca-page .presence-board td.worker-total { text-align: center; background: #F8FAFC; font-weight: 800; }
+.presenca-page .presence-board .worker-total-days::after { content: ' · '; }
 .presenca-page .presence-board tbody tr:nth-child(even) { background: #F8FAFC; }
 .presenca-page .presence-board tbody tr:hover { background: #F1F5F9; }
 .presenca-page .presence-board tbody tr:hover td, .presenca-page .presence-board tbody tr:hover th { background: #F1F5F9; }
 .presenca-page .presence-board tbody tr:nth-child(even) td { background: #F8FAFC; }
-.presenca-page .presence-board .day-header { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.presenca-page .presence-board .day-header { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; white-space: nowrap; }
+.presenca-page .presence-board th.pres-hoje { background: rgba(242, 107, 29, .12); }
+.presenca-page .presence-board th.pres-hoje .day-name { color: var(--ux-safety-dark); }
+.presenca-page .presence-board tbody td.pres-hoje { background: rgba(242, 107, 29, .06); }
 .presenca-page .presence-board .day-name { font-weight: 800; font-size: 10px; text-transform: uppercase; }
 .presenca-page .presence-board .day-date { font-size: 10px; color: var(--ux-muted); }
 .presenca-page .presence-board .presence-cell { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; cursor: pointer; border-radius: 6px; transition: background .15s; }
@@ -2052,13 +2059,35 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 }
 @media (max-width: 768px) {
   /* A matriz semanal de presença NÃO vira cards: continua como tabela,
-     com a coluna do trabalhador sticky e os dias rolando horizontalmente. */
-  .presenca-page .presence-board { display: table; width: 100%; min-width: 0; }
+     com a coluna do trabalhador sticky e os dias + TOTAL rolando
+     horizontalmente (mesmo padrão do quadro de Almoços). A grade tem
+     largura real de 582px (112 trabalhador + 7 dias de 54px + 92 de
+     TOTAL): forçar min-width: 0 para caber em ~360px espremia os dias
+     e deixava o TOTAL com texto vertical, letra por letra, e a linha
+     altíssima por causa dessa quebra. */
+  .presenca-page .pres-quadro { padding: 10px 0; }
+  .presenca-page .presence-board { display: table; width: 100%; min-width: 582px; table-layout: fixed; }
   .presenca-page .presence-board thead { display: table-header-group; }
   .presenca-page .presence-board tbody { display: table-row-group; }
   .presenca-page .presence-board tr { display: table-row; }
-  .presenca-page .presence-board th, .presenca-page .presence-board td { display: table-cell; width: auto; min-width: 0; padding: 8px 2px; }
-  .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info { min-width: 120px; width: 120px; max-width: 140px; font-size: 12px; }
+  .presenca-page .presence-board th, .presenca-page .presence-board td { display: table-cell; min-height: 0; padding: 2px; }
+  .presenca-page .presence-board thead th { padding: 6px 2px; }
+  .presenca-page .presence-board th:not(.worker-info):not(.worker-total),
+  .presenca-page .presence-board td:not(.worker-info):not(.worker-total) { width: 54px; min-width: 54px; max-width: 54px; }
+  .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info { width: 112px; min-width: 112px; max-width: 112px; font-size: 12px; padding: 6px 8px; }
+  /* O seletor com :last-child vence o bloco genérico de cards, que
+     transforma a última célula sem data-label em rodapé flexível. */
+  .presenca-page .presence-board th.worker-total, .presenca-page .presence-board td.worker-total,
+  .presenca-page .presence-board tbody tr td.worker-total:last-child {
+    display: table-cell;
+    width: 92px; min-width: 92px; max-width: 92px; padding: 6px 4px;
+    white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.25;
+  }
+  .presenca-page .presence-board .worker-total-days,
+  .presenca-page .presence-board .worker-total-value { display: block; white-space: nowrap; }
+  .presenca-page .presence-board .worker-total-days::after { content: none; }
+  .presenca-page .presence-board .worker-total-value { font-size: 12px; }
+  .presenca-page .presence-board .presence-cell { min-height: 44px; }
   /* Registros de Presença e Serviços contratados (Orçamento) viram cards
      no celular e NÃO podem herdar o min-width de 720px de .table-responsive:
      sem o reset, o card fica com 720px de largura dentro de um celular de
@@ -2066,7 +2095,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
      cartão parece vazio (a mesma armadilha que Dashboard/Hoje já resolvem
      com min-width: 0). O quadro semanal (.presence-board) já tem o reset
      próprio e não é afetado. */
-  .presenca-page .table-wrap table,
+  .presenca-page .table-wrap table:not(.presence-board),
   .orcamento-page .table-wrap table { min-width: 0; }
 }
 @media (max-width: 768px) {
@@ -2076,8 +2105,6 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .ux-input, .ux-select { width: 100%; min-width: 0; }
   .ux-kpis, #med-kpis, .presenca-page #pres-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .presenca-page #pres-kpi .kpi-card:last-child { grid-column: 1 / -1; }
-  .presenca-page .presence-board th, .presenca-page .presence-board td { padding: 8px 2px; }
-  .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info { min-width: 120px; font-size: 12px; }
   .presenca-page .table-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
   .presenca-page .table-toolbar .toolbar-right { flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
   .presenca-page .table-toolbar .toolbar-right .form-control { width: 100%; }
@@ -2085,7 +2112,6 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .presenca-page .table-toolbar .toolbar-right .toolbar-actions { display: flex; gap: 8px; }
   .presenca-page .table-toolbar .toolbar-right .toolbar-actions .btn { flex: 1 1 auto; min-width: 0; }
   .presenca-page .table-toolbar .toolbar-right > .btn { width: 100%; }
-  .presenca-page .presence-board .presence-cell { min-height: 36px; }
   .presenca-page .presence-board .presence-cell .pres-icon { font-size: 22px; }
 }
 

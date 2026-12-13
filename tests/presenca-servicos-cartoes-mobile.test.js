@@ -58,8 +58,11 @@ describe('cartões no celular — Presença e Orçamento têm min-width: 0', () 
     expect(bloco).toMatch(/\.orcamento-page\s+\.table-wrap\s+table[\s\S]{0,200}?min-width:\s*0/);
   });
 
-  it('o quadro semanal continua como tabela no mobile (reset próprio, não afetado)', () => {
-    expect(css).toMatch(/\.presenca-page\s+\.presence-board\s*\{\s*display:\s*table;[^}]*min-width:\s*0/);
+  it('o quadro semanal continua como tabela no mobile, com largura própria (não vira card)', () => {
+    // Desde 13/12/2026 o quadro tem largura real de 582px e rola dentro
+    // do contêiner (padrão Almoços); a regra genérica de cards o exclui.
+    expect(css).toMatch(/\.presenca-page\s+\.presence-board\s*\{\s*display:\s*table;[^}]*min-width:\s*582px/);
+    expect(css).toContain('.presenca-page .table-wrap table:not(.presence-board)');
   });
 
   it('Presença: as linhas de detalhe continuam com data-label (rótulo do card)', () => {
