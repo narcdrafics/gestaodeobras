@@ -1556,17 +1556,21 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 /* Escopada em .obras-page para não afetar o restante do app. */
 
 .obras-page {
-  --or-ink: #0E1014;
-  --or-ink-800: #1D2128;
-  --or-ink-700: #2A2F38;
-  --or-muted: #64748B;
-  --or-line: #E2E8F0;
-  --or-paper: #F6F5F2;
+  /* Alias da paleta --ux-*: a pagina tambem e .ux-light-page, entao o
+     tema escuro do usuario (body.tema-escuro) remapeia tudo junto.
+     Antes eram hex fixos claros: cards/barra brancos com texto claro
+     do tema por cima (13/12/2026). */
+  --or-ink: var(--ux-ink);
+  --or-ink-800: var(--ux-ink-800);
+  --or-ink-700: var(--ux-ink-800);
+  --or-muted: var(--ux-muted);
+  --or-line: var(--ux-line);
+  --or-paper: var(--ux-paper);
   --or-safety: var(--brand);
   --or-safety-dark: var(--brand-dark);
-  --or-green: #047857;
-  --or-red: #DC2626;
-  --or-amber: #B45309;
+  --or-green: var(--ux-green);
+  --or-red: var(--ux-red);
+  --or-amber: var(--ux-amber);
   background: var(--or-paper);
   color: var(--or-ink);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -1584,45 +1588,45 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 
 /* Abas e filtros */
 .or-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.or-tabs { display: flex; gap: 4px; background: #fff; border: 1px solid var(--or-line); border-radius: 10px; padding: 4px; overflow-x: auto; max-width: 100%; }
+.or-tabs { display: flex; gap: 4px; background: var(--ux-surface); border: 1px solid var(--or-line); border-radius: 10px; padding: 4px; overflow-x: auto; max-width: 100%; }
 .or-tab {
   white-space: nowrap; height: 34px; padding: 0 12px; border-radius: 7px; border: 0; cursor: pointer;
-  font-size: 12px; font-weight: 600; color: #475569; background: transparent; font-family: inherit;
+  font-size: 12px; font-weight: 600; color: var(--ux-muted); background: transparent; font-family: inherit;
 }
-.or-tab:hover { background: #F1F5F9; }
+.or-tab:hover { background: var(--ux-surface-3); }
 .or-tab.is-active { background: var(--or-ink); color: #fff; }
 .or-tab span { font-size: 11px; opacity: .65; margin-left: 5px; }
 .or-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .or-input, .or-select {
-  height: 38px; border-radius: 9px; border: 1px solid var(--or-line); background: #fff;
+  height: 38px; border-radius: 9px; border: 1px solid var(--or-line); background: var(--ux-surface);
   padding: 0 10px; font-size: 12px; font-weight: 500; color: var(--or-ink-800); font-family: inherit;
 }
 .or-input { width: 190px; padding-left: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 10px center; }
 .or-input::placeholder { color: #94A3B8; }
 .or-select { min-width: 128px; cursor: pointer; }
-.or-view-toggle { display: flex; gap: 2px; background: #fff; border: 1px solid var(--or-line); border-radius: 9px; padding: 3px; }
+.or-view-toggle { display: flex; gap: 2px; background: var(--ux-surface); border: 1px solid var(--or-line); border-radius: 9px; padding: 3px; }
 .or-view-btn { width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: #94A3B8; cursor: pointer; font-family: inherit; }
 .or-view-btn .material-symbols-outlined { font-size: 17px; vertical-align: middle; }
-.or-view-btn.is-active { background: #F1F5F9; color: var(--or-ink); }
+.or-view-btn.is-active { background: var(--ux-surface-3); color: var(--or-ink); }
 
 /* Cards */
 .or-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 16px; }
 .or-card {
-  background: #fff; border: 1px solid var(--or-line); border-radius: 12px; overflow: hidden;
+  background: var(--ux-surface); border: 1px solid var(--or-line); border-radius: 12px; overflow: hidden;
   display: flex; flex-direction: column; transition: box-shadow .18s, transform .18s;
 }
 .or-card:hover { box-shadow: 0 12px 28px rgba(15,23,42,.09); transform: translateY(-2px); }
 .or-card-top { height: 62px; padding: 14px 16px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .or-badge {
   display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
-  padding: 5px 9px; border-radius: 6px; background: #F1F5F9; color: #475569;
+  padding: 5px 9px; border-radius: 6px; background: var(--ux-surface-3); color: var(--ux-muted);
 }
 .or-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .or-badge--green { background: #ECFDF5; color: var(--or-green); }
-.or-badge--blue { background: #EFF6FF; color: #1D4ED8; }
+.or-badge--blue { background: #EFF6FF; color: var(--ux-blue); }
 .or-badge--amber { background: #FFFBEB; color: var(--or-amber); }
 .or-badge--red { background: #FEF2F2; color: var(--or-red); }
-.or-badge--gray { background: #F1F5F9; color: #475569; }
+.or-badge--gray { background: var(--ux-surface-3); color: var(--ux-muted); }
 .or-card-code { font-family: var(--font-mono, monospace); font-size: 10px; color: #94A3B8; letter-spacing: .04em; }
 .or-card-body { padding: 10px 16px 14px; flex: 1; }
 .or-card-title { font-size: 15px; font-weight: 800; line-height: 1.35; margin: 0 0 4px; letter-spacing: -.01em; }
@@ -1630,17 +1634,17 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .or-metric + .or-metric { margin-top: 12px; }
 .or-metric-head { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--or-muted); margin-bottom: 6px; }
 .or-metric-head b { color: var(--or-ink-800); font-weight: 700; }
-.or-bar { height: 6px; border-radius: 999px; background: #F1F5F9; overflow: hidden; }
+.or-bar { height: 6px; border-radius: 999px; background: var(--ux-surface-3); overflow: hidden; }
 .or-bar-fill { height: 100%; border-radius: 999px; background: var(--or-safety); }
 .or-bar-fill.is-dark { background: var(--or-ink); }
-.or-card-foot { display: flex; justify-content: space-between; gap: 8px; padding: 12px 16px; border-top: 1px solid #F1F5F9; font-size: 11px; color: var(--or-muted); }
+.or-card-foot { display: flex; justify-content: space-between; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--ux-surface-3); font-size: 11px; color: var(--or-muted); }
 .or-card-foot .material-symbols-outlined { font-size: 14px; vertical-align: middle; margin-right: 3px; }
 .or-card-actions { display: flex; gap: 6px; padding: 0 16px 14px; flex-wrap: wrap; }
 .or-btn-mini {
   flex: 1; min-width: 62px; height: 30px; border-radius: 7px; cursor: pointer; font-family: inherit;
-  font-size: 11px; font-weight: 700; border: 1px solid var(--or-line); background: #fff; color: var(--or-ink-800);
+  font-size: 11px; font-weight: 700; border: 1px solid var(--or-line); background: var(--ux-surface); color: var(--or-ink-800);
 }
-.or-btn-mini:hover { background: #F8FAFC; }
+.or-btn-mini:hover { background: var(--ux-surface-2); }
 .or-btn-mini.is-primary { background: var(--or-ink); border-color: var(--or-ink); color: #fff; }
 .or-btn-mini.is-danger { color: var(--or-red); border-color: #FECACA; }
 
@@ -1648,12 +1652,12 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .or-list { margin-top: 24px; }
 .or-list[hidden], .or-grid[hidden] { display: none !important; }
 .or-list .table-wrap {
-  background: #fff; border: 1px solid var(--or-line); border-radius: 12px; overflow: hidden;
+  background: var(--ux-surface); border: 1px solid var(--or-line); border-radius: 12px; overflow: hidden;
 }
 .or-list .table-toolbar { padding: 14px 18px; border-bottom: 1px solid var(--or-line); }
 .or-list .table-toolbar h3 { margin: 0; font-size: 14px; font-weight: 800; }
 .or-empty {
-  grid-column: 1 / -1; background: #fff; border: 1px dashed #CBD5E1; border-radius: 12px;
+  grid-column: 1 / -1; background: var(--ux-surface); border: 1px dashed var(--ux-line); border-radius: 12px;
   padding: 48px 20px; text-align: center; color: var(--or-muted); font-size: 13px;
 }
 
@@ -1664,15 +1668,17 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 
 /* ==================== Página Estoque (design UX Pilot) ==================== */
 .estoque-page {
-  --est-ink: #0E1014;
-  --est-ink-800: #1D2128;
-  --est-muted: #64748B;
-  --est-line: #E2E8F0;
-  --est-paper: #F6F5F2;
+  /* Alias da paleta --ux-* (mesma correcao de Obras): tema escuro
+     remapeia junto; hex fixo deixava abas/inputs brancos no escuro. */
+  --est-ink: var(--ux-ink);
+  --est-ink-800: var(--ux-ink-800);
+  --est-muted: var(--ux-muted);
+  --est-line: var(--ux-line);
+  --est-paper: var(--ux-paper);
   --est-safety: var(--brand);
   --est-safety-dark: var(--brand-dark);
-  --est-green: #047857;
-  --est-red: #DC2626;
+  --est-green: var(--ux-green);
+  --est-red: var(--ux-red);
   background: var(--est-paper);
   color: var(--est-ink);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -1689,24 +1695,24 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 
 
 .est-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.est-tabs { display: flex; gap: 4px; background: #fff; border: 1px solid var(--est-line); border-radius: 10px; padding: 4px; }
+.est-tabs { display: flex; gap: 4px; background: var(--ux-surface); border: 1px solid var(--est-line); border-radius: 10px; padding: 4px; }
 .est-tab {
   white-space: nowrap; height: 34px; padding: 0 14px; border-radius: 7px; border: 0; cursor: pointer;
-  font-size: 12px; font-weight: 600; color: #475569; background: transparent; transition: all .15s;
+  font-size: 12px; font-weight: 600; color: var(--ux-muted); background: transparent; transition: all .15s;
 }
 .est-tab:hover { color: var(--est-ink); }
 .est-tab.is-active { background: var(--est-ink); color: #fff; font-weight: 700; }
 
 .est-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .est-input, .est-select {
-  height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--est-line); background: #fff;
+  height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--est-line); background: var(--ux-surface);
   font-size: 13px; font-family: inherit; color: var(--est-ink); outline: none; transition: border-color .15s;
 }
 .est-input:focus, .est-select:focus { border-color: var(--est-safety); }
 .est-input { width: 280px; }
 
 .est-table-card .table-wrap {
-  background: #fff; border: 1px solid var(--est-line); border-radius: 12px; overflow: hidden;
+  background: var(--ux-surface); border: 1px solid var(--est-line); border-radius: 12px; overflow: hidden;
 }
 .est-table-card .table-toolbar {
   padding: 16px 20px; border-bottom: 1px solid var(--est-line);
@@ -1826,7 +1832,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 /* Filtros, abas e cartões */
 .ux-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .ux-tabs { display: flex; gap: 4px; background: var(--ux-surface); border: 1px solid var(--ux-line); border-radius: 10px; padding: 4px; overflow-x: auto; max-width: 100%; }
-.ux-tab { white-space: nowrap; height: 34px; padding: 0 12px; border-radius: 7px; border: 0; cursor: pointer; font-size: 12px; font-weight: 600; color: #475569; background: transparent; font-family: inherit; }
+.ux-tab { white-space: nowrap; height: 34px; padding: 0 12px; border-radius: 7px; border: 0; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ux-muted); background: transparent; font-family: inherit; }
 .ux-tab:hover { background: var(--ux-surface-3); }
 .ux-tab.is-active, .ux-tab.active { background: var(--ux-ink); color: #fff; }
 .ux-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -1882,7 +1888,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .ux-light-page .badge-red { background: #FEF2F2; color: var(--ux-red); }
 .ux-light-page .badge-orange, .ux-light-page .badge-yellow { background: #FFFBEB; color: var(--ux-amber); }
 .ux-light-page .badge-blue { background: #EFF6FF; color: var(--ux-blue); }
-.ux-light-page .badge-gray { background: var(--ux-surface-3); color: #475569; }
+.ux-light-page .badge-gray { background: var(--ux-surface-3); color: var(--ux-muted); }
 .ux-light-page .btn { border-radius: 8px; font-size: 11px; font-weight: 700; }
 .ux-light-page .btn-secondary { background: var(--ux-surface); border-color: var(--ux-line); color: var(--ux-ink-800); }
 .ux-light-page .btn-secondary:hover { background: var(--ux-surface-2); }
@@ -1898,7 +1904,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 /* Medições */
 #med-kpis:empty { display: none; }
 .medicao-page .med-muted { color: var(--ux-muted); font-size: 11px; }
-.medicao-page .med-tag { background: var(--ux-surface-3); color: #475569; border-radius: 5px; padding: 3px 6px; font-size: 10px; font-weight: 700; }
+.medicao-page .med-tag { background: var(--ux-surface-3); color: var(--ux-muted); border-radius: 5px; padding: 3px 6px; font-size: 10px; font-weight: 700; }
 .medicao-page .med-progress { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .medicao-page .med-progress-bar { flex: 1; height: 6px; background: var(--ux-surface-3); border-radius: 999px; overflow: hidden; }
 .medicao-page .med-progress-bar i { display: block; height: 100%; background: var(--ux-safety); border-radius: 999px; }
@@ -2139,7 +2145,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .od-lista-simples small, .od-lista-tarefas small, .od-lista-medicoes small { color: var(--ux-muted); font-size: 10px; }
 .od-lista-tarefas li > span:nth-child(2), .od-lista-medicoes li > span:first-child { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .od-lista-tarefas li > .material-symbols-outlined { color: var(--ux-safety); font-size: 18px; }
-.od-tag { border-radius: 6px; padding: 4px 7px; background: var(--ux-surface-3); color: #475569; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.od-tag { border-radius: 6px; padding: 4px 7px; background: var(--ux-surface-3); color: var(--ux-muted); font-size: 10px; font-weight: 800; white-space: nowrap; }
 .od-tag.is-ok { background: #ECFDF5; color: #047857; }
 .od-tag.is-warn { background: #FFFBEB; color: #B45309; }
 .od-tag.is-alert { background: #FEF2F2; color: #DC2626; }
@@ -4094,6 +4100,28 @@ body.tema-escuro .ux-light-page tbody tr.is-alert { background: rgba(251,191,36,
 body.tema-escuro .ux-tab.is-active, body.tema-escuro .ux-tab.active { background: var(--ux-surface-3); color: var(--ux-ink); }
 body.tema-escuro .ux-btn-dark { background: var(--ux-surface-3); color: var(--ux-ink); }
 body.tema-escuro .ux-btn-dark:hover { background: var(--ux-line); }
+/* Mesma classe nas paginas irmas: fundo var(--*-ink) + texto branco.
+   No escuro o ink e quase branco e o rotulo some (Financeiro, Obras,
+   Estoque, Tarefas, Dashboard, Obra-detalhe). */
+body.tema-escuro .or-tab.is-active,
+body.tema-escuro .est-tab.is-active,
+body.tema-escuro .financeiro-page .fin-tab.active,
+body.tema-escuro .financeiro-page .fin-seg button.active,
+body.tema-escuro .tar-chip.ativo,
+body.tema-escuro .or-btn-mini.is-primary,
+body.tema-escuro .db-block-btn {
+  background: var(--ux-surface-3); color: var(--ux-ink); border-color: var(--ux-line);
+}
+body.tema-escuro .financeiro-page .fin-tab.active .count { background: var(--ux-surface); color: var(--ux-muted); }
+body.tema-escuro .db-block-btn:hover { background: var(--ux-line); }
+body.tema-escuro .od-avatar, body.tema-escuro .db-feed-avatar { background: var(--ux-surface-3); color: var(--ux-ink); }
+/* Badges de status dos cards de Obras: tinta clara fixa vira translucida,
+   como os badge-* genericos acima. */
+body.tema-escuro .or-badge--green { background: rgba(52,211,153,.14); }
+body.tema-escuro .or-badge--blue { background: rgba(96,165,250,.14); }
+body.tema-escuro .or-badge--amber { background: rgba(251,191,36,.12); }
+body.tema-escuro .or-badge--red { background: rgba(248,113,113,.14); }
+body.tema-escuro .or-btn-mini.is-danger { border-color: rgba(248,113,113,.35); }
 /* Componentes genericos (var-based) dentro das paginas claras: no escuro
    eles ja nascem escuros; so o rotulo de formulario precisa acompanhar. */
 body.tema-escuro .ux-light-page .form-label { color: var(--ux-muted); }
