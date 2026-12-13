@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <!-- Consentimento de cookies (LGPD / Consent Mode v2) — antes do GTM -->
-<script src="js/cookie-consent.js?v=1219021e"></script>
+<script src="js/cookie-consent.js?v=40fdad90"></script>
 
 <!-- Google Tag Manager -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PRDC97BH"></script>
@@ -15,7 +15,7 @@
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Entrar — Obra Real</title>
+  <title>Entrar — ObraReal</title>
   <meta name="theme-color" content="#0E1014">
 
   <!-- Fonts Google -->
@@ -64,7 +64,7 @@
         if (title) title.textContent = 'Bem-vindo de volta';
         subtitle.textContent = 'Entre para acompanhar suas obras.';
         if (forgotLink) forgotLink.style.display = 'inline';
-        document.title = 'Entrar — Obra Real';
+        document.title = 'Entrar — ObraReal';
         switchContainer.innerHTML = 'Ainda não tem conta? <a onclick="switchTab(\'signup\')" class="font-semibold text-safety-500 hover:text-safety-600 cursor-pointer">Experimente Grátis</a>';
         if (headerSwitch) headerSwitch.innerHTML = 'Ainda não tem conta? <a onclick="switchTab(\'signup\')" class="font-semibold text-safety-500 hover:text-safety-600 cursor-pointer ml-1">Teste grátis</a>';
 
@@ -90,7 +90,7 @@
         if (title) title.textContent = 'Crie sua conta';
         subtitle.textContent = 'Comece a gerenciar suas obras hoje mesmo.';
         if (forgotLink) forgotLink.style.display = 'none';
-        document.title = 'Criar conta — Obra Real';
+        document.title = 'Criar conta — ObraReal';
         switchContainer.innerHTML = 'Já tem conta? <a onclick="switchTab(\'login\')" class="font-semibold text-safety-500 hover:text-safety-600 cursor-pointer">Fazer Login</a>';
         if (headerSwitch) headerSwitch.innerHTML = 'Já tem uma conta? <a onclick="switchTab(\'login\')" class="font-semibold text-safety-500 hover:text-safety-600 cursor-pointer ml-1">Fazer login</a>';
       }
@@ -210,7 +210,7 @@
       <span class="w-10 h-10 rounded-lg bg-safety-500 flex items-center justify-center text-white transition-transform group-hover:scale-105 shadow-md shadow-safety-500/30">
         <span class="material-symbols-outlined text-lg">construction</span>
       </span>
-      <span class="font-display font-extrabold text-2xl tracking-tight text-white">Obra Real</span>
+      <span class="font-display font-extrabold text-2xl tracking-tight text-white">ObraReal</span>
     </a>
 
     <div class="relative max-w-lg">
@@ -238,7 +238,7 @@
       </p>
     </div>
 
-    <p class="relative text-xs text-slate-400">&copy; 2026 Obra Real · Gestão profissional de obras</p>
+    <p class="relative text-xs text-slate-400">&copy; 2026 ObraReal · Gestão profissional de obras</p>
   </aside>
 
   <!-- Right/Form Panel -->
@@ -249,7 +249,7 @@
         <span class="w-8 h-8 rounded-lg bg-safety-500 text-white flex items-center justify-center text-sm shadow-sm">
           <span class="material-symbols-outlined">construction</span>
         </span>
-        <span class="font-display font-extrabold text-graphite-900 text-lg">Obra Real</span>
+        <span class="font-display font-extrabold text-graphite-900 text-lg">ObraReal</span>
       </a>
       <p id="header-switch" class="ml-auto text-sm text-slate-500">
         Ainda não tem conta? <a onclick="switchTab('signup')" class="font-semibold text-safety-500 hover:text-safety-600 cursor-pointer ml-1">Teste grátis</a>
@@ -313,7 +313,7 @@
           <div id="field-aceite" style="display:none;" class="mt-4">
             <label for="auth-aceite-termos" class="flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed cursor-pointer">
               <input id="auth-aceite-termos" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#F26B1D]">
-              <span>Li e aceito os <a href="/legal#termos" target="_blank" rel="noopener" class="font-semibold text-safety-500 hover:text-safety-600">Termos de Uso</a> e a <a href="/legal#privacidade" target="_blank" rel="noopener" class="font-semibold text-safety-500 hover:text-safety-600">Política de Privacidade</a> do Obra Real.</span>
+              <span>Li e aceito os <a href="/legal#termos" target="_blank" rel="noopener" class="font-semibold text-safety-500 hover:text-safety-600">Termos de Uso</a> e a <a href="/legal#privacidade" target="_blank" rel="noopener" class="font-semibold text-safety-500 hover:text-safety-600">Política de Privacidade</a> do ObraReal.</span>
             </label>
           </div>
 
@@ -369,13 +369,13 @@
 </div>
 
 <!-- Scripts Core de Autenticação, Onboarding de Slug e Regras de Negócio -->
-<script src="js/utils.module.js?v=06aa3bea"></script>
+<script src="js/utils.module.js?v=d01a16b6"></script>
 <script src="js/plan_features.js?v=5a35e2d0"></script>
-<script src="js/plans.js?v=fcae55be"></script>
-<script src="js/slug.js?v=a65fc788"></script>
-<script defer src="js/data_core.js?v=40cd5129"></script>
+<script src="js/plans.js?v=5e310732"></script>
+<script src="js/slug.js?v=4607e5fc"></script>
+<script defer src="js/data_core.js?v=6994d903"></script>
 <script defer src="js/auth_core.js?v=44b99ccd"></script>
-<script defer src="js/slug_onboarding.js?v=713f67f0"></script>
+<script defer src="js/slug_onboarding.js?v=1ded2576"></script>
 <script>
   // CTAs "Testar grátis" abrem o cadastro direto por ?mode=signup (ou login#signup legado).
   (function () {

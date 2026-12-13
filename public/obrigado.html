@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <!-- Consentimento de cookies (LGPD / Consent Mode v2) — antes do GTM -->
-<script src="js/cookie-consent.js?v=1219021e"></script>
+<script src="js/cookie-consent.js?v=40fdad90"></script>
 
 <!-- Google Tag Manager -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PRDC97BH"></script>
@@ -15,7 +15,7 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pagamento Aprovado - Obra Real</title>
+    <title>Pagamento Aprovado - ObraReal</title>
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/app.css">
@@ -147,12 +147,12 @@
     <div class="thank-you-card">
         <div class="success-icon"><span class="material-symbols-outlined" style="font-size:34px;">check</span></div>
         <h1>Pagamento Aprovado!</h1>
-        <p id="obrigado-desc">A sua assinatura do <strong>Obra Real</strong> foi confirmada. Os limites da sua conta são liberados automaticamente assim que o sistema identificar sua empresa.</p>
+        <p id="obrigado-desc">A sua assinatura do <strong>ObraReal</strong> foi confirmada. Os limites da sua conta são liberados automaticamente assim que o sistema identificar sua empresa.</p>
         
         <div class="receipt-box">
             <div class="receipt-row">
                 <span>Produto:</span>
-                <span id="obrigado-produto" style="color:var(--text)">Assinatura Obra Real</span>
+                <span id="obrigado-produto" style="color:var(--text)">Assinatura ObraReal</span>
             </div>
             <div class="receipt-row" id="obrigado-empresa-row" style="display:none;">
                 <span>Empresa:</span>
@@ -174,9 +174,9 @@
     <script>
       (function () {
         var PLAN_LABELS = {
-          start: 'Obra Real Start (R$ 69,90/mês)',
-          pro: 'Obra Real Pro (R$ 105,90/mês)',
-          ilimitado: 'Obra Real Ilimitado (R$ 299,90/mês)'
+          start: 'ObraReal Start (R$ 69,90/mês)',
+          pro: 'ObraReal Pro (R$ 105,90/mês)',
+          ilimitado: 'ObraReal Ilimitado (R$ 299,90/mês)'
         };
         // Preço cheio de cada plano, usado como value do evento de compra
         // quando o checkout salvo não traz o preço (ex.: compra direta pelo
@@ -214,8 +214,8 @@
         var planoEfetivo = (checkout && checkout.plano) || planoParam || s1Param;
         if (prodEl && planoEfetivo) {
           prodEl.textContent = (checkout && checkout.nomePlano)
-            ? ('Obra Real ' + checkout.nomePlano + (checkout.preco ? ' (' + checkout.preco + ')' : ''))
-            : (PLAN_LABELS[planoEfetivo] || 'Assinatura Obra Real');
+            ? ('ObraReal ' + checkout.nomePlano + (checkout.preco ? ' (' + checkout.preco + ')' : ''))
+            : (PLAN_LABELS[planoEfetivo] || 'Assinatura ObraReal');
         }
 
         if (checkout && checkout.tenantId) {
@@ -224,7 +224,7 @@
             descEl.textContent = '';
             descEl.appendChild(document.createTextNode('A sua assinatura do '));
             var bPlano = document.createElement('strong');
-            bPlano.textContent = 'Obra Real' + (checkout.nomePlano ? ' ' + checkout.nomePlano : '');
+            bPlano.textContent = 'ObraReal' + (checkout.nomePlano ? ' ' + checkout.nomePlano : '');
             descEl.appendChild(bPlano);
             descEl.appendChild(document.createTextNode(' foi confirmada para a empresa '));
             var bEmp = document.createElement('strong');
@@ -246,7 +246,7 @@
           if (secWrap) secWrap.style.display = 'none';
         } else {
           if (descEl) {
-            descEl.innerHTML = 'A sua assinatura do <strong>Obra Real</strong> foi confirmada. Se você ainda não criou sua empresa, use o <strong>mesmo e-mail da compra</strong> no cadastro para liberar o plano automaticamente.';
+            descEl.innerHTML = 'A sua assinatura do <strong>ObraReal</strong> foi confirmada. Se você ainda não criou sua empresa, use o <strong>mesmo e-mail da compra</strong> no cadastro para liberar o plano automaticamente.';
           }
         }
 
@@ -287,8 +287,8 @@
           if (valorCompra != null) {
             eventoCompra.value = valorCompra;
             var nomePlanoCompra = (checkout && checkout.nomePlano)
-              ? ('Obra Real ' + checkout.nomePlano)
-              : (PLAN_LABELS[planoEfetivo] || 'Assinatura Obra Real');
+              ? ('ObraReal ' + checkout.nomePlano)
+              : (PLAN_LABELS[planoEfetivo] || 'Assinatura ObraReal');
             eventoCompra.items = [{
               item_id: planoEfetivo,
               item_name: nomePlanoCompra,

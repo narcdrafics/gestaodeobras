@@ -1,5 +1,5 @@
 /**
- * Obra Real - Slug (endereço da empresa)
+ * ObraReal - Slug (endereço da empresa)
  *
  * O slug é o endereço da empresa: <slug>.obrareal.com. Ele é também o ID do tenant
  * (tenants/<slug>) e a chave do nó público (tenants_public/<slug>).

@@ -946,7 +946,7 @@ exports.dailyReport = onSchedule({
       const pendentes = tarefas.filter(t => t.status === 'Pendente').length;
       const atrasadas = tarefas.filter(t => t.status === 'Pendente' && t.prazo && t.prazo < hoje).length;
 
-      const msg = `📊 *Relatório Diário — ${tenant.nome || 'Obra Real'}*\n` +
+      const msg = `📊 *Relatório Diário — ${tenant.nome || 'ObraReal'}*\n` +
         `📅 Data: ${formatarDataBR(hoje)}\n\n` +
         `👷 *Pessoal*\n` +
         `✅ Presentes: ${presentes}\n` +

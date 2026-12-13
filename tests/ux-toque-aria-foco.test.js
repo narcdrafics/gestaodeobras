@@ -14,7 +14,7 @@ const obras = read("public/pages/obras.html");
 
 describe("ux pacote 4 parte 2 — foco visivel", () => {
   it("app.css tem :focus-visible global na cor de acao, sem contorno no clique", () => {
-    expect(css).toContain(":focus-visible { outline: 2px solid var(--ux-safety, #F26B1D); outline-offset: 2px; }");
+    expect(css).toContain(":focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }");
     expect(css).toContain(":focus:not(:focus-visible) { outline: none; }");
   });
 });

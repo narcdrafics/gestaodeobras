@@ -1,5 +1,5 @@
 /**
- * Obra Real - PIX Logic Helper
+ * ObraReal - PIX Logic Helper
  * Gera payloads de PIX Estático (BRCode) para pagamentos rápidos.
  */
 
@@ -53,7 +53,7 @@ window.cleanPixKey = function(key, type = null) {
     return k.replace(/[^\w@.-]/g, '');
 };
 
-window.generatePixPayload = function(key, amount, receiver, city = 'SAO PAULO', description = 'OBRA REAL', keyType = null) {
+window.generatePixPayload = function(key, amount, receiver, city = 'SAO PAULO', description = 'OBRAREAL', keyType = null) {
     if (!key) return null;
     
     // Limpeza inteligente da chave usando o tipo especificado ou auto-detecção

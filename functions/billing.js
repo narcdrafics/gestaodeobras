@@ -211,7 +211,7 @@ async function atualizarBillingStatesJob(db, agora = Date.now()) {
         updates[`tenants_public/${tid}`] = {
           slug: tid,
           tenantId: tid,
-          nomeEmpresa: pubAtual.nomeEmpresa || pubBase.nomeEmpresa || tData.nomeEmpresa || 'Obra Real',
+          nomeEmpresa: pubAtual.nomeEmpresa || pubBase.nomeEmpresa || tData.nomeEmpresa || 'ObraReal',
           esquemaCores: pubAtual.esquemaCores || pubBase.esquemaCores || 'emerald',
           logoUrl: pubAtual.logoUrl || pubBase.logoUrl || ''
         };
