@@ -131,7 +131,7 @@ describe('dashboard — renderização com dados reais', () => {
     render();
     expect(document.getElementById('dash-subtitle').textContent)
       .toContain('1 obra(s) ativa(s)');
-    expect(document.querySelectorAll('#kpi-grid .kpi-card')).toHaveLength(6);
+    expect(document.querySelectorAll('#kpi-grid .ux-kpi')).toHaveLength(6);
 
     const budget = document.getElementById('chart-budget').textContent;
     expect(budget).toContain('Obra Real Beta');

@@ -79,7 +79,7 @@ describe('redesign UX das páginas restantes', () => {
     }
     expect(css).toContain('.presenca-page .presence-board thead th { position: sticky;');
     expect(css).toContain('.presenca-page .presence-board tbody tr:nth-child(even)');
-    expect(css).toContain('.presenca-page #pres-kpi .kpi-card:last-child');
+    expect(css).toContain('.presenca-page #pres-kpi .ux-kpi:last-child');
     expect(css).toContain('.presenca-page .table-toolbar .toolbar-actions');
   });
 
@@ -104,7 +104,7 @@ describe('redesign UX das páginas restantes', () => {
     expect(css).toContain('--ux-safety: #F26B1D;');
     expect(css).toContain('family=Inter');
     expect(css).toContain('family=Manrope');
-    for (const seletor of ['.ux-heading', '.ux-kpis', '.ux-card', '.ux-light-page .table-wrap', '#med-kpis .med-kpi', '.presenca-page .presence-board']) {
+    for (const seletor of ['.ux-heading', '.ux-kpis', '.ux-card', '.ux-light-page .table-wrap', '#med-kpis:empty', '.presenca-page .presence-board']) {
       expect(css, seletor).toContain(seletor);
     }
     for (const [nome, html] of Object.entries(paginas)) {

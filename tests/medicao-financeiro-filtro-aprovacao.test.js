@@ -101,7 +101,7 @@ describe('renderMedicao — visão financeira respeita o filtro de aprovação',
   it('(a) filtro "Rejeitada": KPIs R$ 0 e só serviços com rejeitadas, com os valores só das rejeitadas', () => {
     const { tbody, kpis, count } = renderizar({ aprovacao: 'Rejeitada' });
     // KPI "Medido no período" exclui rejeitadas (correção nº 6).
-    expect(kpis).toContain('Medido no período</span><b>' + fmt(0) + '</b>');
+    expect(kpis).toContain('Medido no período</span><div class=\"ux-kpi-val\">' + fmt(0) + '</div>');
     const linhas = linhasFinanceiro(tbody);
     expect(linhas.map((l) => l.desc).sort()).toEqual(['Laje', 'Piso']);
     const laje = linhas.find((l) => l.desc === 'Laje');
@@ -115,7 +115,7 @@ describe('renderMedicao — visão financeira respeita o filtro de aprovação',
 
   it('(b) filtro "Aprovada": só aprovadas, valores batendo com os KPIs', () => {
     const { tbody, kpis, count } = renderizar({ aprovacao: 'Aprovada' });
-    expect(kpis).toContain('Medido no período</span><b>' + fmt(2500) + '</b>');
+    expect(kpis).toContain('Medido no período</span><div class=\"ux-kpi-val\">' + fmt(2500) + '</div>');
     const linhas = linhasFinanceiro(tbody);
     expect(linhas.map((l) => l.desc).sort()).toEqual(['Laje', 'Parede']);
     expect(linhas.find((l) => l.desc === 'Laje').valores[0]).toBe(fmt(1500));
@@ -139,7 +139,7 @@ describe('renderMedicao — visão financeira respeita o filtro de aprovação',
     const alv = renderizar({ aprovacao: 'Rejeitada', etapa: 'Alvenaria' });
     expect(linhasFinanceiro(alv.tbody)).toHaveLength(0);
     expect(alv.tbody).toContain('Nenhum serviço medido nesta obra.');
-    expect(alv.kpis).toContain('Medido no período</span><b>' + fmt(0) + '</b>');
+    expect(alv.kpis).toContain('Medido no período</span><div class=\"ux-kpi-val\">' + fmt(0) + '</div>');
   });
 
   it('(e) filtro "Pendente": só o serviço com pendente, valor da pendência', () => {
@@ -147,7 +147,7 @@ describe('renderMedicao — visão financeira respeita o filtro de aprovação',
     const linhas = linhasFinanceiro(tbody);
     expect(linhas.map((l) => l.desc)).toEqual(['Laje']);
     expect(linhas[0].valores[0]).toBe(fmt(1000));
-    expect(kpis).toContain('A aprovar</span><b>' + fmt(1000) + '</b>');
+    expect(kpis).toContain('A aprovar</span><div class=\"ux-kpi-val\">' + fmt(1000) + '</div>');
   });
 
   it('registro antigo sem aprovação conta como Aprovada (mesmo critério da correção nº 6)', () => {

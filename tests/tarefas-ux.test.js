@@ -123,7 +123,7 @@ describe('TAREFAS — renderização com dados reais', () => {
     const kpis = document.getElementById('tar-kpi').textContent;
     expect(kpis).toContain('Total Filtrado');
     expect(kpis).toContain('Concluídas');
-    expect(document.querySelectorAll('#tar-kpi .kpi-card')).toHaveLength(5);
+    expect(document.querySelectorAll('#tar-kpi .ux-kpi')).toHaveLength(5);
 
     const linhas = [...document.querySelectorAll('#tar-tbody tr')];
     expect(linhas).toHaveLength(3);

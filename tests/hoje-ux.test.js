@@ -132,7 +132,7 @@ describe('HOJE — renderização com dados reais', () => {
   it('preenche KPIs, alertas, resumo e contadores a partir do DB', () => {
     render();
     expect(document.getElementById('hoje-data').textContent).toBe('12/11/2026');
-    expect(document.querySelectorAll('#kpi-grid .kpi-card')).toHaveLength(6);
+    expect(document.querySelectorAll('#kpi-grid .ux-kpi')).toHaveLength(6);
     expect(document.getElementById('alerts-grid').textContent).toContain('2 tarefa(s) atrasada(s)');
     expect(document.getElementById('alerts-grid').textContent).toContain('TAREFA HOJE');
     expect(document.getElementById('alerts-grid').textContent).toContain('COMPRA PENDENTE');

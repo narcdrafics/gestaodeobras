@@ -229,7 +229,7 @@ window.renderDashboard = window.renderDashboard || function () {
   const actionsEl = document.getElementById('dash-actions');
   if (actionsEl) {
     const acoes = [];
-    if (role !== 'engenheiro' && podeModulo('presenca')) acoes.push(['modal-presenca', '+ Lançar Presença']);
+    if (role !== 'engenheiro' && podeModulo('presenca')) acoes.push(['modal-presenca', '+ Nova Presença']);
     if (podeModulo('tarefas')) acoes.push(['modal-tarefa', '+ Nova Tarefa']);
     if (role !== 'encarregado' && role !== 'mestre' && podeModulo('compras')) acoes.push(['modal-compra', '+ Nova Compra']);
     actionsEl.innerHTML = acoes
@@ -255,35 +255,35 @@ window.renderDashboard = window.renderDashboard || function () {
   const kpiGrid = document.getElementById('kpi-grid');
   if (kpiGrid) {
     kpiGrid.innerHTML = `
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Obras Ativas</div><span class="db-kpi-icon is-safety"><span class="material-symbols-outlined">apartment</span></span></div>
-        <div class="kpi-val yellow">${kpis.obrasAtivas}</div>
-        <div class="db-kpi-foot">Em andamento no banco</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Obras Ativas</div><span class="ux-kpi-icon is-safety"><span class="material-symbols-outlined">apartment</span></span></div>
+        <div class="ux-kpi-val yellow">${kpis.obrasAtivas}</div>
+        <div class="ux-kpi-foot">Em andamento no banco</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Presentes</div><span class="db-kpi-icon is-green"><span class="material-symbols-outlined">how_to_reg</span></span></div>
-        <div class="kpi-val green">${kpis.presentes}</div>
-        <div class="db-kpi-foot">Presença lançada hoje</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Presentes</div><span class="ux-kpi-icon is-green"><span class="material-symbols-outlined">how_to_reg</span></span></div>
+        <div class="ux-kpi-val green">${kpis.presentes}</div>
+        <div class="ux-kpi-foot">Presença lançada hoje</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Faltas</div><span class="db-kpi-icon ${kpis.faltas > 0 ? 'is-red' : ''}"><span class="material-symbols-outlined">person_off</span></span></div>
-        <div class="kpi-val ${kpis.faltas > 0 ? 'red' : 'green'}">${kpis.faltas}</div>
-        <div class="db-kpi-foot">Registradas hoje</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Faltas</div><span class="ux-kpi-icon ${kpis.faltas > 0 ? 'is-red' : ''}"><span class="material-symbols-outlined">person_off</span></span></div>
+        <div class="ux-kpi-val ${kpis.faltas > 0 ? 'red' : 'green'}">${kpis.faltas}</div>
+        <div class="ux-kpi-foot">Registradas hoje</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Diárias Hoje</div><span class="db-kpi-icon is-blue"><span class="material-symbols-outlined">payments</span></span></div>
-        <div class="kpi-val blue">${fmt(kpis.diariasHoje)}</div>
-        <div class="db-kpi-foot">Valor das diárias do dia</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Diárias Hoje</div><span class="ux-kpi-icon is-blue"><span class="material-symbols-outlined">payments</span></span></div>
+        <div class="ux-kpi-val blue">${fmt(kpis.diariasHoje)}</div>
+        <div class="ux-kpi-foot">Valor das diárias do dia</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Tarefas Abertas</div><span class="db-kpi-icon is-blue"><span class="material-symbols-outlined">checklist</span></span></div>
-        <div class="kpi-val blue">${resumoTarefas.abertas}</div>
-        <div class="db-kpi-foot">Pendentes no prazo ou sem prazo</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Tarefas Abertas</div><span class="ux-kpi-icon is-blue"><span class="material-symbols-outlined">checklist</span></span></div>
+        <div class="ux-kpi-val blue">${resumoTarefas.abertas}</div>
+        <div class="ux-kpi-foot">Pendentes no prazo ou sem prazo</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Tarefas Atrasadas</div><span class="db-kpi-icon ${resumoTarefas.atrasadas > 0 ? 'is-red' : ''}"><span class="material-symbols-outlined">schedule</span></span></div>
-        <div class="kpi-val ${resumoTarefas.atrasadas > 0 ? 'red' : 'green'}">${resumoTarefas.atrasadas}</div>
-        <div class="db-kpi-foot">Fora do prazo</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Tarefas Atrasadas</div><span class="ux-kpi-icon ${resumoTarefas.atrasadas > 0 ? 'is-red' : ''}"><span class="material-symbols-outlined">schedule</span></span></div>
+        <div class="ux-kpi-val ${resumoTarefas.atrasadas > 0 ? 'red' : 'green'}">${resumoTarefas.atrasadas}</div>
+        <div class="ux-kpi-foot">Fora do prazo</div>
       </div>
     `;
   }
@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213007';
+const HTML_CACHE_VERSION = '20261213008';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -1015,29 +1015,29 @@ function renderHoje(targetDate) {
   const kpiGrid = document.getElementById('kpi-grid');
   if (kpiGrid) {
     kpiGrid.innerHTML = `
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Presentes</div><span class="db-kpi-icon is-green"><span class="material-symbols-outlined">how_to_reg</span></span></div>
-        <div class="kpi-val green">${presentes}</div><div class="db-kpi-foot">Registros do dia</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Presentes</div><span class="ux-kpi-icon is-green"><span class="material-symbols-outlined">how_to_reg</span></span></div>
+        <div class="ux-kpi-val green">${presentes}</div><div class="ux-kpi-foot">Registros do dia</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Faltas</div><span class="db-kpi-icon ${faltas > 0 ? 'is-red' : ''}"><span class="material-symbols-outlined">person_off</span></span></div>
-        <div class="kpi-val ${faltas > 0 ? 'red' : 'green'}">${faltas}</div><div class="db-kpi-foot">Registradas no dia</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Faltas</div><span class="ux-kpi-icon ${faltas > 0 ? 'is-red' : ''}"><span class="material-symbols-outlined">person_off</span></span></div>
+        <div class="ux-kpi-val ${faltas > 0 ? 'red' : 'green'}">${faltas}</div><div class="ux-kpi-foot">Registradas no dia</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Obras Ativas</div><span class="db-kpi-icon is-safety"><span class="material-symbols-outlined">apartment</span></span></div>
-        <div class="kpi-val yellow">${obras.filter(o => o.status === 'Em andamento').length}</div><div class="db-kpi-foot">Em andamento</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Obras Ativas</div><span class="ux-kpi-icon is-safety"><span class="material-symbols-outlined">apartment</span></span></div>
+        <div class="ux-kpi-val yellow">${obras.filter(o => o.status === 'Em andamento').length}</div><div class="ux-kpi-foot">Em andamento</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Diárias Hoje</div><span class="db-kpi-icon is-blue"><span class="material-symbols-outlined">payments</span></span></div>
-        <div class="kpi-val blue">${fmt(custosDiariasHoje.custoTotal)}</div><div class="db-kpi-foot">Valor das diárias</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Diárias Hoje</div><span class="ux-kpi-icon is-blue"><span class="material-symbols-outlined">payments</span></span></div>
+        <div class="ux-kpi-val blue">${fmt(custosDiariasHoje.custoTotal)}</div><div class="ux-kpi-foot">Valor das diárias</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Tarefas Hoje</div><span class="db-kpi-icon is-blue"><span class="material-symbols-outlined">checklist</span></span></div>
-        <div class="kpi-val blue">${tarefasHoje.length}</div><div class="db-kpi-foot">Prazo para hoje</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Tarefas Hoje</div><span class="ux-kpi-icon is-blue"><span class="material-symbols-outlined">checklist</span></span></div>
+        <div class="ux-kpi-val blue">${tarefasHoje.length}</div><div class="ux-kpi-foot">Prazo para hoje</div>
       </div>
-      <div class="kpi-card">
-        <div class="db-kpi-top"><div class="kpi-label">Tarefas Atrasadas</div><span class="db-kpi-icon ${tarefasAtrasadas.length > 0 ? 'is-red' : ''}"><span class="material-symbols-outlined">schedule</span></span></div>
-        <div class="kpi-val ${tarefasAtrasadas.length > 0 ? 'red' : 'green'}">${tarefasAtrasadas.length}</div><div class="db-kpi-foot">Fora do prazo</div>
+      <div class="ux-kpi">
+        <div class="ux-kpi-top"><div class="ux-kpi-label">Tarefas Atrasadas</div><span class="ux-kpi-icon ${tarefasAtrasadas.length > 0 ? 'is-red' : ''}"><span class="material-symbols-outlined">schedule</span></span></div>
+        <div class="ux-kpi-val ${tarefasAtrasadas.length > 0 ? 'red' : 'green'}">${tarefasAtrasadas.length}</div><div class="ux-kpi-foot">Fora do prazo</div>
       </div>
     `;
   }
@@ -1511,33 +1511,33 @@ function renderObraDetalhe() {
     <div class="od-cover-actions">
       <button type="button" class="od-btn od-btn-ghost" onclick="showPage('relatorios')"><span class="material-symbols-outlined">description</span> Relatório</button>
       <button type="button" class="od-btn od-btn-ghost" onclick="editObra(${idx})"><span class="material-symbols-outlined">edit</span> Editar</button>
-      <button type="button" class="od-btn od-btn-primary" data-cod="${escObra(cod)}" onclick="abrirNovaTarefaDaObra(this.dataset.cod)"><span class="material-symbols-outlined">add_task</span> Nova tarefa</button>
+      <button type="button" class="od-btn od-btn-primary" data-cod="${escObra(cod)}" onclick="abrirNovaTarefaDaObra(this.dataset.cod)"><span class="material-symbols-outlined">add</span> Nova Tarefa</button>
     </div>
   `);
 
   const finPct = Math.max(0, Math.min(100, Number(fin.pct) || 0));
   safeSetInner('od-kpis', `
-    <div class="od-kpi">
-      <span class="od-kpi-label">Avanço físico</span>
-      <b>${fisico}%</b>
-      <div class="od-bar"><i style="width:${fisico}%"></i></div>
+    <div class="ux-kpi">
+      <span class="ux-kpi-label">Avanço físico</span>
+      <div class="ux-kpi-val">${fisico}%</div>
+      <div class="ux-kpi-bar"><i style="width:${fisico}%"></i></div>
       <small>${etapas.length} etapa(s) · ${tarefas.length} tarefa(s)</small>
     </div>
-    <div class="od-kpi">
-      <span class="od-kpi-label">Financeiro</span>
-      <b>${compactarBRL(fin.real)}</b>
-      <div class="od-bar is-dark"><i style="width:${finPct}%"></i></div>
+    <div class="ux-kpi">
+      <span class="ux-kpi-label">Financeiro</span>
+      <div class="ux-kpi-val">${compactarBRL(fin.real)}</div>
+      <div class="ux-kpi-bar is-dark"><i style="width:${finPct}%"></i></div>
       <small>de ${compactarBRL(fin.previsto)} · saldo ${compactarBRL(Math.max(0, fin.previsto - fin.real))}</small>
     </div>
-    <div class="od-kpi">
-      <span class="od-kpi-label">Prazo</span>
-      <b>${dias == null ? '—' : Math.abs(dias)}<small>${dias == null ? '' : ' dia(s)'}</small></b>
+    <div class="ux-kpi">
+      <span class="ux-kpi-label">Prazo</span>
+      <div class="ux-kpi-val">${dias == null ? '—' : Math.abs(dias)}<small>${dias == null ? '' : ' dia(s)'}</small></div>
       <small>${concluida ? 'Obra concluída' : dias == null ? 'Sem prazo informado' : dias < 0 ? 'Atrasada' : 'Para a entrega'} · ${escObra(odFmtDate(o.prazo))}</small>
     </div>
-    <div class="od-kpi">
-      <span class="od-kpi-label">Equipe hoje</span>
-      <b>${presentes}<small>/${trabalhadores.length}</small></b>
-      <div class="od-bar is-green"><i style="width:${trabalhadores.length ? Math.round(presentes / trabalhadores.length * 100) : 0}%"></i></div>
+    <div class="ux-kpi">
+      <span class="ux-kpi-label">Equipe hoje</span>
+      <div class="ux-kpi-val">${presentes}<small>/${trabalhadores.length}</small></div>
+      <div class="ux-kpi-bar is-green"><i style="width:${trabalhadores.length ? Math.round(presentes / trabalhadores.length * 100) : 0}%"></i></div>
       <small>${faltas} falta(s) · ${almocosQtd} almoço(s)</small>
     </div>
   `);
@@ -1553,7 +1553,7 @@ function renderObraDetalhe() {
         <div class="od-etapa-nome"><span class="od-etapa-ico ${classe}"><span class="material-symbols-outlined">${e.perc >= 100 ? 'check' : 'construction'}</span></span>
           <span><b>${escObra(e.nome)}</b><small>${escObra(e.inicio || e.prazo ? `${odFmtDate(e.inicio)} – ${odFmtDate(e.prazo)}` : 'Sem datas informadas')}</small></span>
         </div>
-        <div class="od-bar"><i class="${classe}" style="width:${e.perc}%"></i></div>
+        <div class="ux-kpi-bar"><i class="${classe}" style="width:${e.perc}%"></i></div>
         <b class="od-etapa-pct">${e.perc}%</b>
       </li>`;
     }).join('')}</ul>` : '<div class="od-empty">Cadastre tarefas com etapa para acompanhar o cronograma.</div>'}
@@ -1611,8 +1611,8 @@ function renderObraDetalhe() {
       const larguraPrev = totalPrevisto > 0 ? Math.min(100, prev / totalPrevisto * 100) : 0;
       const larguraMed = prev > 0 ? Math.min(100, medido / prev * 100) : 0;
       return `<li><div class="od-orcamento-topo"><b>${escObra(g.etapa || 'Sem etapa')}</b><span>${compactarBRL(medido)} / ${compactarBRL(prev)}</span></div>
-        <div class="od-bar is-dark"><i style="width:${larguraPrev}%"></i></div>
-        <div class="od-bar"><i style="width:${larguraMed}%"></i></div></li>`;
+        <div class="ux-kpi-bar is-dark"><i style="width:${larguraPrev}%"></i></div>
+        <div class="ux-kpi-bar"><i style="width:${larguraMed}%"></i></div></li>`;
     }).join('')}</ul>
     <div class="od-legenda"><span><i class="is-dark"></i> Previsto</span><span><i></i> Medido</span></div>`
       : '<div class="od-empty">Cadastre serviços no Orçamento para comparar previsto e medido.</div>'}
@@ -1769,11 +1769,11 @@ function renderObras() {
   const k = obrasKpis();
 
   safeSetInner('obras-summary', `
-    <div class="or-kpi"><div class="or-kpi-label">Total de obras</div><div class="or-kpi-val">${k.total}<span class="or-kpi-sub">/ ${k.limite} no plano</span></div></div>
-    <div class="or-kpi"><div class="or-kpi-label">Carteira contratada</div><div class="or-kpi-val">${compactarBRL(k.carteira)}</div></div>
-    <div class="or-kpi"><div class="or-kpi-label">Avanço médio</div><div class="or-kpi-val">${k.avanco}%</div></div>
-    <div class="or-kpi"><div class="or-kpi-label">Equipe alocada</div><div class="or-kpi-val">${k.equipe}<span class="or-kpi-sub">pessoas</span></div></div>
-    <div class="or-kpi"><div class="or-kpi-label">Atrasadas</div><div class="or-kpi-val is-alert">${k.vencidas}<span class="or-kpi-sub">· ${k.atencao} em atenção</span></div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Total de obras</div><div class="ux-kpi-val">${k.total}<span class="ux-kpi-sub">/ ${k.limite} no plano</span></div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Carteira contratada</div><div class="ux-kpi-val">${compactarBRL(k.carteira)}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Avanço médio</div><div class="ux-kpi-val">${k.avanco}%</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Equipe alocada</div><div class="ux-kpi-val">${k.equipe}<span class="ux-kpi-sub">pessoas</span></div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Atrasadas</div><div class="ux-kpi-val is-alert">${k.vencidas}<span class="ux-kpi-sub">· ${k.atencao} em atenção</span></div></div>
   `);
 
   safeSetInner('obras-tabs', ABAS_OBRAS.map(([key, label]) => {
@@ -2210,10 +2210,10 @@ function renderAlmocosKPI(list) {
   const periodo = `${dias[0].display} – ${dias[6].display}`;
 
   container.innerHTML = `
-    <div class="kpi-card"><div><div class="kpi-label">Refeições Semana <small style="font-weight:normal">${periodo}</small></div><div class="kpi-value">${qtdSemana} un</div></div></div>
-    <div class="kpi-card"><div><div class="kpi-label">Custo Semana <small style="font-weight:normal">${periodo}</small></div><div class="kpi-value">${fmt(custoSemana)}</div></div></div>
-    <div class="kpi-card"><div><div class="kpi-label">Lançamentos na Semana</div><div class="kpi-value">${semana.length}</div></div></div>
-    <div class="kpi-card"><div><div class="kpi-label">Pagamentos Pendentes</div><div class="kpi-value" style="color:var(--orange)">${fmt(pendente)}</div></div></div>
+    <div class="ux-kpi"><div><div class="ux-kpi-label">Refeições Semana <small style="font-weight:normal">${periodo}</small></div><div class="ux-kpi-val">${qtdSemana} un</div></div></div>
+    <div class="ux-kpi"><div><div class="ux-kpi-label">Custo Semana <small style="font-weight:normal">${periodo}</small></div><div class="ux-kpi-val">${fmt(custoSemana)}</div></div></div>
+    <div class="ux-kpi"><div><div class="ux-kpi-label">Lançamentos na Semana</div><div class="ux-kpi-val">${semana.length}</div></div></div>
+    <div class="ux-kpi"><div><div class="ux-kpi-label">Pagamentos Pendentes</div><div class="ux-kpi-val is-warn-text">${fmt(pendente)}</div></div></div>
   `;
 }
 
@@ -2239,7 +2239,7 @@ function renderFechamentosAlmocos(list) {
   });
 
   const card = (titulo, qtd, total, extra) => `
-    <div class="kpi-card" style="padding:16px;">
+    <div class="ux-kpi" style="padding:16px;">
       <div style="font-size:12px;color:var(--text3)">${escHtml(titulo)}</div>
       <div style="font-weight:600;margin-top:6px">${qtd} <small style="font-size:10px;font-weight:normal">${extra || 'ref. somadas'}</small></div>
       <div style="font-size:14px;color:var(--red);margin-top:4px">${fmt(total)}</div>
@@ -2679,9 +2679,9 @@ function renderPresenca() {
   const totalPagar = hoje.reduce((a, p) => a + (Number(p.total) || 0), 0);
 
   safeSetInner('pres-kpi', `
-    <div class="kpi-card"><div class="kpi-label">Presentes Hoje</div><div class="kpi-val green">${presentes}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Faltas Hoje</div><div class="kpi-val ${faltas > 0 ? 'red' : 'green'}">${faltas}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Total a Pagar Hoje</div><div class="kpi-val yellow" style="font-size:20px">${fmt(totalPagar)}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Presentes Hoje</div><div class="ux-kpi-val green">${presentes}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Faltas Hoje</div><div class="ux-kpi-val ${faltas > 0 ? 'red' : 'green'}">${faltas}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Total a Pagar Hoje</div><div class="ux-kpi-val yellow" style="font-size:20px">${fmt(totalPagar)}</div></div>
   `);
 
   // Ordenação e Tabela Principal
@@ -2704,7 +2704,7 @@ function renderPresenca() {
   const groupMode = groupSelect ? groupSelect.value : 'trab';
 
   if (listForTable.length === 0) {
-    safeSetInner('pres-tbody', uiEmptyState('Folha em Branco', 'Ninguém bateu ponto hoje. Inicie o lançamento diário da obra.', 'check_circle', 'Lançar Presença', 'openModal(\'modal-presenca\')'));
+    safeSetInner('pres-tbody', uiEmptyState('Folha em Branco', 'Ninguém bateu ponto hoje. Inicie o lançamento diário da obra.', 'check_circle', 'Nova Presença', 'openModal(\'modal-presenca\')'));
   } else if (!groupMode) {
     safeSetInner('pres-tbody', listForTable.map(p => {
       const saldo = (Number(p.total) || 0) - (Number(p.valpago) || 0);
@@ -2775,8 +2775,8 @@ function renderPresenca() {
   try {
     const summary = window.summarizePresence(validPres).slice(0, 10);
     const totalsHtml = summary.map(s => {
-      return `<div class="kpi-card">
-        <div class="kpi-label">${fmtDate(s.data)}</div>
+      return `<div class="ux-kpi">
+        <div class="ux-kpi-label">${fmtDate(s.data)}</div>
         <div style="font-size:13px;margin-top:4px">Presentes: <b style="color:var(--green)">${s.presentes}</b> · Faltas: <b style="color:var(--red)">${s.faltas}</b></div>
         <div style="font-size:13px;margin-top:4px">Total: <b style="color:var(--accent)">${fmt(s.total)}</b></div>
       </div>`;
@@ -2791,8 +2791,8 @@ function renderPresenca() {
   // Pagamentos Pendentes da Semana (Por Obra)
   const pResults = window.calcWeeklyPendingPayments(validPres, DB.obras || [], today);
   const pendentesHtml = pResults.map(res => {
-    return `<div class="kpi-card">
-      <div class="kpi-label">${res.obraCod} — ${res.obraNome}</div>
+    return `<div class="ux-kpi">
+      <div class="ux-kpi-label">${res.obraCod} — ${res.obraNome}</div>
       <div style="font-size:20px; font-weight:bold; color:var(--red); margin: 8px 0;">${fmt(res.totalPendente)}</div>
       <div style="font-size:13px; color:var(--text2)">${res.count} pendências salariais na semana</div>
     </div>`;
@@ -2809,8 +2809,8 @@ function renderPresenca() {
     const keys = Object.keys(porTrab).sort();
     const empreitadaHtml = keys.map(nome => {
       const d = porTrab[nome];
-      return `<div class="kpi-card">
-        <div class="kpi-label" style="font-weight:600">${nome}</div>
+      return `<div class="ux-kpi">
+        <div class="ux-kpi-label" style="font-weight:600">${nome}</div>
         <div style="font-size:13px;color:var(--text2);margin:4px 0">${obName(d.obra)} · ${d.diasTrabalhados} trab. · ${d.diasFalta} falta(s)</div>
         <div style="font-size:16px;font-weight:bold;color:var(--accent)">Total: ${fmt(d.total)}</div>
         <div style="font-size:14px;color:var(--red)">Pendente: ${fmt(d.pendente)}</div>
@@ -3235,11 +3235,11 @@ function renderTarefas() {
   const atrasadas = tasks.filter(t => t._atrasada).length;
 
   safeSetInner('tar-kpi', `
-    <div class="kpi-card"><div class="kpi-label">Total Filtrado</div><div class="kpi-val">${total}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Concluídas</div><div class="kpi-val green">${conc}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Em Andamento</div><div class="kpi-val blue">${andam}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Pendentes</div><div class="kpi-val orange">${pend}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Atrasadas</div><div class="kpi-val ${atrasadas > 0 ? 'red' : 'green'}">${atrasadas}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Total Filtrado</div><div class="ux-kpi-val">${total}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Concluídas</div><div class="ux-kpi-val green">${conc}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Em Andamento</div><div class="ux-kpi-val blue">${andam}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Pendentes</div><div class="ux-kpi-val orange">${pend}</div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Atrasadas</div><div class="ux-kpi-val ${atrasadas > 0 ? 'red' : 'green'}">${atrasadas}</div></div>
   `);
 
   if (window._taskViewMode === 'kanban') {
@@ -3638,10 +3638,10 @@ function renderEstoqueKpis() {
   const valor = (DB.estoque || []).reduce((acc, e) => acc + (window.calcSaldo(e) * (e.custo || 0)), 0);
   const movsHoje = (DB.movEstoque || []).filter(m => m.data === today).length;
   sumEl.innerHTML = `
-    <div class="est-kpi"><div class="est-kpi-head"><p class="est-kpi-label">Itens cadastrados</p><span class="est-kpi-icon" style="background:#1D2128;color:#fff;"><i class="fa-solid fa-boxes-stacked"></i></span></div><p class="est-kpi-val">${itens}</p><p class="est-kpi-sub">materiais no almoxarifado</p></div>
-    <div class="est-kpi"><div class="est-kpi-head"><p class="est-kpi-label">Valor em estoque</p><span class="est-kpi-icon" style="background:#FFF3EB;color:#F26B1D;"><i class="fa-solid fa-sack-dollar"></i></span></div><p class="est-kpi-val">${fmt(valor)}</p><p class="est-kpi-sub">custo total calculado</p></div>
-    <div class="est-kpi${alertas > 0 ? ' is-alert' : ''}"><div class="est-kpi-head"><p class="est-kpi-label">Abaixo do mínimo</p><span class="est-kpi-icon" style="background:#FEF2F2;color:#DC2626;"><i class="fa-solid fa-triangle-exclamation"></i></span></div><p class="est-kpi-val">${alertas}</p><p class="est-kpi-sub">itens em alerta de ruptura</p></div>
-    <div class="est-kpi"><div class="est-kpi-head"><p class="est-kpi-label">Movimentações hoje</p><span class="est-kpi-icon" style="background:#ECFDF5;color:#047857;"><i class="fa-solid fa-right-left"></i></span></div><p class="est-kpi-val">${movsHoje}</p><p class="est-kpi-sub">entradas e saídas</p></div>
+    <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Itens cadastrados</p><span class="ux-kpi-icon" style="background:#1D2128;color:#fff;"><i class="fa-solid fa-boxes-stacked"></i></span></div><p class="ux-kpi-val">${itens}</p><p class="ux-kpi-sub">materiais no almoxarifado</p></div>
+    <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Valor em estoque</p><span class="ux-kpi-icon" style="background:#FFF3EB;color:#F26B1D;"><i class="fa-solid fa-sack-dollar"></i></span></div><p class="ux-kpi-val">${fmt(valor)}</p><p class="ux-kpi-sub">custo total calculado</p></div>
+    <div class="ux-kpi${alertas > 0 ? ' is-alert' : ''}"><div class="ux-kpi-head"><p class="ux-kpi-label">Abaixo do mínimo</p><span class="ux-kpi-icon" style="background:#FEF2F2;color:#DC2626;"><i class="fa-solid fa-triangle-exclamation"></i></span></div><p class="ux-kpi-val">${alertas}</p><p class="ux-kpi-sub">itens em alerta de ruptura</p></div>
+    <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Movimentações hoje</p><span class="ux-kpi-icon" style="background:#ECFDF5;color:#047857;"><i class="fa-solid fa-right-left"></i></span></div><p class="ux-kpi-val">${movsHoje}</p><p class="ux-kpi-sub">entradas e saídas</p></div>
   `;
 }
 
@@ -3912,10 +3912,10 @@ function renderFinKpis(summary) {
   if (!el) return;
 
   const card = (label, value, extraClass, active, onclick, sub) => `
-    <div class="kpi-card fin-kpi ${extraClass || ''} ${active ? 'active' : ''}" onclick="${onclick}" role="button" tabindex="0">
-      <div class="kpi-label">${label}</div>
-      <div class="kpi-val">${value}</div>
-      <div class="kpi-sub">${sub || ''}</div>
+    <div class="ux-kpi fin-kpi ${extraClass || ''} ${active ? 'active' : ''}" onclick="${onclick}" role="button" tabindex="0">
+      <div class="ux-kpi-label">${label}</div>
+      <div class="ux-kpi-val">${value}</div>
+      <small>${sub || ''}</small>
     </div>`;
 
   const isCustom = document.getElementById('fin-view-type')?.value === 'custom';
@@ -5375,10 +5375,10 @@ function renderMedicao() {
   const fisicoTxt = t.fisico == null ? '—' : `${t.fisico.toFixed(1)}%`;
   const retrTxt = Number.isFinite(t.retrabalho) ? String(parseFloat(Number(t.retrabalho).toFixed(2))) : '0';
   safeSetInner('med-kpis', `
-    <div class="med-kpi"><span>Avanço físico acumulado</span><b>${fisicoTxt}</b><small>ponderado pelo orçamento</small></div>
-    <div class="med-kpi"><span>Medido no período</span><b>${fmt(t.valorMedido)}</b><small>${t.count} medição(ões)</small></div>
-    <div class="med-kpi med-kpi-warn"><span>A aprovar</span><b>${fmt(t.aAprovar)}</b><small>aguardando aprovação física</small></div>
-    <div class="med-kpi"><span>Retrabalho no período</span><b>${retrTxt}</b><small>qtd. refeita</small></div>
+    <div class="ux-kpi"><span class="ux-kpi-label">Avanço físico acumulado</span><div class="ux-kpi-val">${fisicoTxt}</div><small>ponderado pelo orçamento</small></div>
+    <div class="ux-kpi"><span class="ux-kpi-label">Medido no período</span><div class="ux-kpi-val">${fmt(t.valorMedido)}</div><small>${t.count} medição(ões)</small></div>
+    <div class="ux-kpi is-warn"><span class="ux-kpi-label">A aprovar</span><div class="ux-kpi-val">${fmt(t.aAprovar)}</div><small>aguardando aprovação física</small></div>
+    <div class="ux-kpi"><span class="ux-kpi-label">Retrabalho no período</span><div class="ux-kpi-val">${retrTxt}</div><small>qtd. refeita</small></div>
   `);
 
   const servicos = resumo.servicos || [];

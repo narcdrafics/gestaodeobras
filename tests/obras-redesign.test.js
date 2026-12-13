@@ -111,7 +111,7 @@ describe('redesign da página Obras', () => {
   it('visual fica no CSS externo, escopado em .obras-page', () => {
     const css = read('public/css/app.css');
     expect(html).not.toContain('<style>');
-    expect(html).toContain('<div class="obras-page">');
+    expect(html).toContain('<div class="ux-light-page obras-page">');
     expect(css).toContain('.obras-page {');
     expect(css).toContain('#F6F5F2');
     expect(css).toContain('#F26B1D');
@@ -164,7 +164,7 @@ describe('redesign da página Obras', () => {
     const { api, capturado } = makeTela(dbExemplo());
     api.renderObras();
 
-    expect(capturado['obras-summary'].match(/class="or-kpi"/g)).toHaveLength(5);
+    expect(capturado['obras-summary'].match(/class="ux-kpi"/g)).toHaveLength(5);
     expect(capturado['obras-summary']).toContain('/ 10 no plano');
     expect(capturado['obras-summary']).toContain('R$ 3,5M');
     expect(capturado['obras-tabs']).toContain('Todas<span>3</span>');
