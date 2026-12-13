@@ -461,6 +461,11 @@ async function acaoTransferirTitularidade({ db, auth }, dados, chamador) {
   return { uid: novo.uid, email: novo.email, tenantId, emailAdmin: novo.email, anterior: emailAtual || null };
 }
 
+// Leituras puras: a tela chama a cada render (renderWhatsappAdmin ->
+// carregarVinculos), entao auditar sucesso enchia a trilha de linhas
+// whatsapp_vinculos repetidas. Falhas continuam auditadas (seguranca).
+const ACOES_LEITURA = new Set(['whatsapp_listar', 'whatsapp_vinculos']);
+
 const ACOES = {
   definir_cargo: acaoDefinirCargo,
   remover_usuario: acaoRemoverUsuario,
@@ -511,7 +516,9 @@ async function handleCargoRequest(req, res, options) {
       : acao === 'transferir_titularidade'
         ? `${resultado.anterior || 'sem dono'} -> ${resultado.emailAdmin} @ ${resultado.tenantId}`
         : String(resultado.tenantId || '');
-    await registrarAuditoria(options.db, chamador, acao, alvo, true, detalhes, contexto, true);
+    if (!ACOES_LEITURA.has(acao)) {
+      await registrarAuditoria(options.db, chamador, acao, alvo, true, detalhes, contexto, true);
+    }
     return responder(res, 200, { ok: true, ...resultado, requestId: contexto.requestId });
   } catch (err) {
     const status = Number(err.status) || 500;

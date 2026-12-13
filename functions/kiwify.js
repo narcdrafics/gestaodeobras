@@ -195,19 +195,38 @@ async function reservarEvento(eventRef, { agora, payloadHash, tenantId, orderId,
       if (atual.status === 'success') return undefined;
       // pending_tenant/failed não são terminais: podem ser retomados quando o
       // comprador cria a conta ou quando uma entrega anterior falhou.
-      if (atual.status === 'pending_tenant' || atual.status === 'failed') return info;
+      if (atual.status === 'failed') return info;
+      if (atual.status === 'pending_tenant') {
+        // Reentrega identica ainda sem tenant: nada mudou, nao reprocessa
+        // nem grava outro webhook_debug (um evento = um registro). Se o
+        // tenant apareceu ou o payload mudou, retoma normalmente.
+        if (!tenantId && atual.payloadHash === payloadHash) return undefined;
+        return info;
+      }
       const expirado = agora - (Number(atual.claimedAt) || 0) > 2 * 60 * 1000;
       if (atual.status === 'processing' && expirado) return info;
       return undefined;
     });
     if (!tx.committed) {
-      return { jaProcessado: true, existente: (tx.snapshot && tx.snapshot.val && tx.snapshot.val()) || null };
+      const existente = (tx.snapshot && tx.snapshot.val && tx.snapshot.val()) || null;
+      return {
+        jaProcessado: true,
+        existente,
+        pendenteSemMudanca: !!(existente && existente.status === 'pending_tenant' && !tenantId && existente.payloadHash === payloadHash)
+      };
     }
     return { claimedAt: agora };
   }
 
   const snap = await eventRef.once('value');
-  if (snap.exists()) return { jaProcessado: true, existente: snap.val() };
+  if (snap.exists()) {
+    const existente = snap.val();
+    return {
+      jaProcessado: true,
+      existente,
+      pendenteSemMudanca: !!(existente && existente.status === 'pending_tenant' && !tenantId && existente.payloadHash === payloadHash)
+    };
+  }
   await eventRef.set(info);
   return { claimedAt: agora };
 }
@@ -420,6 +439,9 @@ async function handleKiwifyWebhook(req, res, { secret, db }) {
     });
 
     if (reserva.jaProcessado) {
+      if (reserva.pendenteSemMudanca) {
+        return res.status(202).json({ warning: 'Tenant not found', orderId, idempotente: true });
+      }
       const anterior = reserva.existente || {};
       // Conflito só faz sentido contra um evento JÁ concluído. Um evento
       // pendente/falho está sendo reavaliado e pode mudar de tenant.

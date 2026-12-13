@@ -434,7 +434,8 @@ async function handleAdminRequest(req, res, options) {
       agora: Date.now()
     });
     contexto.duracaoMs = Math.max(0, Date.now() - inicio);
-    await registrarAuditoria(db, ator, acaoAudit, alvoAudit, true, '', contexto);
+    // Leitura do painel nao e acao: auditar cada abertura enchia a trilha.
+    // Falhas (catch abaixo) continuam registradas.
     return responder(res, 200, { ok: true, ...resultado, catalogoLocal: Object.values(PLANOS) });
   } catch (err) {
     const status = Number(err.status) || 500;

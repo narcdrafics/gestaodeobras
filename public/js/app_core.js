@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213015';
+const HTML_CACHE_VERSION = '20261213016';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -6293,12 +6293,18 @@ async function renderWebhookLogs() {
         if (!jaExiste) {
           items.push({
             id: `${orderId}_${evKey}`,
-            timestamp: ev.processedAt || ev.receivedAt || Date.now(),
+            // Pendente nao tem processedAt: sem claimedAt caia em Date.now()
+            // e toda linha antiga aparecia carimbada com a hora da abertura.
+            timestamp: ev.processedAt || ev.claimedAt || ev.updatedAt || ev.receivedAt || 0,
             payload: ev.payload || { order_id: orderId },
             status: ev.orderStatus || ev.status || 'PROCESSED',
             email: ev.customerEmail || 'N/A',
             tenantId: ev.tenantId || 'N/A',
-            result: ev.status === 'success' ? `Success: Ativado (R$ ${ev.chargeAmount || 0})` : (ev.status || 'Processado'),
+            result: ev.status === 'success'
+              ? `Success: Ativado (R$ ${ev.chargeAmount || 0})`
+              : ev.status === 'pending_tenant'
+                ? 'Aviso: aguardando criação de conta (pending_tenant)'
+                : (ev.status || 'Processado'),
             signatureValid: true
           });
         }
@@ -6332,10 +6338,12 @@ async function renderWebhookLogs() {
         badgeStyle = 'background:#ef4444;color:#fff;';
       }
 
-      let resColor = 'var(--text)';
-      if (result.includes('Success')) resColor = 'var(--green)';
-      else if (result.includes('Rejeitado') || result.includes('Falha') || result.includes('401')) resColor = 'var(--red, #ef4444)';
-      else if (result.includes('Aviso')) resColor = 'var(--orange, #f59e0b)';
+      // Pagina clara (ux-light-page): --text e o branco do shell escuro e
+      // sumia no fundo claro. Usar as variaveis ux, que seguem o tema.
+      let resColor = 'var(--ux-ink)';
+      if (result.includes('Success')) resColor = 'var(--ux-green)';
+      else if (result.includes('Rejeitado') || result.includes('Falha') || result.includes('401')) resColor = 'var(--ux-red)';
+      else if (result.includes('Aviso')) resColor = 'var(--ux-amber)';
 
       return `<tr style="font-size:12px;">
         <td style="white-space:nowrap;">${dateStr}</td>
@@ -6566,7 +6574,7 @@ async function loadAdminAudit() {
       <td>${_escMaster(item.atorEmail || item.atorUid || '—')}</td>
       <td><code>${_escMaster(item.acao || '—')}</code></td>
       <td>${_escMaster(item.alvo || '—')}</td>
-      <td style="color:${item.sucesso ? 'var(--green)' : 'var(--red, #ef4444)'};">
+      <td style="color:${item.sucesso ? 'var(--ux-green)' : 'var(--ux-red)'};">
         ${item.sucesso ? 'Sucesso' : 'Falha'}${item.detalhes ? ' · ' + _escMaster(item.detalhes) : ''}
       </td>
     </tr>`).join('');
