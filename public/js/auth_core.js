@@ -179,9 +179,52 @@ function normalizeUserRecord(user) {
   return { ...registro, ...camposRhSessao(user, registro.role) };
 }
 
+// ================== ACEITE DE TERMOS E PRIVACIDADE (LGPD) ==================
+// Versão dos Termos/Privacidade aceita no cadastro. Ao atualizar o texto do
+// /legal de forma relevante, suba esta data: o aceite gravado no perfil passa
+// a provar qual versão cada usuário aceitou, e quando.
+const TERMOS_VERSAO = '2026-12-12';
+window.TERMOS_VERSAO = TERMOS_VERSAO;
+
+function aceiteTermosMarcado() {
+  const caixa = document.getElementById('auth-aceite-termos');
+  return !!(caixa && caixa.checked);
+}
+
+// Bloqueia o cadastro sem o aceite explícito (checkbox nunca pré-marcado).
+function exigirAceiteTermos() {
+  if (aceiteTermosMarcado()) return true;
+  showLoginError('Para criar a conta, marque a caixa aceitando os Termos de Uso e a Política de Privacidade.');
+  const caixa = document.getElementById('auth-aceite-termos');
+  if (caixa && typeof caixa.focus === 'function') caixa.focus();
+  return false;
+}
+
+// O aceite dado na tela viaja até a criação do perfil (handleAuthSuccess),
+// onde é gravado com timestamp do servidor. Sem aceite pendente, nada muda:
+// usuários existentes e convidados não são bloqueados retroativamente.
+function marcarAceiteTermosPendente() {
+  window._aceiteTermosPendente = { versao: TERMOS_VERSAO };
+}
+
+function montarRegistroAceite(email, uid) {
+  const pendente = window._aceiteTermosPendente;
+  if (!pendente) return null;
+  const servidor = (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue)
+    ? firebase.database.ServerValue.TIMESTAMP
+    : Date.now();
+  return { versao: pendente.versao, email, uid, aceitoEm: servidor };
+}
+window.montarRegistroAceite = montarRegistroAceite;
+
 // ================== GOOGLE LOGIN ==================
 function doGoogleLogin() {
   hideLoginError();
+  // Cadastro novo pelo Google também exige o aceite explícito na tela.
+  if (window.isSignupProcess) {
+    if (!exigirAceiteTermos()) return;
+    marcarAceiteTermosPendente();
+  }
   // No painel Master o Google também precisa da verificação final de super_admin.
   if (typeof isAdminLoginPage !== 'undefined' && isAdminLoginPage) window._adminLoginGuard = true;
   const provider = new firebase.auth.GoogleAuthProvider();
@@ -221,6 +264,8 @@ function doEmailSignup() {
   const pass = document.getElementById('auth-pass').value;
   if (!name || !email || !pass) { showLoginError('Preencha Nome, E-mail e Senha.'); return; }
   if (pass.length < 6) { showLoginError('A senha deve ter pelo menos 6 caracteres.'); return; }
+  if (!exigirAceiteTermos()) return;
+  marcarAceiteTermosPendente();
 
   firebase.auth().createUserWithEmailAndPassword(email, pass).then((userCredential) => {
     if (typeof obrTrack === 'function') obrTrack('sign_up', { method: 'email' });
@@ -337,8 +382,12 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
         ...camposRhSessao({ ...globalData, ...(snapshot.val() || {}) },
           normalizeRole(globalData.role || userProfile?.role))
       };
+      const aceiteRestaurado = montarRegistroAceite(email, uid);
       if (!snapshot.exists()) {
-        await profileRef.set({ ...userProfile, status: 'ativo' });
+        await profileRef.set({ ...userProfile, status: 'ativo', ...(aceiteRestaurado ? { aceiteTermos: aceiteRestaurado } : {}) });
+      } else if (aceiteRestaurado && !(snapshot.val() || {}).aceiteTermos) {
+        await profileRef.update({ aceiteTermos: aceiteRestaurado })
+          .catch((err) => console.warn('Aviso ao registrar aceite de termos:', err));
       } else {
         // Apenas campos pessoais: cargo/tenant/status são gravados pelo servidor.
         // O syncCustomClaims promove perfis autorizados via super_admins/<uid>.
@@ -361,7 +410,10 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
       };
       // Update não-destrutivo: role/status só vêm do servidor. Na criação do
       // perfil o cargo do convite é aceito; depois, alterações passam pela API.
-      await profileRef.update(snapshot.exists() ? { name: userProfile.name } : { ...userProfile, status: 'ativo' });
+      const aceiteConvite = montarRegistroAceite(email, uid);
+      await profileRef.update(snapshot.exists()
+        ? { name: userProfile.name, ...(aceiteConvite && !(snapshot.val() || {}).aceiteTermos ? { aceiteTermos: aceiteConvite } : {}) }
+        : { ...userProfile, status: 'ativo', ...(aceiteConvite ? { aceiteTermos: aceiteConvite } : {}) });
       // Remove convite após uso
       await firebase.database().ref(`invites/${sanitizedEmail}`).remove();
       console.log('[AuthTrace] Perfil processado via Convite. Tenant:', userProfile.tenantId);
@@ -401,8 +453,9 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
         role: 'admin',
         tenantId: onboarding.slug
       };
+      const aceiteCadastro = montarRegistroAceite(email, uid);
       try {
-        await profileRef.set({ ...userProfile, status: 'ativo' });
+        await profileRef.set({ ...userProfile, status: 'ativo', ...(aceiteCadastro ? { aceiteTermos: aceiteCadastro } : {}) });
       } catch (err) {
         // A empresa já existe e o passaporte global (users/<email>) também: no próximo login
         // o ramo "perfil restaurado" refaz o perfil sozinho.
@@ -415,6 +468,9 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
       newTenantSlug = onboarding.slug;
       console.log('[AuthTrace] Empresa criada. Slug:', newTenantSlug);
     }
+
+    // Aceite já gravado (ou inexistente): limpa o pendente desta tela.
+    window._aceiteTermosPendente = null;
 
     // Força uma atualização no perfil para disparar a Cloud Function 'syncCustomClaims'
     // Isso garante que usuários antigos recebam suas Custom Claims corretamente.

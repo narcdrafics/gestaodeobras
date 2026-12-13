@@ -47,6 +47,7 @@
       if (typeof fecharRecuperacaoSenha === 'function') fecharRecuperacaoSenha();
 
       const fieldName = document.getElementById('field-name');
+      const fieldAceite = document.getElementById('field-aceite');
       const btnAction = document.getElementById('btn-action');
       const subtitle = document.getElementById('form-subtitle');
       const switchContainer = document.getElementById('switch-container');
@@ -58,6 +59,7 @@
 
       if (mode === 'login') {
         fieldName.style.display = 'none';
+        if (fieldAceite) fieldAceite.style.display = 'none';
         btnAction.textContent = 'Acessar Painel';
         if (title) title.textContent = 'Bem-vindo de volta';
         subtitle.textContent = 'Entre para acompanhar suas obras.';
@@ -83,6 +85,7 @@
         }
       } else {
         fieldName.style.display = 'block';
+        if (fieldAceite) fieldAceite.style.display = 'block';
         btnAction.textContent = 'Criar Conta';
         if (title) title.textContent = 'Crie sua conta';
         subtitle.textContent = 'Comece a gerenciar suas obras hoje mesmo.';
@@ -314,6 +317,14 @@
             </div>
           </div>
 
+          <!-- Aceite de termos e privacidade (LGPD): obrigatório no cadastro -->
+          <div id="field-aceite" style="display:none;" class="mt-4">
+            <label for="auth-aceite-termos" class="flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed cursor-pointer">
+              <input id="auth-aceite-termos" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#F26B1D]">
+              <span>Li e aceito os <a href="/legal#termos" target="_blank" rel="noopener" class="font-semibold text-safety-500 hover:text-safety-600">Termos de Uso</a> e a <a href="/legal#privacidade" target="_blank" rel="noopener" class="font-semibold text-safety-500 hover:text-safety-600">Política de Privacidade</a> do Obra Real.</span>
+            </label>
+          </div>
+
           <button type="submit" id="btn-action" class="mt-6 w-full h-11 inline-flex items-center justify-center rounded-lg bg-safety-500 hover:bg-safety-600 text-safety-ink font-semibold text-sm shadow-md shadow-safety-500/25 transition-colors">
             Acessar Painel
           </button>
@@ -358,7 +369,7 @@
 
         <p class="mt-10 text-xs text-slate-400 text-center flex items-center justify-center gap-1.5">
           <span class="material-symbols-outlined text-emerald-600">verified_user</span>
-          Conexão segura com criptografia de ponta a ponta
+          Conexão segura (HTTPS) · dados isolados por empresa
         </p>
       </div>
     </div>
@@ -371,7 +382,7 @@
 <script src="js/plans.js?v=22d4ffd4"></script>
 <script src="js/slug.js?v=a65fc788"></script>
 <script defer src="js/data_core.js?v=18c6cb7c"></script>
-<script defer src="js/auth_core.js?v=45f99936"></script>
+<script defer src="js/auth_core.js?v=ef5b0ea2"></script>
 <script defer src="js/slug_onboarding.js?v=713f67f0"></script>
 <script>
   // CTAs "Testar grátis" abrem o cadastro direto por ?mode=signup (ou login#signup legado).
