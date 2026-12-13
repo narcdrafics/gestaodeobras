@@ -1,6 +1,12 @@
 
 @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap');
 
+/* Breakpoint mobile unico: max-width 768px (auditoria UX 13/12/2026).
+   720/767/760 eram o mesmo conceito de "celular" com tres numeros e foram
+   aposentados. Ficam, com proposito distinto: 480/520/640 (ajuste fino em
+   telas muito pequenas) e 1024/1080/1100/1180/1400 (grades intermediarias).
+   A landing (landing.css) e mobile-first com min-width — sistema proprio. */
+
 :root {
   --font-main: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-serif: 'DM Serif Display', Georgia, serif;
@@ -1712,7 +1718,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 }
 
 @media (max-width: 1180px) { .or-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } .or-kpi:nth-child(3) { border-right: none; } }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .obras-page { padding: 18px 14px 32px; }
   .or-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .or-kpi { border-bottom: 1px solid #EEF2F6; }
@@ -1808,7 +1814,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 @media (max-width: 1024px) {
   .est-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .estoque-page { padding: 18px 14px 32px; }
   .est-summary { grid-template-columns: 1fr; }
   .est-input { width: 100%; }
@@ -2038,7 +2044,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .presenca-page .table-wrap table,
   .orcamento-page .table-wrap table { min-width: 0; }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .ux-light-page { padding: 18px 14px 32px; }
   .ux-light-page.presenca-page { padding: 18px 14px 92px; }
   .ux-heading h1 { font-size: 25px; }
@@ -2219,7 +2225,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .od-grid-2 { grid-template-columns: 1fr; }
   .od-grid-2 > .od-card { margin-bottom: 0; }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .obra-detalhe-page { padding: 16px 12px 30px; }
   .od-cover { padding: 22px 20px; border-radius: 14px; }
   .od-tabs { gap: 16px; }
@@ -2794,7 +2800,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .db-grid-charts, .db-grid-works, .db-grid-bottom { grid-template-columns: 1fr; }
   .db-evidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .dashboard-page { padding: 18px 12px 30px; }
   .db-heading-copy h1 { font-size: 24px; }
   .db-heading-actions { justify-content: flex-start; }
@@ -2894,7 +2900,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 @media (max-width: 1180px) {
   .hj-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .hoje-page { padding: 18px 12px 30px; }
   .hj-heading-copy h1 { font-size: 24px; }
   .hj-date-nav { justify-content: flex-start; }
@@ -3025,7 +3031,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .tar-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tar-checks { grid-column: 1 / -1; justify-content: flex-start; }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .tarefas-page { padding: 18px 12px 30px; }
   .tar-heading-copy h1 { font-size: 24px; }
   .tar-filters { grid-template-columns: 1fr auto; padding-left: 14px; padding-right: 14px; }
@@ -3170,7 +3176,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .fin-heading-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
   .fin-table-tools { justify-content: flex-start; }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .financeiro-page { padding: 18px 12px 30px; }
   .fin-heading-copy h1 { font-size: 24px; }
   .financeiro-page .fin-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3500,7 +3506,7 @@ body.rel-page-active .suporte-float { display: none !important; }
   .relatorio-page .rel-filters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .relatorio-page .rel-obra-field, .relatorio-page .rel-filter-action { grid-column: 1 / -1; }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .relatorio-page { padding: 18px 12px 30px; }
   .rel-heading-copy h1 { font-size: 24px; }
   .relatorio-page .rel-filters { padding: 14px; }
@@ -3603,7 +3609,7 @@ body.rel-page-active .suporte-float { display: none !important; }
   .almocos-page .alm-card .ux-card-head { align-items: stretch; }
   .almocos-page .alm-tools { width: 100%; justify-content: flex-start; }
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .trabalhadores-page, .almocos-page, .fotos-page, .movestoque-page { padding: 18px 12px 30px; }
   .trb-heading-copy h1, .alm-heading-copy h1, .ft-heading-copy h1, .mv-heading-copy h1 { font-size: 24px; }
   .ux-heading-actions { justify-content: flex-start; }
@@ -3754,7 +3760,7 @@ body.rel-page-active .suporte-float { display: none !important; }
 .master-page #master-kiwify-status,
 .master-page #master-kiwify-data { color: var(--ux-muted); line-height: 1.6; }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .aprovacoes-page, .config-page, .master-page { padding: 18px 12px 30px; }
   .ap-heading h1, .cfg-heading h1, .ma-heading h1 { font-size: 24px; }
   .aprovacoes-page .ap-tools .form-control { width: 100%; }

@@ -59,7 +59,8 @@ describe("quadro semanal de almocos — mobile", () => {
   });
 
   it("mobile: trabalhador estreito e fixo, dias tocaveis, grade mais curta", () => {
-    const iMobile = css.indexOf("@media (max-width: 767px)");
+    const iPag = css.indexOf(".almocos-page, .fotos-page, .movestoque-page { padding: 18px");
+    const iMobile = css.lastIndexOf("@media (max-width: 768px)", iPag);
     const quadro = bloco(".almocos-page .alm-quadro {", iMobile);
     expect(quadro).toMatch(/padding:\s*12px 0 16px/);
     const board = bloco(".almocos-page .almoco-board {", iMobile);

@@ -122,8 +122,9 @@ describe('TAREFAS — barra de filtros: estrutura', () => {
     expect(css).toContain('.tar-filtros-ativos { display: none; }');
   });
 
-  it('mobile (720px): painel recolhido, botão Filtros e etiquetas visíveis', () => {
-    const media = css.slice(css.indexOf('@media (max-width: 720px)'));
+  it('mobile (768px): painel recolhido, botão Filtros e etiquetas visíveis', () => {
+    const iTar = css.indexOf('.tarefas-page { padding: 18px 12px 30px; }');
+    const media = css.slice(css.lastIndexOf('@media (max-width: 768px)', iTar));
     expect(media).toContain('.tar-filtros-btn {');
     expect(media).toContain('display: inline-flex');
     expect(media).toContain('.tar-filtros-painel { display: none;');
