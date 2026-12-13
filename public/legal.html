@@ -63,16 +63,17 @@ footer{border-top:1px solid var(--border);padding:28px var(--pad);color:var(--mu
     <a href="#termos">Termos de uso</a>
     <a href="#privacidade">Política de privacidade</a>
     <a href="#reembolso">Regra de reembolso</a>
+    <a href="#denuncias">Denúncias</a>
     <a href="#suporte">Suporte e contato</a>
   </aside>
 
   <main>
     <h1>Informações legais</h1>
-    <p class="atualizacao">Última atualização: 21 de novembro de 2026.</p>
+    <p class="atualizacao">Última atualização: 12 de dezembro de 2026.</p>
 
     <section id="termos">
       <h2>Termos de uso</h2>
-      <p>O Obra Real é uma plataforma online para gestão de obras, com módulos de presença, tarefas, estoque, financeiro, medições e diário de obra. Ao criar uma conta ou contratar um plano, você concorda com estes termos.</p>
+      <p>O Obra Real é uma plataforma online para gestão de obras, com módulos de presença, tarefas, estoque, financeiro, medições e diário de obra. Ao criar uma conta, você aceita estes termos e a <a href="#privacidade">política de privacidade</a> marcando a caixa de aceite no cadastro; esse aceite fica registrado com a versão aceita e a data. Contratar um plano também implica concordância com estes termos.</p>
 
       <h3>Conta e responsabilidades</h3>
       <ul>
@@ -82,7 +83,7 @@ footer{border-top:1px solid var(--border);padding:28px var(--pad);color:var(--mu
       </ul>
 
       <h3>Assinatura, cobrança e cancelamento</h3>
-      <p>O teste grátis dura 30 dias e não exige cartão de crédito. Após o teste, a cobrança dos planos Start, Pro e Ilimitado é feita pela Kiwify, mensalmente. Você pode cancelar a qualquer momento; o acesso é mantido até o fim do ciclo já pago. Esgotado o ciclo, seguem-se 3 a 5 dias de carência e 7 dias em modo somente leitura, quando os dados continuam disponíveis mas novas edições são bloqueadas. Após esse prazo o acesso é suspenso até a reativação.</p>
+      <p>O teste grátis dura 30 dias e não exige cartão de crédito. Após o teste, os planos Start, Pro e Ilimitado funcionam como <b>assinatura com renovação automática mensal</b>, cobrada pela Kiwify no mesmo meio de pagamento até você cancelar. Você pode cancelar a qualquer momento — pelo botão "Gerenciar assinatura" do e-mail de compra/renovação da Kiwify ou pelo suporte, disponível na Administração da conta — sem multa; o acesso é mantido até o fim do ciclo já pago e nenhuma nova cobrança é feita após o cancelamento. Esgotado o ciclo, seguem-se 3 a 5 dias de carência e 7 dias em modo somente leitura, quando os dados continuam disponíveis mas novas edições são bloqueadas. Após esse prazo o acesso é suspenso até a reativação.</p>
 
       <h3>Propriedade intelectual</h3>
       <p>Os dados que você insere (obras, fotos, documentos e medições) permanecem seus. O código, o layout, as marcas e os demais elementos da plataforma são de propriedade do Obra Real ou de seus licenciadores.</p>
@@ -100,23 +101,37 @@ footer{border-top:1px solid var(--border);padding:28px var(--pad);color:var(--mu
 
       <h3>Dados que coletamos</h3>
       <ul>
-        <li><b>Cadastro e acesso:</b> nome, e-mail, telefone, empresa e credenciais de autenticação.</li>
+        <li><b>Cadastro e acesso:</b> nome, e-mail, nome da empresa e credenciais de autenticação (a senha é gerenciada pelo Firebase Authentication e não é armazenada por nós em texto). Registramos também o aceite dos termos e desta política (versão e data). Telefone só é coletado se você o informar dentro do sistema, por exemplo ao vincular um número de WhatsApp.</li>
         <li><b>Dados da operação:</b> obras, presença, tarefas, estoque, lançamentos financeiros, medições e fotos enviadas por você.</li>
+        <li><b>Dados de trabalhadores e terceiros:</b> informações que a sua empresa cadastra sobre funcionários, empreiteiros e fornecedores — como nome, CPF, telefone, chave Pix, presença e pagamentos. Nesse caso, a sua empresa é a <b>controladora</b> desses dados (decide o que coletar e por quê) e o Obra Real atua como <b>operador</b>, tratando os dados apenas para prestar o serviço contratado. Cabe à sua empresa ter base legal para esse cadastro e informar os trabalhadores.</li>
         <li><b>Cobrança:</b> informações do plano e do pagamento processado pela Kiwify. Não armazenamos dados completos de cartão de crédito.</li>
-        <li><b>Uso e diagnóstico:</b> registros de acesso e eventos técnicos necessários à segurança e à melhoria do serviço.</li>
+        <li><b>Uso e diagnóstico:</b> registros de acesso e eventos técnicos necessários à segurança e à melhoria do serviço. Cookies de medição e publicidade só são ativados após o seu aceite no banner de cookies.</li>
       </ul>
+
+      <h3>WhatsApp e áudios</h3>
+      <p>O bot do Obra Real recebe mensagens pelo WhatsApp (Meta). Quando você envia um áudio, ele é <b>gravado e armazenado</b> nos nossos servidores e enviado à OpenAI para transcrição; o texto das mensagens também pode ser enviado à OpenAI para interpretação do comando (por exemplo, identificar obra, tarefa ou lançamento financeiro). Usamos esses serviços pela API, sem autorizar o uso dos seus dados para treinar modelos de IA. O áudio gravado é mantido enquanto a sua conta existir, como registro do lançamento feito, e pode ser excluído mediante solicitação pelo canal de suporte.</p>
 
       <h3>Finalidade e base legal</h3>
       <p>Usamos os dados para prestar e manter o serviço, processar assinaturas, responder ao suporte, proteger contas e cumprir obrigações legais. O tratamento se dá primordialmente na execução do contrato e no legítimo interesse na segurança da plataforma.</p>
 
       <h3>Armazenamento e compartilhamento</h3>
-      <p>Os dados são armazenados em infraestrutura de nuvem (Firebase/Google Cloud). Não vendemos dados pessoais. Compartilhamos apenas com provedores necessários à operação — como processador de pagamentos e serviços de hospedagem — e quando exigido por lei.</p>
+      <p>Os dados são armazenados em infraestrutura de nuvem do Firebase/Google Cloud. Não vendemos dados pessoais. Compartilhamos dados apenas com os provedores necessários à operação, listados abaixo, e quando exigido por lei:</p>
+      <ul>
+        <li><b>Firebase / Google Cloud</b> — autenticação, banco de dados, armazenamento de arquivos e áudios, funções de servidor e hospedagem do site.</li>
+        <li><b>Kiwify</b> — checkout, cobrança da assinatura, reembolsos e e-mails de pagamento.</li>
+        <li><b>Meta (WhatsApp Cloud API)</b> — envio e recebimento das mensagens do bot.</li>
+        <li><b>OpenAI</b> — transcrição de áudios e interpretação de texto dos comandos do bot.</li>
+        <li><b>Google Tag Manager e Google Analytics</b> — medição de uso do site, somente após o aceite no banner de cookies.</li>
+        <li><b>Hostinger</b> — caixa de e-mail de contato e suporte.</li>
+        <li><b>api.qrserver.com</b> — geração da imagem do QR Code Pix a partir do código de pagamento exibido no sistema.</li>
+        <li><b>cdnjs</b> — biblioteca de geração de imagem usada em relatórios (não recebe dados da sua conta).</li>
+      </ul>
 
       <h3>Retenção e segurança</h3>
-      <p>Os dados da sua conta são mantidos enquanto a conta existir. Mesmo após vencimento, bloqueio ou cancelamento, não apagamos automaticamente obras e medições: você pode solicitar a exclusão a qualquer momento. Adotamos medidas técnicas e administrativas de proteção, mas nenhum sistema é absolutamente invulnerável.</p>
+      <p>Os dados da sua conta são mantidos enquanto a conta existir. Mesmo após vencimento, bloqueio ou cancelamento, não apagamos automaticamente obras e medições: você pode solicitar a exclusão a qualquer momento. Adotamos medidas técnicas e administrativas de proteção — isolamento de dados por empresa, controle de acesso por perfil e conexão HTTPS —, mas nenhum sistema é absolutamente invulnerável. Se ocorrer um incidente de segurança relevante envolvendo dados pessoais, comunicaremos os titulares afetados e a Autoridade Nacional de Proteção de Dados (ANPD) em prazo razoável, conforme a LGPD.</p>
 
       <h3>Seus direitos</h3>
-      <p>Você pode solicitar acesso, correção, portabilidade, anonimização ou exclusão de dados pessoais, além de informações sobre o tratamento, por meio do canal de <a href="#suporte">suporte</a>. Pedidos envolvendo dados de outras pessoas serão analisados caso a caso, respeitando seus direitos.</p>
+      <p>Você pode solicitar acesso, correção, portabilidade, anonimização ou exclusão de dados pessoais, além de informações sobre o tratamento, pelo canal do encarregado de dados: <a href="mailto:contato@obrareal.com?subject=Dados%20pessoais">contato@obrareal.com</a> com o assunto "Dados pessoais". Pedidos de trabalhadores sobre dados cadastrados pela empresa empregadora devem ser dirigidos primeiro a ela, que é a controladora; apoiamos a empresa no atendimento quando solicitado.</p>
     </section>
 
     <section id="reembolso">
@@ -133,11 +148,19 @@ footer{border-top:1px solid var(--border);padding:28px var(--pad);color:var(--mu
       <p>Para solicitar, entre em contato pelo <a href="#suporte">suporte</a> informando e-mail da conta e, se possível, o número do pedido na Kiwify. A análise é feita caso a caso e o estorno é devolvido ao mesmo meio de pagamento.</p>
     </section>
 
+    <section id="denuncias">
+      <h2>Denúncias</h2>
+      <p>Para denunciar conteúdo, uso indevido da plataforma ou violação de direitos (incluindo direito autoral), escreva para <a href="mailto:contato@obrareal.com?subject=Den%C3%BAncia">contato@obrareal.com</a> com o assunto "Denúncia", informando: quem você é, o que aconteceu, onde está o conteúdo ou a conta envolvida (link, empresa ou captura de tela) e, se for o caso, qual direito foi violado. Analisamos cada denúncia e respondemos pelo mesmo e-mail.</p>
+    </section>
+
     <section id="suporte">
       <h2>Suporte e contato</h2>
       <p>Atendimento pelo WhatsApp: <a href="https://wa.me/5598985262006" target="_blank" rel="noopener">(98) 98526-2006</a>. Informe seu e-mail cadastrado para agilizarmos o atendimento.</p>
       <p>Atendimento por e-mail: <a href="mailto:contato@obrareal.com">contato@obrareal.com</a>.</p>
-      <p>Para questões de privacidade e LGPD, indique no assunto: “Dados pessoais”.</p>
+      <p>Para questões de privacidade e LGPD, o canal do encarregado de dados é <a href="mailto:contato@obrareal.com?subject=Dados%20pessoais">contato@obrareal.com</a>, com o assunto "Dados pessoais".</p>
+      <!-- PREENCHER (Tony): razão social, CNPJ e endereço da empresa.
+           Substituir a linha do controlador abaixo por:
+           Controlador: [Razão social] · CNPJ [00.000.000/0001-00] · [endereço completo]. -->
       <div class="caixa">
         <p>Controlador: Obra Real · CNPJ a ser informado na nota fiscal emitida pelo processador de pagamentos.</p>
       </div>
