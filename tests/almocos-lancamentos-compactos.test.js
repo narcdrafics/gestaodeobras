@@ -25,8 +25,11 @@ const bloco = (() => {
 describe("lancamentos de almoco — card compacto no mobile", () => {
   it("recolhimento e so no breakpoint mobile (desktop inalterado)", () => {
     expect(bloco).toMatch(/@media \(max-width: 768px\)/);
-    // Fora do bloco mobile nao ha regra de card compacto.
-    const fora = css.replace(bloco, "");
+    // Fora do bloco mobile nao ha regra de card compacto. Excecao: o
+    // bloco do pacote 4 (toque minimo 40px, fim do app.css) cita o
+    // seletor so para dar altura as acoes do card, tambem em 768px.
+    const toque = css.slice(css.indexOf("Alvo de toque minimo de 40px"));
+    const fora = css.replace(bloco, "").replace(toque, "");
     expect(fora).not.toMatch(/tr\.alm-row/);
   });
 

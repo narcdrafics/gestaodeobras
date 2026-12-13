@@ -22,7 +22,7 @@
   --border2: #2A2A2A;
   --text: #FFFFFF;
   --text2: #E5E5E5;
-  --muted: #6B6B6B;
+  --muted: #9A9A9A;
   --muted2: #444444;
   --accent: #FF6B35;
   --accent2: #E55A25;
@@ -35,7 +35,7 @@
   --orange: #FFB347;
   
   --sb-bg: #0D0D0D;
-  --sb-text: #6B6B6B;
+  --sb-text: #9A9A9A;
   --sb-active-bg: rgba(255, 107, 53, 0.1);
 }
 
@@ -78,7 +78,7 @@ body.light-mode {
   --sb-bg: #F5F5F5;
   --sb-text: #444444;
   --sb-active-bg: rgba(255, 107, 53, 0.1);
-  --muted: #888888;
+  --muted: #6B6B6B;
   --muted2: #AAAAAA;
 }
 
@@ -1953,7 +1953,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .ux-light-page .table-wrap { background: #fff; border: 1px solid var(--ux-line); border-radius: 12px; overflow-x: auto; }
 .ux-light-page .table-toolbar { background: #fff; border-bottom: 1px solid var(--ux-line); padding: 14px 18px; border-radius: 12px 12px 0 0; }
 .ux-light-page .table-toolbar h3 { margin: 0; font-size: 14px; font-weight: 800; color: var(--ux-ink); }
-.ux-light-page thead th { background: #F8FAFC; color: var(--ux-muted); font-size: 10px; font-weight: 800; letter-spacing: .07em; border-bottom: 1px solid var(--ux-line); padding: 11px 14px; }
+.ux-light-page thead th { background: #F8FAFC; color: var(--ux-muted); font-size: 11px; font-weight: 800; letter-spacing: .07em; border-bottom: 1px solid var(--ux-line); padding: 11px 14px; }
 .ux-light-page tbody td { font-size: 12px; color: var(--ux-ink-800); }
 /* Padding com especificidade baixa de propósito: no celular as tabelas viram
    cartões e o padding definido em `.table-wrap td` precisa vencer esta regra. */
@@ -1972,7 +1972,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .ux-light-page .table-wrap td::before { color: var(--ux-muted); }
   .ux-light-page .table-wrap td:last-child:not([data-label]):not([colspan]) { background: #F8FAFC; }
 }
-.ux-light-page .badge { border-radius: 6px; font-size: 10px; letter-spacing: .04em; }
+.ux-light-page .badge { border-radius: 6px; font-size: 11px; letter-spacing: .04em; }
 .ux-light-page .badge-green { background: #ECFDF5; color: var(--ux-green); }
 .ux-light-page .badge-red { background: #FEF2F2; color: var(--ux-red); }
 .ux-light-page .badge-orange, .ux-light-page .badge-yellow { background: #FFFBEB; color: var(--ux-amber); }
@@ -2020,7 +2020,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .presenca-page .pres-quadro { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; padding: 10px; }
 .presenca-page .presence-board { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 600px; }
 .presenca-page .presence-board th, .presenca-page .presence-board td { border-bottom: 1px solid var(--ux-line); border-right: 1px solid var(--ux-line); padding: 8px 4px; text-align: center; vertical-align: middle; }
-.presenca-page .presence-board th { border-top: 1px solid var(--ux-line); background: #F8FAFC; color: var(--ux-muted); font-size: 10px; }
+.presenca-page .presence-board th { border-top: 1px solid var(--ux-line); background: #F8FAFC; color: var(--ux-muted); font-size: 11px; }
 .presenca-page .presence-board thead th { position: sticky; top: 0; z-index: 4; }
 .presenca-page .presence-board th:first-child, .presenca-page .presence-board td:first-child { border-left: 1px solid var(--ux-line); }
 .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info {
@@ -4160,4 +4160,29 @@ body.rel-page-active .suporte-float { display: none !important; }
   .medicao-page .med-table-wrap .btn,
   .medicao-page .med-history-wrap .btn,
   .aprovacoes-page .ap-table-wrap .btn { min-height: 40px; }
+}
+
+/* Pacote 4 da auditoria de UX (13/12/2026), parte 2: foco visivel e
+   alvo de toque minimo. O app nao tinha :focus-visible (so a landing):
+   navegacao por teclado nao mostrava onde estava. Mesmo padrao do
+   landing.css, na cor de acao do app. */
+:focus-visible { outline: 2px solid var(--ux-safety, #F26B1D); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+
+/* Alvo de toque minimo de 40px no mobile (auditoria §5): .btn-sm tinha
+   ~31px, botoes de icone 30px, chips 32px e acoes dos cards compactos
+   padding 4px 8px — abaixo do recomendado para uso em canteiro.
+   So no breakpoint mobile; desktop inalterado. */
+@media (max-width: 768px) {
+  .btn, .ux-btn, .btn-sm, .ux-light-page .btn, .view-btn, .tar-chip,
+  .ux-filtros-btn, .header-btn-share { min-height: 40px; }
+  .btn-sm { padding: 8px 12px; }
+  .or-view-btn, .od-icon-btn { width: 40px; height: 40px; }
+  .menu-toggle { min-width: 40px; width: 40px; height: 40px; }
+  .modal-close, .med-gallery-close, .med-gallery-nav {
+    min-width: 40px; min-height: 40px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td:last-child:not([data-label]) .btn,
+  .lote-col-acoes .btn { min-height: 40px; padding: 8px 12px; }
 }
