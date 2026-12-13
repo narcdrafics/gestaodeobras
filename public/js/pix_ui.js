@@ -1,5 +1,5 @@
 /**
- * Obra Real - UI Logic for PIX Payments
+ * ObraReal - UI Logic for PIX Payments
  * v20260402001
  */
 

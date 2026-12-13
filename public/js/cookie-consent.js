@@ -1,5 +1,5 @@
 /*!
- * Obra Real — consentimento de cookies (LGPD / Google Consent Mode v2).
+ * ObraReal — consentimento de cookies (LGPD / Google Consent Mode v2).
  *
  * Carregado antes do GTM para que o estado padrão (denied) exista antes de
  * qualquer tag do Google ser avaliada. A escolha do usuário fica em

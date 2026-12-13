@@ -35,7 +35,8 @@ describe('fase 3 — tema claro e confiança no funil', () => {
   it('legal usa paleta clara e marca uniforme', () => {
     expect(legal).toContain('--bg:#F6F5F2');
     expect(legal).not.toContain('DM Serif Display');
-    expect(legal).not.toContain('ObraReal');
+    expect(legal).not.toContain('Obra Real');
+    expect(legal).toContain('ObraReal');
   });
 
   it('admin usa ícone de imagem no campo de logo', () => {

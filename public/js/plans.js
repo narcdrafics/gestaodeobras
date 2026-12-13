@@ -165,7 +165,7 @@
     var checkout = buildKiwifyCheckoutUrl(plano, destino, linkKiwify);
     if (!checkout || checkout.fallbackEmail || !checkout.url) {
       abrirEmailSuporte('Assinar plano ' + info.nome,
-        'Olá, quero assinar o plano ' + info.nome + ' do Obra Real' +
+        'Olá, quero assinar o plano ' + info.nome + ' do ObraReal' +
         (destino ? ' (conta ' + destino + ')' : '') + '. Pode me ajudar?');
       return;
     }

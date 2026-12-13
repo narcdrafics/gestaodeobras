@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <!-- Consentimento de cookies (LGPD / Consent Mode v2) — antes do GTM -->
-<script src="js/cookie-consent.js?v=1219021e"></script>
+<script src="js/cookie-consent.js?v=40fdad90"></script>
 
 <!-- Google Tag Manager -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PRDC97BH"></script>
@@ -15,12 +15,12 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Obra Real - Gestão Profissional de Obras</title>
+<title>ObraReal - Gestão Profissional de Obras</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=JetBrains+Mono:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
 <!-- TESTE DE DEPLOY AUTOMATICO: 2026-03-21 15:15 -->
-<link rel="stylesheet" href="css/app.css?v=20261213008">
+<link rel="stylesheet" href="css/app.css?v=20261213009">
 <!-- Firebase App (the core Firebase SDK) -->
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <!-- Firebase Realtime Database -->
@@ -136,7 +136,7 @@
       <button class="btn btn-primary" onclick="startKiwifyCheckout('ilimitado')" style="padding:12px; font-size:14px; justify-content:center; background:#0ea5e9; border-color:#0ea5e9;">
         <span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">workspace_premium</span> Reativar Plano Ilimitado
       </button>
-      <a href="mailto:contato@obrareal.com?subject=Suporte%20para%20reativar%20assinatura&amp;body=Ol%C3%A1%2C%20preciso%20de%20suporte%20para%20reativar%20minha%20assinatura%20do%20Obra%20Real." class="btn btn-secondary" style="padding:12px; font-size:13px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+      <a href="mailto:contato@obrareal.com?subject=Suporte%20para%20reativar%20assinatura&amp;body=Ol%C3%A1%2C%20preciso%20de%20suporte%20para%20reativar%20minha%20assinatura%20do%20ObraReal." class="btn btn-secondary" style="padding:12px; font-size:13px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
         <span class="material-symbols-outlined md-18">mail</span> Falar com Suporte (e-mail)
       </a>
     </div>
@@ -219,16 +219,16 @@ window.shareScreen = async function() {
 
 
 <!-- MODULOS DE LOGICA — carregado primeiro (blocking) para popular window.* antes dos defer -->
-<script src="js/utils.module.js?v=06aa3bea"></script>
+<script src="js/utils.module.js?v=d01a16b6"></script>
 <script src="js/estoque.module.js?v=729fe488"></script>
 
 <script defer src="js/plan_features.js?v=5a35e2d0"></script>
-<script defer src="js/plans.js?v=fcae55be"></script>
-<script defer src="js/pix_logic.js?v=ab11d827"></script>
-<script defer src="js/pix_ui.js?v=b106ad07"></script>
-<script defer src="js/data_core.js?v=40cd5129"></script>
+<script defer src="js/plans.js?v=5e310732"></script>
+<script defer src="js/pix_logic.js?v=f65f47e6"></script>
+<script defer src="js/pix_ui.js?v=3cecf042"></script>
+<script defer src="js/data_core.js?v=6994d903"></script>
 <script defer src="js/auth_core.js?v=44b99ccd"></script>
-    <script defer src="js/app_core.js?v=01118ca5"></script>
+    <script defer src="js/app_core.js?v=750d9bd0"></script>
 <script defer src="js/whatsapp_admin.js?v=c1133dfa"></script>
 <script defer src="js/aprovacoes_ui.js?v=4f86b9e9"></script>
 <script defer src="js/compras_ui.js?v=e9bad05a"></script>
@@ -239,7 +239,7 @@ if (typeof toggleGroup !== 'function') window.toggleGroup = function() {};
 </script>
 
 <!-- Floating Support Button (e-mail) -->
-<a class="suporte-float" href="mailto:contato@obrareal.com?subject=Suporte%20Obra%20Real&amp;body=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20sistema%20Obra%20Real." title="Suporte por e-mail: contato@obrareal.com" aria-label="Suporte por e-mail" style="position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px; background: var(--accent, #FF6B35); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 1px solid rgba(0,0,0,0.1); z-index: 9999; text-decoration: none; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+<a class="suporte-float" href="mailto:contato@obrareal.com?subject=Suporte%20ObraReal&amp;body=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20sistema%20ObraReal." title="Suporte por e-mail: contato@obrareal.com" aria-label="Suporte por e-mail" style="position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px; background: var(--accent, #F26B1D); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 1px solid rgba(0,0,0,0.1); z-index: 9999; text-decoration: none; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
   <span class="material-symbols-outlined" style="font-size: 26px;">mail</span>
 </a>
 <footer class="obrareal-cookie-prefs-footer">

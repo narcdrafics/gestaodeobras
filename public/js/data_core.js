@@ -15,7 +15,7 @@ window.APP_WHATSAPP_BOT = ["5598", "98526", "2006"].join("");
 
 const staticDB = {
   config: {
-    nomeEmpresa: 'Obra Real',
+    nomeEmpresa: 'ObraReal',
     esquemaCores: 'emerald',
     // Marca d'água: o texto é sempre o nome da empresa (white-label).
     marcaDaguaApp: false,
@@ -739,7 +739,7 @@ function loadTheme(externalCfg) {
 
     // 3. Aplica Nome da Empresa
     document.querySelectorAll('.app-brand-name').forEach(el => {
-      el.textContent = cfg.nomeEmpresa || 'Obra Real';
+      el.textContent = cfg.nomeEmpresa || 'ObraReal';
     });
 
     // 4. Aplica Logo ou Fallback
@@ -748,10 +748,10 @@ function loadTheme(externalCfg) {
       if (cfg.logoUrl) {
         container.innerHTML = `
                 <img src="${cfg.logoUrl}" class="header-logo" alt="${cfg.nomeEmpresa}" style="max-height: 40px; width: auto; object-fit: contain;">
-                <span class="app-brand-name" style="margin-left: 8px;">${cfg.nomeEmpresa || 'Obra Real'}</span>
+                <span class="app-brand-name" style="margin-left: 8px;">${cfg.nomeEmpresa || 'ObraReal'}</span>
             `;
       } else {
-        container.innerHTML = `<span class="material-symbols-outlined" id="brand-icon" style="color:var(--accent);font-size:24px;vertical-align:middle;">construction</span> <span class="app-brand-name">${cfg.nomeEmpresa || 'Obra Real'}</span>`;
+        container.innerHTML = `<span class="material-symbols-outlined" id="brand-icon" style="color:var(--accent);font-size:24px;vertical-align:middle;">construction</span> <span class="app-brand-name">${cfg.nomeEmpresa || 'ObraReal'}</span>`;
       }
     }
   }
@@ -840,7 +840,7 @@ const subdomainContextPromise = (async function initSubdomainContext() {
           <h1 style="color:#ef4444;margin-bottom:10px"><span class="material-symbols-outlined md-24" style="vertical-align:middle;margin-right:6px;color:#ef4444;">error</span>Empresa Inexistente ou URL Incorreta</h1>
           <p style="color:#cbd5e1;max-width:500px">Não foi possível identificar a empresa <b>${slug}</b> deste endereço. Confira a URL ou tente novamente em instantes.</p>
           <button id="retry-tenant-context" style="margin-top:18px;padding:10px 20px;border:0;border-radius:6px;background:#10b981;color:#fff;cursor:pointer;font-size:14px">Tentar novamente</button>
-          <p style="color:#94a3b8;font-size:12px;margin-top:20px">Obra Real SaaS Security</p>
+          <p style="color:#94a3b8;font-size:12px;margin-top:20px">ObraReal SaaS Security</p>
         </div>`;
         const btnRetry = document.getElementById('retry-tenant-context');
         if (btnRetry) btnRetry.onclick = () => window.location.reload();
@@ -1474,7 +1474,7 @@ function htmlAcoesAssinatura(estado) {
   if (estado.podeCancelar) {
     botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="abrirModalCancelamento()">Cancelar assinatura</button>`);
   }
-  botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="openEmailSuporte('Gerenciar ou cancelar minha assinatura', 'Olá, preciso de ajuda para gerenciar ou cancelar minha assinatura do Obra Real.')"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">support_agent</span>Gerenciar / cancelar pelo suporte</button>`);
+  botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="openEmailSuporte('Gerenciar ou cancelar minha assinatura', 'Olá, preciso de ajuda para gerenciar ou cancelar minha assinatura do ObraReal.')"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">support_agent</span>Gerenciar / cancelar pelo suporte</button>`);
   return botoes.join('');
 }
 
@@ -1502,7 +1502,7 @@ async function abrirDowngradeAssinatura() {
   const menor = estado.downgradePara ? catalogo[estado.downgradePara] : null;
   if (!menor) return;
   const venc = estado.vencimento ? ` Seu acesso atual vai até ${_fmtDataAssinatura(estado.vencimento)}.` : '';
-  const msg = `Olá, quero descer do plano ${estado.planoNome} para o ${menor.nome} (${menor.preco}${menor.periodo}) do Obra Real, sem duplicar cobrança. Pode me ajudar com a troca?`;
+  const msg = `Olá, quero descer do plano ${estado.planoNome} para o ${menor.nome} (${menor.preco}${menor.periodo}) do ObraReal, sem duplicar cobrança. Pode me ajudar com a troca?`;
   if (typeof confirmarAcao === 'function' && !await confirmarAcao({
     titulo: `Descer para o plano ${menor.nome}?`,
     mensagem: `Descer para o plano ${menor.nome} (${menor.preco}${menor.periodo})?\n\n` +
@@ -1541,16 +1541,16 @@ function mostrarOfertaRetencao(motivo) {
       <button type="button" class="btn btn-primary btn-sm" onclick="abrirDowngradeAssinatura()">Descer para ${menor.nome}</button>`;
   } else if (motivo === 'preco') {
     html = `<p style="margin:0 0 8px;">Você já está no plano mais barato. Se o momento apertou, fale com o suporte antes de cancelar — a gente vê o que dá para fazer.</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — preço', 'Olá, estou pensando em cancelar minha assinatura do Obra Real por causa do preço. Podemos conversar?')">Falar com o suporte</button>`;
+      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — preço', 'Olá, estou pensando em cancelar minha assinatura do ObraReal por causa do preço. Podemos conversar?')">Falar com o suporte</button>`;
   } else if (motivo === 'nao_uso') {
     html = `<p style="margin:0 0 8px;">Se é uma pausa nas obras, fale com o suporte: não há pausa automática da cobrança, mas a gente combina o melhor caminho. Seus dados ficam guardados mesmo cancelando.</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — pausa', 'Olá, estou pensando em cancelar minha assinatura do Obra Real porque não estou usando agora. Podemos conversar sobre uma pausa?')">Falar com o suporte</button>`;
+      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — pausa', 'Olá, estou pensando em cancelar minha assinatura do ObraReal porque não estou usando agora. Podemos conversar sobre uma pausa?')">Falar com o suporte</button>`;
   } else if (motivo === 'falta_recurso') {
     html = `<p style="margin:0 0 8px;">Conta para a gente o que faltou no campo acima — e, se quiser, fale com o suporte: às vezes o recurso já existe de outro jeito.</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — recurso que falta', 'Olá, estou pensando em cancelar minha assinatura do Obra Real porque falta um recurso que eu preciso. Podemos conversar?')">Falar com o suporte</button>`;
+      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — recurso que falta', 'Olá, estou pensando em cancelar minha assinatura do ObraReal porque falta um recurso que eu preciso. Podemos conversar?')">Falar com o suporte</button>`;
   } else {
     html = `<p style="margin:0 0 8px;">Se preferir, o suporte pode ajudar antes de você cancelar.</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento de assinatura', 'Olá, estou pensando em cancelar minha assinatura do Obra Real. Podemos conversar?')">Falar com o suporte</button>`;
+      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento de assinatura', 'Olá, estou pensando em cancelar minha assinatura do ObraReal. Podemos conversar?')">Falar com o suporte</button>`;
   }
   oferta.innerHTML = html;
   oferta.style.display = 'block';
@@ -1582,7 +1582,7 @@ async function continuarCancelamentoAssinatura() {
     <p style="font-size:13px; line-height:1.6; margin:0 0 10px;">Para concluir, abra o e-mail <b>"Pagamento de assinatura aprovado"</b> da Kiwify (o mesmo da compra/renovação) e toque em <b>Gerenciar assinatura → Cancelar</b> — esse botão já vem autenticado para a sua assinatura. O cancelamento vale a partir da confirmação da Kiwify, sem multa${venc ? `, e seu acesso continua até <b>${venc}</b>` : ''}. Seus dados ficam guardados.</p>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin:0 0 12px;">
       <a class="btn btn-primary btn-sm" href="${KIWIFY_EMAIL_BUSCA_GMAIL_URL}" target="_blank" rel="noopener" style="text-decoration:none; display:inline-flex; align-items:center;">Abrir meu e-mail para cancelar</a>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openEmailSuporte('Cancelar minha assinatura', 'Olá, quero cancelar minha assinatura do Obra Real. Pode cancelar para mim?')">Pedir cancelamento ao suporte</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openEmailSuporte('Cancelar minha assinatura', 'Olá, quero cancelar minha assinatura do ObraReal. Pode cancelar para mim?')">Pedir cancelamento ao suporte</button>
       <button type="button" class="btn btn-secondary btn-sm" onclick="fecharModalSalvo('modal-cancelar-assinatura')">Fechar</button>
     </div>
     <p style="font-size:12px; line-height:1.6; margin:0 0 12px;">Não usa Gmail? Procure na sua caixa de entrada (e no spam/promoções) o e-mail <b>"Pagamento de assinatura aprovado"</b> da Kiwify e clique em <b>Gerenciar assinatura</b>. <a href="${KIWIFY_AJUDA_CANCELAR_URL}" target="_blank" rel="noopener">Passo a passo da Kiwify</a></p>
@@ -1736,7 +1736,7 @@ async function updateSubdomainSlug() {
     updates[`tenants_public/${newSlug}`] = {
       slug: newSlug,
       tenantId: tenantId,
-      nomeEmpresa: DB.config?.nomeEmpresa || 'Obra Real',
+      nomeEmpresa: DB.config?.nomeEmpresa || 'ObraReal',
       esquemaCores: DB.config?.esquemaCores || 'emerald',
       logoUrl: DB.config?.logoUrl || ''
     };

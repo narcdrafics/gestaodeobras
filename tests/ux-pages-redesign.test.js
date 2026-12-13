@@ -101,7 +101,7 @@ describe('redesign UX das páginas restantes', () => {
   it('mantém o visual novo no CSS escopado, sem Tailwind no app', () => {
     expect(css).toContain('.ux-light-page {');
     expect(css).toContain('--ux-paper: #F6F5F2;');
-    expect(css).toContain('--ux-safety: #F26B1D;');
+    expect(css).toContain('--ux-safety: var(--brand);');
     expect(css).toContain('family=Inter');
     expect(css).toContain('family=Manrope');
     for (const seletor of ['.ux-heading', '.ux-kpis', '.ux-card', '.ux-light-page .table-wrap', '#med-kpis:empty', '.presenca-page .presence-board']) {

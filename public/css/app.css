@@ -1,5 +1,8 @@
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap');
+/* Tipografia da marca (pacote 5, 13/12/2026): a mesma da landing —
+   Inter (texto) + Manrope (display). DM Sans/DM Serif aposentadas.
+   JetBrains Mono fica so para codigo/slug/credencial. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 /* Breakpoint mobile unico: max-width 768px (auditoria UX 13/12/2026).
    720/767/760 eram o mesmo conceito de "celular" com tres numeros e foram
@@ -8,8 +11,8 @@
    A landing (landing.css) e mobile-first com min-width — sistema proprio. */
 
 :root {
-  --font-main: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-serif: 'DM Serif Display', Georgia, serif;
+  --font-main: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Segoe UI Mono', Consolas, 'SF Mono', Menlo, Monaco, monospace;
 
   /* Landing Page Theme - Dark Premium */
@@ -24,10 +27,18 @@
   --text2: #E5E5E5;
   --muted: #9A9A9A;
   --muted2: #444444;
-  --accent: #FF6B35;
-  --accent2: #E55A25;
+  /* Laranja unico da marca (pacote 5): o safety da landing. Hover/fundo
+     suave/borda derivam daqui; --orange/--gold abaixo sao aviso semantico
+     (ambar), nao marca. Temas de cor do tenant sobrescrevem --accent. */
+  --brand: #F26B1D;
+  --brand-dark: #D9560C;
+  --brand-pale: #FFE2CF;
+  --brand-50: #FFF3EB;
+  --brand-rgb: 242, 107, 29;
+  --accent: var(--brand);
+  --accent2: var(--brand-dark);
   --accent-text: #ffffff;
-  --accent-hover: #E55A25;
+  --accent-hover: var(--brand-dark);
   --gold: #F5A623;
   --blue: #4A9EFF;
   --green: #10b981;
@@ -36,7 +47,7 @@
   
   --sb-bg: #0D0D0D;
   --sb-text: #9A9A9A;
-  --sb-active-bg: rgba(255, 107, 53, 0.1);
+  --sb-active-bg: rgba(var(--brand-rgb), 0.1);
 }
 
 :root[data-theme="indigo"] {
@@ -59,9 +70,9 @@
 
 /* Override to use landing page orange as default */
 :root[data-schema="1"] {
-  --accent: #FF6B35;
-  --accent-hover: #E55A25;
-  --sb-active-bg: rgba(255, 107, 53, 0.1);
+  --accent: var(--brand);
+  --accent-hover: var(--brand-dark);
+  --sb-active-bg: rgba(var(--brand-rgb), 0.1);
 }
 
 body.light-mode {
@@ -77,7 +88,7 @@ body.light-mode {
   --text3: #777777;
   --sb-bg: #F5F5F5;
   --sb-text: #444444;
-  --sb-active-bg: rgba(255, 107, 53, 0.1);
+  --sb-active-bg: rgba(var(--brand-rgb), 0.1);
   --muted: #6B6B6B;
   --muted2: #AAAAAA;
 }
@@ -387,7 +398,7 @@ tbody td { padding: 14px 20px; font-size: 14px; vertical-align: middle; }
 }
 .badge-green { background: rgba(16,185,129,.15); color: var(--green); }
 .badge-red { background: rgba(239,68,68,.15); color: var(--red); }
-.badge-orange { background: rgba(249,115,22,.15); color: var(--orange); }
+.badge-orange { background: rgba(245,158,11,.15); color: var(--orange); }
 .badge-yellow { background: rgba(245,158,11,.15); color: #f59e0b; }
 .badge-blue { background: rgba(59,130,246,.15); color: #38bdf8; }
 .badge-purple { background: rgba(168,85,247,.15); color: #c084fc; }
@@ -1296,7 +1307,7 @@ body.light-mode .rel-filters input[type="date"] { color-scheme: light; }
 .med-empty { text-align: center; color: var(--text3); padding: 22px 12px !important; }
 .med-tag {
   display: inline-block; font-size: 10px; text-transform: uppercase; letter-spacing: .4px;
-  color: var(--orange); background: rgba(249,115,22,.12); border-radius: 999px; padding: 1px 7px;
+  color: var(--orange); background: rgba(245,158,11,.12); border-radius: 999px; padding: 1px 7px;
 }
 .med-negative { color: var(--red); font-weight: 600; }
 .med-progress { display: flex; align-items: center; gap: 8px; min-width: 130px; }
@@ -1344,7 +1355,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 
 /* Fotos na lista de medições */
 .med-row { cursor: pointer; transition: background .15s; }
-.med-row:hover { background: rgba(var(--accent-rgb, 255,107,53), 0.06); }
+.med-row:hover { background: rgba(var(--brand-rgb), 0.06); }
 .med-row-photos { display: flex; align-items: center; gap: 4px; }
 .med-thumb {
   width: 42px; height: 42px; object-fit: cover; border-radius: 6px;
@@ -1426,7 +1437,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .med-form-inline .form-group { flex: 1; min-width: 140px; }
 .med-payment-section { border-color: rgba(56,189,248,.3); }
 .med-warning {
-  color: var(--orange); background: rgba(249,115,22,.08); border: 1px solid rgba(249,115,22,.3);
+  color: var(--orange); background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.3);
   border-radius: 6px; padding: 8px 10px; font-size: 12px;
 }
 /* Fotos de medições: mesma grade/organização das fotos de tarefas */
@@ -1527,7 +1538,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   font-size: 14px;
   line-height: 1;
   color: #fff;
-  background: var(--accent, #ff6b35);
+  background: var(--brand);
   border-radius: 50%;
   padding: 4px;
   position: absolute;
@@ -1565,7 +1576,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .kanban-card.tarefa-atrasada { border-color: rgba(239,68,68,.5); }
 .kanban-card.tarefa-hoje { border-color: rgba(245,158,11,.5); }
 .kanban-card.dragging { opacity: .45; transform: rotate(-1deg); }
-.kanban-cards.drag-over { background: rgba(255,107,53,.06); outline: 2px dashed var(--accent); outline-offset: -6px; border-radius: 10px; }
+.kanban-cards.drag-over { background: rgba(var(--brand-rgb),.06); outline: 2px dashed var(--accent); outline-offset: -6px; border-radius: 10px; }
 .kanban-card-actions { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
 .tarefa-acoes { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .tarefas-check { font-size: 12px; color: var(--text2); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
@@ -1584,7 +1595,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   margin-left: auto; background: none; border: 1px solid var(--border); color: var(--accent);
   border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
 }
-.toast-undo-btn:hover { background: rgba(255,107,53,.1); }
+.toast-undo-btn:hover { background: rgba(var(--brand-rgb),.1); }
 
 @media (max-width: 768px) {
   .dash-tarefas-grid { grid-template-columns: 1fr; }
@@ -1601,8 +1612,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   --or-muted: #64748B;
   --or-line: #E2E8F0;
   --or-paper: #F6F5F2;
-  --or-safety: #F26B1D;
-  --or-safety-dark: #D9560C;
+  --or-safety: var(--brand);
+  --or-safety-dark: var(--brand-dark);
   --or-green: #047857;
   --or-red: #DC2626;
   --or-amber: #B45309;
@@ -1708,8 +1719,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   --est-muted: #64748B;
   --est-line: #E2E8F0;
   --est-paper: #F6F5F2;
-  --est-safety: #F26B1D;
-  --est-safety-dark: #D9560C;
+  --est-safety: var(--brand);
+  --est-safety-dark: var(--brand-dark);
   --est-green: #047857;
   --est-red: #DC2626;
   background: var(--est-paper);
@@ -1769,8 +1780,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   --ux-muted: #64748B;
   --ux-line: #E2E8F0;
   --ux-paper: #F6F5F2;
-  --ux-safety: #F26B1D;
-  --ux-safety-dark: #D9560C;
+  --ux-safety: var(--brand);
+  --ux-safety-dark: var(--brand-dark);
   --ux-green: #047857;
   --ux-red: #DC2626;
   --ux-amber: #B45309;
@@ -1847,7 +1858,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   display: inline-flex; align-items: center; justify-content: center;
   background: #F1F5F9; color: var(--ux-muted); font-size: 16px;
 }
-.ux-kpi-icon.is-safety { background: #FFF3EB; color: var(--ux-safety); }
+.ux-kpi-icon.is-safety { background: var(--brand-50); color: var(--ux-safety); }
 .ux-kpi-icon.is-green { background: #ECFDF5; color: var(--ux-green); }
 .ux-kpi-icon.is-blue { background: #EFF6FF; color: var(--ux-blue); }
 .ux-kpi-icon.is-red { background: #FEF2F2; color: var(--ux-red); }
@@ -2133,7 +2144,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .od-etapa-ico { width: 32px; height: 32px; border-radius: 8px; background: #F1F5F9; color: #64748B; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .od-etapa-ico .material-symbols-outlined { font-size: 17px; }
 .od-etapa-ico.is-ok { background: #ECFDF5; color: #047857; }
-.od-etapa-ico.is-danger { background: #FFF3EB; color: var(--ux-safety); }
+.od-etapa-ico.is-danger { background: var(--brand-50); color: var(--ux-safety); }
 .od-etapa-pct { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 
 .od-equipe-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
@@ -2203,8 +2214,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   --ux-muted: #64748B;
   --ux-line: #E2E8F0;
   --ux-paper: #F6F5F2;
-  --ux-safety: #F26B1D;
-  --ux-safety-dark: #D9560C;
+  --ux-safety: var(--brand);
+  --ux-safety-dark: var(--brand-dark);
   --ux-green: #047857;
   --ux-red: #DC2626;
   --ux-blue: #1D4ED8;
@@ -2242,8 +2253,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 }
 .app-shell-ux .menu-toggle:hover {
   color: var(--ux-safety) !important;
-  border-color: #FFD5BC !important;
-  background: #FFF3EB !important;
+  border-color: var(--brand-pale) !important;
+  background: var(--brand-50) !important;
 }
 .app-shell-ux #brand-container { gap: 8px; color: var(--ux-ink); }
 .app-shell-ux #brand-container svg { stroke: var(--ux-safety); }
@@ -2277,8 +2288,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   font-weight: 700;
 }
 .app-shell-ux .header-btn-share:hover {
-  background: #FFF3EB;
-  border-color: #FFD5BC;
+  background: var(--brand-50);
+  border-color: var(--brand-pale);
   color: var(--ux-safety-dark);
 }
 .app-shell-ux .active-user-badge {
@@ -2302,8 +2313,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 }
 .app-shell-ux .header-logout-btn:hover,
 .app-shell-ux .header-badge-btn:hover {
-  background: #FFF3EB !important;
-  border-color: #FFD5BC !important;
+  background: var(--brand-50) !important;
+  border-color: var(--brand-pale) !important;
   color: var(--ux-safety-dark) !important;
 }
 .app-shell-ux .header-badge-btn .badge-count {
@@ -2429,8 +2440,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .app-shell-ux #screen-blocked h2 { color: var(--ux-ink) !important; font-family: 'Manrope', 'Inter', sans-serif; }
 .app-shell-ux #screen-blocked p { color: var(--ux-muted) !important; }
 .app-shell-ux .trial-banner {
-  background: #FFF3EB !important;
-  border-bottom: 1px solid #FFE2CF !important;
+  background: var(--brand-50) !important;
+  border-bottom: 1px solid var(--brand-pale) !important;
   color: #9A3412 !important;
 }
 .app-shell-ux .trial-banner .btn-pay {
@@ -2497,7 +2508,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .db-card-icon {
   width: 34px; height: 34px; border-radius: 9px;
   display: inline-flex; align-items: center; justify-content: center;
-  color: var(--ux-safety); background: #FFF3EB;
+  color: var(--ux-safety); background: var(--brand-50);
 }
 .db-card-icon .material-symbols-outlined { font-size: 19px; }
 .db-card-icon-alert { color: var(--ux-red); background: #FEF2F2; }
@@ -2535,7 +2546,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .db-step-icon {
   flex: 0 0 34px; width: 34px; height: 34px; border-radius: 9px;
   display: inline-flex; align-items: center; justify-content: center;
-  color: var(--ux-safety); background: #FFF3EB; font-size: 19px;
+  color: var(--ux-safety); background: var(--brand-50); font-size: 19px;
 }
 .db-onboarding-step.is-done .db-step-icon { color: #15803D; background: #DCFCE7; }
 .db-step-copy { flex: 1 1 auto; min-width: 0; }
@@ -2559,7 +2570,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   border-radius: 10px; padding: 12px 14px;
 }
 .dashboard-page .alert-card.alto { border-left-color: var(--ux-red); background: #FEF2F2; }
-.dashboard-page .alert-card.medio { border-left-color: var(--ux-safety); background: #FFF7F1; }
+.dashboard-page .alert-card.medio { border-left-color: var(--ux-safety); background: var(--brand-50); }
 .dashboard-page .alert-card.baixo { border-left-color: var(--ux-blue); }
 .dashboard-page .alert-body h4 { font-size: 11px; font-weight: 800; letter-spacing: .05em; }
 .dashboard-page .alert-body p { font-size: 12px; color: var(--ux-ink-800); }
@@ -2666,7 +2677,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   font: 800 9px 'Inter', sans-serif; text-transform: uppercase;
   color: var(--ux-red); background: #FEF2F2;
 }
-.db-task-badge.is-today { color: var(--ux-safety-dark); background: #FFF3EB; }
+.db-task-badge.is-today { color: var(--ux-safety-dark); background: var(--brand-50); }
 
 /* Evidências */
 .db-evidence-grid {
@@ -2771,7 +2782,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   border-radius: 10px; padding: 12px 14px;
 }
 .hoje-page .alert-card.alto { border-left-color: var(--ux-red); background: #FEF2F2; }
-.hoje-page .alert-card.medio { border-left-color: var(--ux-safety); background: #FFF7F1; }
+.hoje-page .alert-card.medio { border-left-color: var(--ux-safety); background: var(--brand-50); }
 .hoje-page .alert-card.baixo { border-left-color: var(--ux-blue); }
 .hoje-page .alert-body h4 { font-size: 11px; font-weight: 800; letter-spacing: .05em; }
 .hoje-page .alert-body p { font-size: 12px; color: var(--ux-ink-800); }
@@ -3018,7 +3029,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .financeiro-page .fin-tab.active .count { background: rgba(255,255,255,.18); color: #fff; }
 .financeiro-page .fin-bulk-bar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px;
-  margin-bottom: 12px; background: #FFF7F1; border: 1px solid var(--ux-safety);
+  margin-bottom: 12px; background: var(--brand-50); border: 1px solid var(--ux-safety);
   border-radius: 10px; font-size: 12px;
 }
 .financeiro-page .fin-bulk-bar .fin-bulk-total { font-weight: 800; color: var(--ux-safety-dark); }
@@ -3103,7 +3114,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .financeiro-page .fin-table-wrap tfoot tr {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px;
     width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 14px 16px;
-    background: #FFF7F1 !important; border: 1px solid var(--ux-safety) !important;
+    background: var(--brand-50) !important; border: 1px solid var(--ux-safety) !important;
     border-radius: 12px;
   }
   .financeiro-page .fin-table-wrap tfoot td {
@@ -3917,7 +3928,7 @@ body.rel-page-active .suporte-float { display: none !important; }
   }
   .ux-filtros-count {
     min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-    background: var(--ux-safety, #F26B1D); color: #fff; font-size: 11px; font-weight: 800;
+    background: var(--brand); color: #fff; font-size: 11px; font-weight: 800;
     display: inline-flex; align-items: center; justify-content: center;
   }
   .ux-filtros-count[hidden] { display: none; }
@@ -4003,7 +4014,7 @@ body.rel-page-active .suporte-float { display: none !important; }
    alvo de toque minimo. O app nao tinha :focus-visible (so a landing):
    navegacao por teclado nao mostrava onde estava. Mesmo padrao do
    landing.css, na cor de acao do app. */
-:focus-visible { outline: 2px solid var(--ux-safety, #F26B1D); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
 
 /* Alvo de toque minimo de 40px no mobile (auditoria §5): .btn-sm tinha
@@ -4023,3 +4034,6 @@ body.rel-page-active .suporte-float { display: none !important; }
   .almocos-page .alm-table-wrap tbody tr.alm-row td:last-child:not([data-label]) .btn,
   .lote-col-acoes .btn { min-height: 40px; padding: 8px 12px; }
 }
+
+/* Marca (pacote 5): numeros tabulares em tabelas e valores. */
+table, .ux-kpi-val, .kpi-val, .fin-card-val { font-variant-numeric: tabular-nums; }

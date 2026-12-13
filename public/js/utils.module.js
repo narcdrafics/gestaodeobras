@@ -1493,7 +1493,7 @@ const buildObraReport = (db, obraCod, options = {}) => {
       };
     });
 
-  const empresa = (db.config && db.config.nomeEmpresa) || 'Obra Real';
+  const empresa = (db.config && db.config.nomeEmpresa) || 'ObraReal';
   const logoUrl = (db.config && db.config.logoUrl) || '';
   const numero = options.numero || `REL-${obraCod}-${String(hoje).replace(/-/g, '')}`;
   const periodoLabel = temPeriodo
