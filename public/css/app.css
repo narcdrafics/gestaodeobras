@@ -3551,7 +3551,7 @@ body.rel-page-active .suporte-float { display: none !important; }
 .almocos-page .alm-kpis .kpi-val.green { color: var(--ux-green); }
 .almocos-page .alm-kpis .kpi-val.red { color: var(--ux-red); }
 .almocos-page .alm-kpis .kpi-val.yellow { color: var(--ux-amber); }
-.almocos-page .alm-quadro { overflow-x: auto; padding: 12px 14px 16px; }
+.almocos-page .alm-quadro { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; padding: 12px 14px 16px; }
 .almocos-page .alm-quadro > p { text-align: center; padding: 20px; color: var(--ux-muted); font-size: 12px; }
 .almocos-page .almoco-board { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 600px; }
 .almocos-page .almoco-board th, .almocos-page .almoco-board td { border-bottom: 1px solid var(--ux-line); border-right: 1px solid var(--ux-line); padding: 8px 4px; text-align: center; vertical-align: middle; }
@@ -3560,9 +3560,17 @@ body.rel-page-active .suporte-float { display: none !important; }
 .almocos-page .almoco-board th.worker-info, .almocos-page .almoco-board td.worker-info {
   text-align: left; position: sticky; left: 0; background: #fff; z-index: 2;
   min-width: 140px; max-width: 200px; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; border-right: 2px solid var(--ux-safety);
+  text-overflow: ellipsis; border-right: 1px solid var(--ux-line);
+  box-shadow: 6px 0 8px -6px rgba(15, 23, 42, .18);
 }
 .almocos-page .almoco-board th.worker-info { background: #F8FAFC; z-index: 3; }
+.almocos-page .almoco-board .worker-info b, .almocos-page .almoco-board .worker-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.almocos-page .almoco-board .day-header { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; white-space: nowrap; }
+.almocos-page .almoco-board .day-name { font-weight: 800; font-size: 10px; text-transform: uppercase; }
+.almocos-page .almoco-board .day-date { font-size: 10px; color: var(--ux-muted); }
+.almocos-page .almoco-board th.alm-hoje { background: rgba(242, 107, 29, .12); }
+.almocos-page .almoco-board th.alm-hoje .day-name { color: var(--ux-safety-dark); }
+.almocos-page .almoco-board td.alm-hoje { background: rgba(242, 107, 29, .06); }
 .almocos-page .almoco-cell {
   display: flex; align-items: center; justify-content: center; flex-direction: column;
   width: 100%; height: 100%; min-height: 44px; cursor: pointer; border-radius: 6px;
@@ -3606,8 +3614,11 @@ body.rel-page-active .suporte-float { display: none !important; }
   .movestoque-page .search-input { width: 100%; }
   .almocos-page .alm-kpis { grid-template-columns: repeat(2, 1fr); }
   .almocos-page .alm-fechamento-grid { grid-template-columns: repeat(2, 1fr); }
-  .almoco-board th, .almoco-board td { padding: 8px 2px; }
-  .almoco-board th.worker-info, .almoco-board td.worker-info { min-width: 110px; font-size: 13px; }
+  .almocos-page .alm-quadro { padding: 12px 0 16px; }
+  .almocos-page .almoco-board { min-width: 490px; }
+  .almocos-page .almoco-board th, .almocos-page .almoco-board td { padding: 8px 2px; }
+  .almocos-page .almoco-board th:not(.worker-info), .almocos-page .almoco-board td:not(.worker-info) { min-width: 54px; }
+  .almocos-page .almoco-board th.worker-info, .almocos-page .almoco-board td.worker-info { width: 112px; min-width: 112px; max-width: 112px; font-size: 12px; padding-left: 8px; }
 }
 @media (max-width: 480px) {
   .almocos-page .alm-kpis,

@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213003';
+const HTML_CACHE_VERSION = '20261213004';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -2059,6 +2059,8 @@ function renderQuadroAlmocos() {
   if (!container) return;
 
   const dias = getAlmocoWeekDates();
+  const agora = new Date();
+  const hojeStr = agora.getFullYear() + '-' + String(agora.getMonth() + 1).padStart(2, '0') + '-' + String(agora.getDate()).padStart(2, '0');
   if (typeof popularFiltroObra === 'function') popularFiltroObra('almoco-obra-filtro');
   const obraFiltro = typeof obraFiltroTela === 'function' ? obraFiltroTela('almoco-obra-filtro') : '';
   const candidatos = (typeof trabalhadoresDaObraTela === 'function'
@@ -2074,11 +2076,11 @@ function renderQuadroAlmocos() {
 
   let html = `<table class="almoco-board">
     <thead><tr><th class="worker-info">Empreiteiro / Trabalhador</th>
-      ${dias.map(d => `<th><div class="day-header"><span class="day-name">${d.name}</span><span class="day-date">${d.display}</span></div></th>`).join('')}
+      ${dias.map(d => `<th${d.date === hojeStr ? ' class="alm-hoje"' : ''}><div class="day-header"><span class="day-name">${d.name}</span><span class="day-date">${d.display}</span></div></th>`).join('')}
     </tr></thead><tbody>`;
 
   trabalhadores.forEach(w => {
-    html += `<tr><td class="worker-info"><b>${escHtml(w.nome)}</b><br><small style="color:var(--text3)">${escHtml(w.equipe || w.funcao || '—')}</small></td>`;
+    html += `<tr><td class="worker-info"><b>${escHtml(w.nome)}</b><small style="color:var(--text3)">${escHtml(w.equipe || w.funcao || '—')}</small></td>`;
     dias.forEach(d => {
       const idx = (DB.almocos || []).findIndex(a => a && a.data === d.date &&
         (!obraFiltro || a.obra === obraFiltro) && obraNoEscopoAtual(a.obra) &&
@@ -2100,7 +2102,7 @@ function renderQuadroAlmocos() {
           classe = 'lancado';
         }
       }
-      html += `<td><div class="almoco-cell" title="${titulo}" onclick="openAlmocoModal(${almocoJsString(w.cod)}, '${d.date}', ${idx})">
+      html += `<td${d.date === hojeStr ? ' class="alm-hoje"' : ''}><div class="almoco-cell" title="${titulo}" onclick="openAlmocoModal(${almocoJsString(w.cod)}, '${d.date}', ${idx})">
         <div class="almoco-icon ${classe}">${icone}</div>
         ${a ? `<small>${escHtml(a.qtd)} ref.</small>` : ''}
       </div></td>`;
