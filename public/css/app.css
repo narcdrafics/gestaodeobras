@@ -1992,6 +1992,19 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .presenca-page #pres-totais, .presenca-page #pres-empreitada, .presenca-page #pres-pgto-pendentes { padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .presenca-page .pres-fechamento { background: var(--ux-surface); border: 1px solid var(--ux-line); border-radius: 10px; padding: 12px; font-size: 12px; }
 .presenca-page .table-toolbar .toolbar-actions { display: flex; gap: 8px; }
+/* Cabecalho dos grupos de Registros: mesma paleta ux das paginas claras
+   (padrao de Almocos/Financeiro). Nao usar var(--bg3): sem escolha de tema
+   e com a empresa em dark, --bg3 e #161616, mas o texto da pagina clara e
+   --ux-ink-800 — o nome ficava preto sobre preto. As variaveis --ux-*
+   acompanham claro, escuro e o padrao sem escolha. */
+.presenca-page .group-header { cursor: pointer; }
+.presenca-page .group-header td {
+  background: var(--ux-surface-2);
+  color: var(--ux-ink-800);
+  font-weight: 700;
+}
+.presenca-page .group-header:hover td { background: var(--ux-surface-3); }
+.presenca-page .pres-group-total { color: var(--ux-green); font-size: 14px; font-weight: 800; }
 
 /* Responsivo */
 @media (max-width: 1024px) {
@@ -2008,7 +2021,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
      e deixava o TOTAL com texto vertical, letra por letra, e a linha
      altíssima por causa dessa quebra. */
   .presenca-page .pres-quadro { padding: 10px 0; }
-  .presenca-page .presence-board { display: table; width: 100%; min-width: 582px; table-layout: fixed; }
+  .presenca-page .presence-board { display: table; width: 582px; min-width: 582px; max-width: none; table-layout: fixed; }
   .presenca-page .presence-board thead { display: table-header-group; }
   .presenca-page .presence-board tbody { display: table-row-group; }
   .presenca-page .presence-board tr { display: table-row; }
@@ -2017,6 +2030,19 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .presenca-page .presence-board th:not(.worker-info):not(.worker-total),
   .presenca-page .presence-board td:not(.worker-info):not(.worker-total) { width: 54px; min-width: 54px; max-width: 54px; }
   .presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info { width: 112px; min-width: 112px; max-width: 112px; font-size: 12px; padding: 6px 8px; }
+  /* "TRABALHADOR" inteiro nos 112px fixos: o thead generico usa 11px com
+     letter-spacing .07em e truncava para "TRABALHA...". So o rotulo do
+     cabecalho encolhe; nome/funcao dos trabalhadores seguem em 12px. */
+  .presenca-page .presence-board thead th.worker-info {
+    font-size: 10px; letter-spacing: .02em; white-space: nowrap;
+    overflow: visible; text-overflow: clip;
+  }
+  /* Cada dia/total fica preso a sua coluna ao deslizar: sem vazamento de
+     rotulo para a coluna vizinha, inclusive perto do TOTAL. */
+  .presenca-page .presence-board thead th:not(.worker-info) { overflow: hidden; }
+  .presenca-page .presence-board .day-header { min-width: 0; max-width: 100%; overflow: hidden; }
+  .presenca-page .presence-board .day-name,
+  .presenca-page .presence-board .day-date { max-width: 100%; overflow: hidden; text-overflow: clip; }
   /* O seletor com :last-child vence o bloco genérico de cards, que
      transforma a última célula sem data-label em rodapé flexível. */
   .presenca-page .presence-board th.worker-total, .presenca-page .presence-board td.worker-total,

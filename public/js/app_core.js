@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213009';
+const HTML_CACHE_VERSION = '20261213010';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -2740,12 +2740,12 @@ function renderPresenca() {
       const cls = `grp-pres-${idx}`;
       const icn = `ico-pres-${idx}`;
 
-      tbodyHtml += `<tr class="group-header" onclick="toggleGroup('${cls}', '${icn}')" style="cursor:pointer; background:var(--bg3); font-weight:600;">
-            <td colspan="8"><span id="${icn}" class="material-symbols-outlined md-18" style="vertical-align:middle; margin-right:4px; color:var(--accent);">chevron_right</span> 
-              <span style="font-size:14px; text-transform:uppercase">${k}</span> 
+      tbodyHtml += `<tr class="group-header" onclick="toggleGroup('${cls}', '${icn}')">
+            <td colspan="8"><span id="${icn}" class="material-symbols-outlined md-18" style="vertical-align:middle; margin-right:4px; color:var(--accent);">chevron_right</span>
+              <span class="pres-group-name" style="font-size:14px; text-transform:uppercase">${k}</span>
               <span class="badge badge-blue" style="margin-left:12px">${rows.length} registros</span>
             </td>
-            <td colspan="2" style="color:var(--green); font-size:14px; font-weight:bold;">Total: ${fmt(totalGroup)}</td>
+            <td colspan="2" class="pres-group-total">Total: ${fmt(totalGroup)}</td>
           </tr>`;
 
       rows.forEach(p => {
