@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213016';
+const HTML_CACHE_VERSION = '20261213017';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -1769,7 +1769,7 @@ function renderObras() {
   const k = obrasKpis();
 
   safeSetInner('obras-summary', `
-    <div class="ux-kpi"><div class="ux-kpi-label">Total de obras</div><div class="ux-kpi-val">${k.total}<span class="ux-kpi-sub">/ ${k.limite} no plano</span></div></div>
+    <div class="ux-kpi"><div class="ux-kpi-label">Total de obras</div><div class="ux-kpi-val">${k.total}<span class="ux-kpi-sub">${k.limite >= 99 ? 'ilimitado no plano' : `/ ${k.limite} no plano`}</span></div></div>
     <div class="ux-kpi"><div class="ux-kpi-label">Carteira contratada</div><div class="ux-kpi-val">${compactarBRL(k.carteira)}</div></div>
     <div class="ux-kpi"><div class="ux-kpi-label">Avanço médio</div><div class="ux-kpi-val">${k.avanco}%</div></div>
     <div class="ux-kpi"><div class="ux-kpi-label">Equipe alocada</div><div class="ux-kpi-val">${k.equipe}<span class="ux-kpi-sub">pessoas</span></div></div>
