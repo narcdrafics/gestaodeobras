@@ -218,7 +218,7 @@
   function renderLinkBot() {
     var link = document.getElementById('wa-link-bot');
     if (!link) return;
-    var numero = String(window.APP_WHATSAPP || '').replace(/\D/g, '');
+    var numero = String(window.APP_WHATSAPP_BOT || '').replace(/\D/g, '');
     if (!numero) {
       link.style.display = 'none';
       return;
@@ -311,7 +311,7 @@
     var input = document.getElementById('wa-numero-input');
     var numero = normalizar(input && input.value);
     if (!numero) {
-      notificar('Informe DDD + número. Ex.: (98) 98526-2006.', 'error');
+      notificar('Informe DDD + número. Ex.: (98) 99999-9999.', 'error');
       return;
     }
     if (WA_NUMEROS.indexOf(numero) !== -1) {

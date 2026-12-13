@@ -2485,7 +2485,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .app-shell-ux .active-user-badge { display: none !important; }
   .app-shell-ux .sidebar { left: -276px; }
   .app-shell-ux .sidebar.open { left: 0; }
-  /* O botão flutuante do WhatsApp ocupa 70px no canto inferior direito em
+  /* O botão flutuante de suporte (e-mail) ocupa 70px no canto inferior direito em
      todas as telas; a folga extra evita que ele cubra o fim de qualquer
      página (as telas com regra própria continuam somando o seu padding). */
   .app-shell-ux .main { padding: 16px 12px 96px; }
@@ -2874,7 +2874,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 /* No celular a tabela vira cartoes empilhados, como no Dashboard
    (o min-width de 520px gerava scroll horizontal em telas pequenas). */
 @media (max-width: 768px) {
-  /* O botão flutuante do WhatsApp (50px + 20px de margem) cobre o último
+  /* O botão flutuante de suporte (50px + 20px de margem) cobre o último
      card; o espaço extra no fim da página mantém o conteúdo acessível. */
   .app-shell-ux .ux-light-page.hoje-page { padding-bottom: 96px; }
   .hoje-page .table-wrap { overflow-x: visible; }
@@ -3124,7 +3124,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 /* Celular: a listagem financeira vira cards. O <thead> some, a tabela deixa de
    rolar na horizontal e o resumo "Total do filtro" sobe para logo abaixo dos
    filtros, em um banner de largura total. O padding extra no fim da página
-   evita que o WhatsApp flutuante cubra a paginação e o menu de ações. */
+   evita que o botão flutuante de suporte cubra a paginação e o menu de ações. */
 @media (max-width: 768px) {
   .app-shell-ux .ux-light-page.financeiro-page { padding-bottom: 96px; }
   .financeiro-page .fin-table-card { overflow: visible; }
@@ -3422,8 +3422,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
    mantém o corte horizontal sem esse efeito colateral. A classe é aplicada
    por showPage() apenas quando a página de relatórios está ativa. */
 .app-shell-ux .main.rel-page-active { overflow-x: clip; }
-/* Oculta o widget flutuante de suporte do WhatsApp na tela de Relatórios. */
-body.rel-page-active .whatsapp-float { display: none !important; }
+/* Oculta o botão flutuante de suporte (e-mail) na tela de Relatórios. */
+body.rel-page-active .suporte-float { display: none !important; }
 /* Barra de ações do relatório: acompanha a rolagem como cabeçalho contínuo
    da prévia (abaixo do header do app) em vez de flutuar sobre o documento.
    Fundo opaco e sem sombra para ler como parte do card, não como um bloco

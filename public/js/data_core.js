@@ -1,8 +1,17 @@
-window.APP_WHATSAPP = ["5598", "98526", "2006"].join("");
-window.openWhatsApp = function(text) {
-  const url = `https://wa.me/${window.APP_WHATSAPP}${text ? '?text=' + encodeURIComponent(text) : ''}`;
-  window.open(url, '_blank');
+// Contato/suporte somente por e-mail (decisão do Tony, 12/12/2026):
+// nenhum canal de contato leva ao WhatsApp do negócio.
+window.APP_EMAIL_SUPORTE = 'contato@obrareal.com';
+window.openEmailSuporte = function(assunto, corpo) {
+  const params = [];
+  if (assunto) params.push('subject=' + encodeURIComponent(assunto));
+  if (corpo) params.push('body=' + encodeURIComponent(corpo));
+  window.location.href = 'mailto:' + window.APP_EMAIL_SUPORTE +
+    (params.length ? '?' + params.join('&') : '');
 };
+// Número do BOT de WhatsApp (funcionalidade do produto): usado só para o
+// cliente abrir a conversa com o assistente ao configurar a automação.
+// Não é canal de contato/suporte.
+window.APP_WHATSAPP_BOT = ["5598", "98526", "2006"].join("");
 
 const staticDB = {
   config: {
@@ -1295,6 +1304,11 @@ window.toggleMenu = function() {
 // quem efetiva o cancelamento é a Kiwify, e o webhook agenda o fim do acesso.
 const KIWIFY_AJUDA_CANCELAR_URL = 'https://ajuda.kiwify.com.br/pt-br/article/como-cancelar-a-assinatura-do-produto-que-comprei-19d0my1/';
 const KIWIFY_REEMBOLSO_URL = 'https://reembolso.kiwify.com.br/';
+// Botão final do cancelamento abre o e-mail do próprio cliente já buscando
+// a mensagem da Kiwify: o "Gerenciar assinatura" dentro dela já vem
+// autenticado para aquela assinatura (caminho oficial da ajuda da Kiwify).
+const KIWIFY_EMAIL_BUSCA_GMAIL_URL = 'https://mail.google.com/mail/u/0/#search/' +
+  encodeURIComponent('from:kiwify "Pagamento de assinatura aprovado"');
 
 const PLANO_ORDEM_ASSINATURA = ['start', 'pro', 'ilimitado'];
 const PLANO_ALIASES_ASSINATURA = {
@@ -1460,7 +1474,7 @@ function htmlAcoesAssinatura(estado) {
   if (estado.podeCancelar) {
     botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="abrirModalCancelamento()">Cancelar assinatura</button>`);
   }
-  botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="openWhatsApp('Olá, preciso de ajuda para gerenciar ou cancelar minha assinatura do Obra Real.')"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">support_agent</span>Gerenciar / cancelar pelo suporte</button>`);
+  botoes.push(`<button type="button" class="btn btn-secondary btn-sm" onclick="openEmailSuporte('Gerenciar ou cancelar minha assinatura', 'Olá, preciso de ajuda para gerenciar ou cancelar minha assinatura do Obra Real.')"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">support_agent</span>Gerenciar / cancelar pelo suporte</button>`);
   return botoes.join('');
 }
 
@@ -1492,8 +1506,8 @@ function abrirDowngradeAssinatura() {
   if (typeof confirm === 'function' && !confirm(
     `Descer para o plano ${menor.nome} (${menor.preco}${menor.periodo})?\n\n` +
     `A Kiwify não troca o plano da assinatura vigente: é preciso cancelar a atual e assinar o plano menor.${venc} ` +
-    `Para não duplicar a cobrança, o suporte faz a troca com você pelo WhatsApp.\n\nOK = falar com o suporte\nCancelar = ficar no plano atual`)) return;
-  if (typeof window.openWhatsApp === 'function') window.openWhatsApp(msg);
+    `Para não duplicar a cobrança, o suporte faz a troca com você por e-mail (contato@obrareal.com).\n\nOK = escrever para o suporte\nCancelar = ficar no plano atual`)) return;
+  if (typeof window.openEmailSuporte === 'function') window.openEmailSuporte('Downgrade de plano', msg);
 }
 
 async function abrirModalCancelamento() {
@@ -1523,16 +1537,16 @@ function mostrarOfertaRetencao(motivo) {
       <button type="button" class="btn btn-primary btn-sm" onclick="abrirDowngradeAssinatura()">Descer para ${menor.nome}</button>`;
   } else if (motivo === 'preco') {
     html = `<p style="margin:0 0 8px;">Você já está no plano mais barato. Se o momento apertou, fale com o suporte antes de cancelar — a gente vê o que dá para fazer.</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, estou pensando em cancelar minha assinatura do Obra Real por causa do preço. Podemos conversar?')">Falar com o suporte</button>`;
+      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — preço', 'Olá, estou pensando em cancelar minha assinatura do Obra Real por causa do preço. Podemos conversar?')">Falar com o suporte</button>`;
   } else if (motivo === 'nao_uso') {
     html = `<p style="margin:0 0 8px;">Se é uma pausa nas obras, fale com o suporte: não há pausa automática da cobrança, mas a gente combina o melhor caminho. Seus dados ficam guardados mesmo cancelando.</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, estou pensando em cancelar minha assinatura do Obra Real porque não estou usando agora. Podemos conversar sobre uma pausa?')">Falar com o suporte</button>`;
+      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — pausa', 'Olá, estou pensando em cancelar minha assinatura do Obra Real porque não estou usando agora. Podemos conversar sobre uma pausa?')">Falar com o suporte</button>`;
   } else if (motivo === 'falta_recurso') {
     html = `<p style="margin:0 0 8px;">Conta para a gente o que faltou no campo acima — e, se quiser, fale com o suporte: às vezes o recurso já existe de outro jeito.</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, estou pensando em cancelar minha assinatura do Obra Real porque falta um recurso que eu preciso. Podemos conversar?')">Falar com o suporte</button>`;
+      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento — recurso que falta', 'Olá, estou pensando em cancelar minha assinatura do Obra Real porque falta um recurso que eu preciso. Podemos conversar?')">Falar com o suporte</button>`;
   } else {
     html = `<p style="margin:0 0 8px;">Se preferir, o suporte pode ajudar antes de você cancelar.</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, estou pensando em cancelar minha assinatura do Obra Real. Podemos conversar?')">Falar com o suporte</button>`;
+      <button type="button" class="btn btn-primary btn-sm" onclick="openEmailSuporte('Cancelamento de assinatura', 'Olá, estou pensando em cancelar minha assinatura do Obra Real. Podemos conversar?')">Falar com o suporte</button>`;
   }
   oferta.innerHTML = html;
   oferta.style.display = 'block';
@@ -1540,8 +1554,10 @@ function mostrarOfertaRetencao(motivo) {
 
 /**
  * Passo final: grava o motivo e mostra como concluir o cancelamento.
- * Não finge cancelamento instantâneo no app: quem cancela é a Kiwify
- * (botão no e-mail da compra) ou o suporte pelo WhatsApp.
+ * Não finge cancelamento instantâneo no app: quem cancela é a Kiwify,
+ * pelo botão "Gerenciar assinatura" no e-mail da compra — o botão
+ * principal abre o e-mail do cliente já buscando essa mensagem.
+ * Alternativa: pedir ao suporte por e-mail.
  */
 async function continuarCancelamentoAssinatura() {
   const estado = _estadoAssinaturaAtual();
@@ -1559,16 +1575,14 @@ async function continuarCancelamentoAssinatura() {
   if (!corpo) return;
   const venc = estado.vencimento ? _fmtDataAssinatura(estado.vencimento) : '';
   corpo.innerHTML = `
-    <p style="font-size:13px; line-height:1.6; margin:0 0 10px;">Para concluir, escolha um caminho — o cancelamento vale a partir da confirmação da Kiwify, sem multa${venc ? `, e seu acesso continua até <b>${venc}</b>` : ''}. Seus dados ficam guardados.</p>
-    <ol style="font-size:13px; line-height:1.7; margin:0 0 12px; padding-left:18px;">
-      <li>Abra o e-mail <b>"Pagamento de assinatura aprovado"</b> da Kiwify (o mesmo da compra/renovação) e toque em <b>Gerenciar assinatura → Cancelar</b>. <a href="${KIWIFY_AJUDA_CANCELAR_URL}" target="_blank" rel="noopener">Passo a passo da Kiwify</a></li>
-      <li>Ou peça para o suporte cancelar para você pelo WhatsApp.</li>
-    </ol>
-    <p style="font-size:12px; line-height:1.6; margin:0 0 12px;">Comprou há até 7 dias? Você tem direito a reembolso integral pelo <a href="${KIWIFY_REEMBOLSO_URL}" target="_blank" rel="noopener">link de reembolso da Kiwify</a> (cancelar sozinho não reembolsa).</p>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button type="button" class="btn btn-primary btn-sm" onclick="openWhatsApp('Olá, quero cancelar minha assinatura do Obra Real. Pode cancelar para mim?')">Pedir cancelamento ao suporte</button>
+    <p style="font-size:13px; line-height:1.6; margin:0 0 10px;">Para concluir, abra o e-mail <b>"Pagamento de assinatura aprovado"</b> da Kiwify (o mesmo da compra/renovação) e toque em <b>Gerenciar assinatura → Cancelar</b> — esse botão já vem autenticado para a sua assinatura. O cancelamento vale a partir da confirmação da Kiwify, sem multa${venc ? `, e seu acesso continua até <b>${venc}</b>` : ''}. Seus dados ficam guardados.</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin:0 0 12px;">
+      <a class="btn btn-primary btn-sm" href="${KIWIFY_EMAIL_BUSCA_GMAIL_URL}" target="_blank" rel="noopener" style="text-decoration:none; display:inline-flex; align-items:center;">Abrir meu e-mail para cancelar</a>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openEmailSuporte('Cancelar minha assinatura', 'Olá, quero cancelar minha assinatura do Obra Real. Pode cancelar para mim?')">Pedir cancelamento ao suporte</button>
       <button type="button" class="btn btn-secondary btn-sm" onclick="fecharModalSalvo('modal-cancelar-assinatura')">Fechar</button>
-    </div>`;
+    </div>
+    <p style="font-size:12px; line-height:1.6; margin:0 0 12px;">Não usa Gmail? Procure na sua caixa de entrada (e no spam/promoções) o e-mail <b>"Pagamento de assinatura aprovado"</b> da Kiwify e clique em <b>Gerenciar assinatura</b>. <a href="${KIWIFY_AJUDA_CANCELAR_URL}" target="_blank" rel="noopener">Passo a passo da Kiwify</a></p>
+    <p style="font-size:12px; line-height:1.6; margin:0 0 12px;">Comprou há até 7 dias? Você tem direito a reembolso integral pelo <a href="${KIWIFY_REEMBOLSO_URL}" target="_blank" rel="noopener">link de reembolso da Kiwify</a> (cancelar sozinho não reembolsa).</p>`;
 }
 
 /**

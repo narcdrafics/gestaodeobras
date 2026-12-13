@@ -126,7 +126,7 @@ describe('integração da matriz na interface', () => {
     const fake = {
       open: (url) => urls.push(url),
       OBRA_CHECKOUT_TENANT_ID: 'tenant_123',
-      APP_WHATSAPP: '5598985262006'
+      APP_EMAIL_SUPORTE: 'contato@obrareal.com'
     };
     vm.runInNewContext(read('public/js/plans.js'), {
       window: fake,

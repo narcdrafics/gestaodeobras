@@ -542,7 +542,7 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
       typeof window.buildKiwifyCheckoutUrl === 'function'
     ) {
       const checkout = window.buildKiwifyCheckoutUrl(planoCheckout, userProfile.tenantId);
-      if (checkout && !checkout.fallbackWhatsapp && checkout.url) {
+      if (checkout && !checkout.fallbackEmail && checkout.url) {
         // Código de login automático (só faz sentido cross-origin, onde a
         // sessão será encerrada abaixo). Sem ele, o loginUrl salvo leva ao
         // login normal com o e-mail já preenchido, como antes.

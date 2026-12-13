@@ -77,8 +77,12 @@ describe('exportações de relatório centralizadas em relatorios.html', () => {
     expect(appCore).toContain('https://wa.me/?text=');
   });
 
-  it('o WhatsApp de suporte do app continua disponível', () => {
-    expect(appHtml).toContain('Falar com Suporte (WhatsApp)');
-    expect(read('public/js/data_core.js')).toContain('window.openWhatsApp = function');
+  it('o suporte do app é somente por e-mail, sem WhatsApp de contato', () => {
+    expect(appHtml).toContain('Falar com Suporte (e-mail)');
+    expect(appHtml).not.toContain('Falar com Suporte (WhatsApp)');
+    expect(appHtml).toContain('mailto:contato@obrareal.com');
+    const dataCore = read('public/js/data_core.js');
+    expect(dataCore).toContain('window.openEmailSuporte = function');
+    expect(dataCore).not.toContain('window.openWhatsApp');
   });
 });

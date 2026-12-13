@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261212005';
+const HTML_CACHE_VERSION = '20261212006';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -5086,7 +5086,7 @@ window.printAuditReport = printAuditReport;
 
 /**
  * Compartilha o relatório gerado via WhatsApp. Abre o seletor de contato
- * (wa.me sem número) para não enviar ao WhatsApp de suporte do sistema.
+ * (wa.me sem número) para o usuário escolher o destinatário.
  */
 function shareRelatorioWhatsApp() {
   const r = window.__relatorioAtual;

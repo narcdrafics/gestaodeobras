@@ -29,8 +29,9 @@ describe('WhatsApp — campo de adicionar número vazio, sem parecer cadastrado'
     expect(adminHtml).not.toContain('placeholder="(98) 98526-2006"');
   });
 
-  it('o número de suporte continua só como exemplo rotulado no texto acima do campo', () => {
-    expect(adminHtml).toContain('por exemplo <b>(98) 98526-2006</b>');
+  it('o exemplo acima do campo é genérico e o número do negócio não é publicado', () => {
+    expect(adminHtml).toContain('por exemplo <b>(98) 99999-9999</b>');
+    expect(adminHtml).not.toContain('98526-2006');
   });
 });
 

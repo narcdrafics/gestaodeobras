@@ -438,7 +438,7 @@ describe('integração do painel no projeto', () => {
 
   it('checkout aceita os IDs anuais/legados do catálogo do servidor', () => {
     const urls = [];
-    const fake = { open: (url) => urls.push(url), APP_WHATSAPP: '5598985262006' };
+    const fake = { open: (url) => urls.push(url), APP_EMAIL_SUPORTE: 'contato@obrareal.com' };
     vm.runInNewContext(read('public/js/plans.js'), {
       window: fake,
       sessionStorage: { getItem: () => null },
