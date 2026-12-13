@@ -58,7 +58,8 @@ describe("lancamentos de almoco — card compacto no mobile", () => {
   });
 
   it("botao flutuante nao cobre o ultimo card (padding inferior)", () => {
-    expect(bloco).toMatch(/\.ux-light-page\.almocos-page \{ padding-bottom: 96px; \}/);
+    expect(css).toContain('.app-shell-ux .main { padding: 16px 12px 96px; }');
+    expect(css).not.toContain('.ux-light-page.almocos-page { padding-bottom: 96px; }');
   });
 
   it("render mantem todos os campos, acoes e agrupamento", () => {

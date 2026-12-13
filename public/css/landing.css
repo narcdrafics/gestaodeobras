@@ -67,11 +67,6 @@ details[open] summary .chevron-icon { transform: rotate(180deg); }
     repeating-linear-gradient(90deg, color-mix(in srgb, var(--lp-card) 4.5%, transparent) 0 1px, transparent 1px 48px),
     repeating-linear-gradient(0deg, color-mix(in srgb, var(--lp-card) 3.5%, transparent) 0 1px, transparent 1px 48px);
 }
-.avatar-iniciais {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  background: color-mix(in srgb, var(--lp-safety) 22%, transparent); color: var(--lp-safety-pale); font-family: var(--lp-display);
-  font-size: 12px; font-weight: 800; letter-spacing: .03em;
-}
 @keyframes landing-pulse { 0%,100% { opacity: 1 } 50% { opacity: .5 } }
 
 [class~="-bottom-32"] { bottom: -8rem; }

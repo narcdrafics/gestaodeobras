@@ -51,7 +51,8 @@ describe('landing e login — recursos compatíveis com a CSP', () => {
     }
     expect(paginas.landing).toContain('evidence-tile');
     expect(paginas.login).toContain('brand-panel-texture');
-    expect(paginas.login).toContain('avatar-iniciais');
+    // Sem depoimento inventado no login (pacote 1 da auditoria de UX).
+    expect(paginas.login).not.toContain('avatar-iniciais');
   });
 
   it('mantém as fontes e o Firebase permitidos pela CSP', () => {
@@ -93,7 +94,6 @@ describe('landing e login — recursos compatíveis com a CSP', () => {
       '.material-symbols-outlined {',
       '.evidence-tile {',
       '.brand-panel-texture {',
-      '.avatar-iniciais {',
       '[class~="bg-[#005C4B]"]',
       '[class~="h-11"]',
       '[class~="w-11"]',

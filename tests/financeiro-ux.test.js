@@ -97,11 +97,11 @@ describe('FINANCEIRO — shell do UX Pilot com escopo próprio', () => {
       'content: attr(data-label)',
       'justify-content: space-between',
       'white-space: nowrap',
-      'padding-bottom: 96px'
+      '.app-shell-ux .main { padding: 16px 12px 96px; }'
     ]) {
       expect(css, trecho).toContain(trecho);
     }
-    const mobile = css.slice(css.indexOf('.app-shell-ux .ux-light-page.financeiro-page'));
+    const mobile = css.slice(css.indexOf('.financeiro-page .fin-table-card { overflow: visible; }'));
     expect(mobile).toContain('.financeiro-page .fin-table-wrap tfoot');
     expect(mobile).toContain('order: -1');
     expect(mobile).toContain('min-width: 0');
