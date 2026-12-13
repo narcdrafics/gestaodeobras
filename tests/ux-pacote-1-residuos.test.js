@@ -38,10 +38,10 @@ describe("ux pacote 1 — residuos e confianca", () => {
     expect(mortos).toEqual([]);
   });
 
-  it("billing-manage usa o padrao claro da pagina", () => {
+  it("billing-manage usa a superficie do tema da pagina (claro e escuro)", () => {
     const i = admin.indexOf("id=\"billing-manage\"");
     const bloco = admin.slice(i, admin.indexOf("billing-footer-text", i));
-    expect(bloco).toContain("background:#F8FAFC");
+    expect(bloco).toContain("background:var(--ux-surface-2)");
     expect(bloco).toContain("var(--ux-line)");
     expect(bloco).not.toContain("var(--bg2)");
     expect(bloco).not.toContain("color:var(--text)");

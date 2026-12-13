@@ -40,10 +40,10 @@
           <option value="dark">Escuro (Padrão)</option>
           <option value="light">Claro (Corporativo)</option>
         </select>
-        <div style="font-size:11px;color:var(--text3)">Vale para quem ainda não escolheu o próprio tema no menu lateral (Claro/Escuro/Automático).</div>
+        <div style="font-size:11px;color:var(--ux-muted)">Vale para quem ainda não escolheu o próprio tema no menu lateral (Claro/Escuro/Automático).</div>
       </div>
       <div class="form-group form-full" id="cfg-logo-preview"
-        style="display:none; text-align:center; padding: 10px; background: var(--bg3); border-radius: 8px;">
+        style="display:none; text-align:center; padding: 10px; background: var(--ux-surface-3); border-radius: 8px;">
         <p style="font-size:11px; margin-bottom:5px">Pré-visualização da Logo:</p>
         <img src="" style="max-height:50px; object-fit:contain">
       </div>
@@ -55,7 +55,7 @@
         <label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;">
           <input type="checkbox" id="cfg-marca-relatorios"> Nos relatórios e impressões
         </label>
-        <div style="font-size:11px;color:var(--text3)">Estilo leve e diagonal; não atrapalha a leitura nem a digitação.</div>
+        <div style="font-size:11px;color:var(--ux-muted)">Estilo leve e diagonal; não atrapalha a leitura nem a digitação.</div>
       </div>
       <div class="form-group form-full">
         <button class="btn btn-primary" onclick="saveConfig()" style="width:200px">Salvar Identidade
@@ -70,12 +70,12 @@
     <div style="font-size: 14px; margin-bottom: 14px;">
       <p>Plano Atual: <b id="plan-name" style="color:var(--accent)">Carregando...</b></p>
       <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        <div style="background: #F8FAFC; border: 1px solid var(--ux-line); padding: 8px; border-radius: 6px;">
-          <div style="font-size: 11px; opacity: 0.7;">Limite Obras</div>
+        <div style="background: var(--ux-surface-2); border: 1px solid var(--ux-line); padding: 8px; border-radius: 6px;">
+          <div style="font-size: 11px; color: var(--ux-muted);">Limite Obras</div>
           <b id="limit-obras">—</b>
         </div>
-        <div style="background: #F8FAFC; border: 1px solid var(--ux-line); padding: 8px; border-radius: 6px;">
-          <div style="font-size: 11px; opacity: 0.7;">Acessos Internos</div>
+        <div style="background: var(--ux-surface-2); border: 1px solid var(--ux-line); padding: 8px; border-radius: 6px;">
+          <div style="font-size: 11px; color: var(--ux-muted);">Acessos Internos</div>
           <b id="limit-usr">—</b>
         </div>
       </div>
@@ -112,9 +112,9 @@
 
     <!-- PRO: Upgrade Final -->
     <div id="billing-pro" style="display:none; margin-top:16px;">
-      <div style="background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:12px;">
-        <div style="font-size:13px; font-weight:700; color:var(--text); margin-bottom:6px;"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">workspace_premium</span> Alcançar o Próximo Nível</div>
-        <div style="font-size:12px; color:var(--text2); margin-bottom:14px;">Libere Obras e Usuários Ilimitados, além de Subdomínio próprio da sua empresa.</div>
+      <div style="background:var(--ux-surface-2); border:1px solid var(--ux-line); border-radius:10px; padding:16px; margin-bottom:12px;">
+        <div style="font-size:13px; font-weight:700; color:var(--ux-ink); margin-bottom:6px;"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">workspace_premium</span> Alcançar o Próximo Nível</div>
+        <div style="font-size:12px; color:var(--ux-muted); margin-bottom:14px;">Libere Obras e Usuários Ilimitados, além de Subdomínio próprio da sua empresa.</div>
         
         <button class="btn" onclick="startKiwifyCheckout('ilimitado')" style="background-color:#10b981; padding:12px 16px; color:#fff; font-weight:600; border-radius:6px; border:none; width:100%; display:inline-block; text-align:center;">
           Fazer Upgrade para o Ilimitado
@@ -126,30 +126,30 @@
     <div id="billing-subdomain" data-feature="subdominio" style="display:none;">
       <div
         style="background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(217,119,6,0.05)); border:1px solid #f59e0b; border-radius:10px; padding:14px;">
-        <div style="font-size:11px; opacity:0.7; margin-bottom:12px;"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">language</span> Gestão de Subdomínio Personalizado</div>
-        <p id="slug-trial-notice" style="display:none;font-size:11px;color:#fcd34d;line-height:1.5;margin:0 0 12px;"></p>
+        <div style="font-size:11px; color:var(--ux-muted); margin-bottom:12px;"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">language</span> Gestão de Subdomínio Personalizado</div>
+        <p id="slug-trial-notice" style="display:none;font-size:11px;color:var(--ux-amber);line-height:1.5;margin:0 0 12px;"></p>
         <div style="display:flex; gap:8px; align-items:flex-end; margin-bottom:12px;">
           <div style="flex:1;">
-            <label style="font-size:10px; color:var(--text3); display:block; margin-bottom:4px;">Nome do Subdomínio</label>
-            <div style="display:flex; align-items:center; background:rgba(0,0,0,0.2); border-radius:6px; padding:0 10px; border:1px solid rgba(245,158,11,0.3);">
+            <label style="font-size:10px; color:var(--ux-muted); display:block; margin-bottom:4px;">Nome do Subdomínio</label>
+            <div style="display:flex; align-items:center; background:var(--ux-surface); border-radius:6px; padding:0 10px; border:1px solid rgba(245,158,11,0.3);">
               <input type="text" id="subdomain-slug-input" placeholder="seu-nome" 
-                style="background:transparent; border:none; color:#fff; padding:10px 0; font-family:var(--font-mono, monospace); font-size:14px; width:100%; outline:none;"
+                style="background:transparent; border:none; color:var(--ux-ink); padding:10px 0; font-family:var(--font-mono, monospace); font-size:14px; width:100%; outline:none;"
                 oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); document.getElementById('preview-slug').textContent = this.value || '...'">
-              <span style="color:#94a3b8; font-size:14px; margin-left:4px;">.obrareal.com</span>
+              <span style="color:var(--ux-muted); font-size:14px; margin-left:4px;">.obrareal.com</span>
             </div>
           </div>
           <button onclick="updateSubdomainSlug()" style="background:#f59e0b; color:#fff; border:none; border-radius:6px; padding:11px 16px; font-weight:600; cursor:pointer; height:42px; display:flex; align-items:center; gap:6px;">
             <span>Salvar</span>
           </button>
         </div>
-        <div style="font-size:11px; color:var(--text3);">Link atual: <b id="master-subdomain-url" style="color:#f59e0b;">—</b></div>
-        <div style="font-size:11px; color:var(--text3); margin-top:4px; opacity:0.6;">Dica: Use apenas letras e números, sem espaços. (Visualização: <span id="preview-slug">...</span>.obrareal.com)</div>
+        <div style="font-size:11px; color:var(--ux-muted);">Link atual: <b id="master-subdomain-url" style="color:#f59e0b;">—</b></div>
+        <div style="font-size:11px; color:var(--ux-muted); margin-top:4px;">Dica: Use apenas letras e números, sem espaços. (Visualização: <span id="preview-slug">...</span>.obrareal.com)</div>
       </div>
     </div>
 
     <div id="subscription-info" style="margin-top:10px;"></div>
-    <div id="billing-manage" style="margin-top:12px; padding:12px; background:#F8FAFC; border:1px solid var(--ux-line); border-radius:8px;">
-      <div style="font-size:11px; opacity:0.7; margin-bottom:4px;">Situação da assinatura</div>
+    <div id="billing-manage" style="margin-top:12px; padding:12px; background:var(--ux-surface-2); border:1px solid var(--ux-line); border-radius:8px;">
+      <div style="font-size:11px; color:var(--ux-muted); margin-bottom:4px;">Situação da assinatura</div>
       <div id="billing-status-text" style="font-size:13px; font-weight:600; color:var(--ux-ink);">Carregando...</div>
       <div id="billing-status-detail" style="font-size:12px; color:var(--ux-muted); line-height:1.6; margin-top:4px;"></div>
       <div id="billing-actions" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
@@ -159,7 +159,7 @@
       </div>
       <p style="font-size:11px; color:var(--ux-muted); margin-top:8px; line-height:1.5;">A assinatura tem renovação automática mensal e a cobrança é processada pela Kiwify. Para alterar o cartão ou cancelar por conta própria, use o botão "Gerenciar assinatura" do e-mail "Pagamento de assinatura aprovado" da Kiwify. Cancelar não tem multa e o acesso continua até o fim do período já pago.</p>
     </div>
-    <p style="font-size:11px; opacity:0.6; margin-top:8px; text-align:center;" id="billing-footer-text">Pagamento
+    <p style="font-size:11px; color:var(--ux-muted); margin-top:8px; text-align:center;" id="billing-footer-text">Pagamento
       processado com segurança via Kiwify.</p>
   </div>
 
@@ -167,7 +167,7 @@
   <div class="kpi-card" id="whatsapp-card" data-feature="whatsapp.automacao" style="grid-column: 1 / -1;">
     <div class="section-title"><span class="material-symbols-outlined md-18"
         style="vertical-align:middle;margin-right:6px;">chat</span> Automação no WhatsApp</div>
-    <p style="font-size:12px; color:var(--text2); line-height:1.6; margin-bottom:10px;">
+    <p style="font-size:12px; color:var(--ux-muted); line-height:1.6; margin-bottom:10px;">
       Cadastre os números de WhatsApp que podem conversar com o assistente. Use DDD + número,
       por exemplo <b>(98) 99999-9999</b>. Números de outras empresas são recusados.
     </p>
@@ -186,11 +186,11 @@
     </div>
 
     <div id="wa-numeros-lista" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px;"></div>
-    <div id="wa-numeros-aviso" style="font-size:11px; color:var(--text3); margin-bottom:14px;"></div>
+    <div id="wa-numeros-aviso" style="font-size:11px; color:var(--ux-muted); margin-bottom:14px;"></div>
 
-    <div style="border-top:1px solid var(--border); padding-top:14px; margin-top:6px;">
+    <div style="border-top:1px solid var(--ux-line); padding-top:14px; margin-top:6px;">
       <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Vincular número a um usuário</div>
-      <p style="font-size:12px; color:var(--text2); line-height:1.6; margin-bottom:10px;">
+      <p style="font-size:12px; color:var(--ux-muted); line-height:1.6; margin-bottom:10px;">
         O bot usa o papel do usuário vinculado (admin, engenheiro, RH...) para autorizar lançamentos
         de presença e tarefas. O usuário precisa já ter entrado no sistema.
       </p>
@@ -206,9 +206,9 @@
       <div id="wa-vinculos-lista" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
     </div>
 
-    <div style="border-top:1px solid var(--border); padding-top:14px; margin-top:6px;">
+    <div style="border-top:1px solid var(--ux-line); padding-top:14px; margin-top:6px;">
       <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Teste pelo seu próprio celular</div>
-      <p style="font-size:12px; color:var(--text2); line-height:1.6; margin-bottom:10px;">
+      <p style="font-size:12px; color:var(--ux-muted); line-height:1.6; margin-bottom:10px;">
         Depois de salvar, envie <b>OI</b> pelo WhatsApp para o número do bot. O teste abaixo confirma
         se o número foi reconhecido e se a mensagem chegou ao sistema.
       </p>
@@ -230,9 +230,8 @@
     </div>
   </div>
 
-</div>
 
-<div class="table-wrap">
+  <div class="table-wrap">
   <div class="table-toolbar">
     <h3>Usuários do Sistema</h3>
     <div class="toolbar-right">
@@ -250,5 +249,6 @@
     </thead>
     <tbody id="usuarios-tbody"></tbody>
   </table>
+</div>
 </div>
 </div>

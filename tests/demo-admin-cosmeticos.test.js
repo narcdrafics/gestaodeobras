@@ -36,9 +36,9 @@ describe('WhatsApp — campo de adicionar número vazio, sem parecer cadastrado'
 });
 
 describe('Plano e Faturamento — caixas de limite legíveis na página clara', () => {
-  it('as duas caixas usam fundo claro com borda, nunca var(--bg2) escuro', () => {
-    const caixas = adminHtml.match(/background: #F8FAFC; border: 1px solid var\(--ux-line\); padding: 8px; border-radius: 6px;/g);
-    expect(caixas, 'duas caixas claras').toHaveLength(2);
+  it('as duas caixas usam a superficie do tema com borda, nunca var(--bg2) escuro nem branco fixo', () => {
+    const caixas = adminHtml.match(/background: var\(--ux-surface-2\); border: 1px solid var\(--ux-line\); padding: 8px; border-radius: 6px;/g);
+    expect(caixas, 'duas caixas na superficie do tema').toHaveLength(2);
     const bloco = slice(adminHtml, 'Plano Atual:', 'id="billing-free"');
     expect(bloco).not.toContain('var(--bg2)');
     expect(bloco).toContain('id="limit-obras"');
