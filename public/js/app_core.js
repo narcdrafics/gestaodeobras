@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213002';
+const HTML_CACHE_VERSION = '20261213003';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -2876,6 +2876,97 @@ function limparFiltrosTarefas() {
 }
 window.limparFiltrosTarefas = limparFiltrosTarefas;
 
+// Barra de filtros otimizada (13/12/2026): no mobile, Status/Prioridade/
+// Responsável/Ordenar recolhem atrás do botão Filtros, com contador de
+// ativos e etiquetas removíveis; Vencidas/Minhas são chips de um toque
+// (os checkboxes originais ficam ocultos, mesmos ids e semântica).
+// No desktop o painel é display:contents e tudo fica visível como antes.
+// Na visão Quadro o filtro Status some (as colunas já são o status): o
+// valor fica guardado no select e volta ao retornar para a Tabela.
+const TAR_FILTROS_PAINEL = [
+  { id: 'tar-status-filter', rotulo: 'Status', padrao: '' },
+  { id: 'tar-prio-filter', rotulo: 'Prioridade', padrao: '' },
+  { id: 'tar-resp-filter', rotulo: 'Responsável', padrao: '' },
+  { id: 'tar-ordem', rotulo: 'Ordenar', padrao: 'prazo' }
+];
+
+function toggleFiltrosTarefas() {
+  const painel = document.getElementById('tar-filtros-painel');
+  const btn = document.getElementById('tar-filtros-btn');
+  if (!painel) return;
+  const aberto = painel.classList.toggle('aberto');
+  if (btn) btn.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+}
+window.toggleFiltrosTarefas = toggleFiltrosTarefas;
+
+function toggleChipTarefa(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.checked = !el.checked;
+  renderTarefas();
+}
+window.toggleChipTarefa = toggleChipTarefa;
+
+function removerFiltroTarefa(id) {
+  const el = document.getElementById(id);
+  if (el) el.selectedIndex = 0;
+  renderTarefas();
+}
+window.removerFiltroTarefa = removerFiltroTarefa;
+
+// Sincroniza chips, contador, etiquetas e a visibilidade do Status com o
+// estado atual dos filtros. Chamado de dentro do renderTarefas, então
+// limpar/programático também reflete na barra.
+function atualizarBarraFiltrosTarefas() {
+  const kanban = window._taskViewMode === 'kanban';
+  const barra = document.querySelector('.tar-filters');
+  if (barra) barra.classList.toggle('tar-sem-status', kanban);
+
+  ['tar-vencidas', 'tar-minhas'].forEach(id => {
+    const ativo = !!(document.getElementById(id) || {}).checked;
+    const chip = document.getElementById(id + '-chip');
+    if (chip) {
+      chip.classList.toggle('ativo', ativo);
+      chip.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+    }
+  });
+
+  const ativos = TAR_FILTROS_PAINEL.filter(f => {
+    if (kanban && f.id === 'tar-status-filter') return false;
+    const el = document.getElementById(f.id);
+    return !!el && el.value !== f.padrao;
+  });
+
+  const count = document.getElementById('tar-filtros-count');
+  if (count) {
+    count.textContent = String(ativos.length);
+    count.hidden = ativos.length === 0;
+  }
+
+  const caixa = document.getElementById('tar-filtros-ativos');
+  if (caixa) {
+    caixa.innerHTML = '';
+    ativos.forEach(f => {
+      const el = document.getElementById(f.id);
+      const opcao = el.options[el.selectedIndex];
+      const texto = (opcao ? opcao.textContent : el.value).replace(/^Ordenar:\s*/, '');
+      const tag = document.createElement('span');
+      tag.className = 'tar-filtro-tag';
+      const rotulo = document.createElement('span');
+      rotulo.textContent = f.rotulo + ': ' + texto;
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'tar-filtro-tag-x';
+      x.setAttribute('aria-label', 'Remover filtro ' + f.rotulo);
+      x.textContent = '×';
+      x.onclick = () => removerFiltroTarefa(f.id);
+      tag.append(rotulo, x);
+      caixa.appendChild(tag);
+    });
+  }
+}
+window.atualizarBarraFiltrosTarefas = atualizarBarraFiltrosTarefas;
+
 function renderTarefas() {
   // O HTML da página traz só o placeholder; sem repovoar, o filtro por obra
   // nunca funciona (inclusive ao chegar do dashboard via verTarefasDaObra).
@@ -2895,7 +2986,11 @@ function renderTarefas() {
   }
 
   const obraFilter = document.getElementById('tar-obra-filter')?.value || '';
-  const statusFilter = document.getElementById('tar-status-filter')?.value || '';
+  // No Quadro as colunas já são o status: o filtro some da barra e não
+  // filtra (valor preservado no select para voltar na Tabela).
+  const statusFilter = window._taskViewMode === 'kanban'
+    ? ''
+    : (document.getElementById('tar-status-filter')?.value || '');
   const prioFilter = document.getElementById('tar-prio-filter')?.value || '';
   const respFilter = document.getElementById('tar-resp-filter')?.value || '';
   const soVencidas = !!document.getElementById('tar-vencidas')?.checked;
@@ -2912,6 +3007,8 @@ function renderTarefas() {
       + responsaveis.map(r => `<option value="${String(r).replace(/"/g, '&quot;')}">${r}</option>`).join('');
     if (responsaveis.includes(atual)) respSel.value = atual;
   }
+
+  atualizarBarraFiltrosTarefas();
 
   let meuNome = '', meuEmail = '';
   try {
