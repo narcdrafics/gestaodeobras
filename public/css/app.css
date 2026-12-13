@@ -508,6 +508,31 @@ select.form-control option { background: var(--bg2); }
 textarea.form-control { height: auto; min-height: 76px; line-height: 1.5; resize: vertical; }
 .modal-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
 
+/* DIÁLOGO DE CONFIRMAÇÃO PRÓPRIO (confirmarAcao) — acima do modal de
+   formulário (z-index 1000) para perguntar o descarte por cima dele. */
+.confirmacao-overlay {
+  display: flex; position: fixed; inset: 0; padding: 16px;
+  background: rgba(0,0,0,.75); backdrop-filter: blur(4px); z-index: 1100;
+  align-items: center; justify-content: center;
+}
+.confirmacao-box {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 24px; width: 440px; max-width: 100%;
+  max-height: 90vh; overflow-y: auto;
+  animation: modalSlide 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.confirmacao-mensagem {
+  font-size: 14px; line-height: 1.6; color: var(--text2);
+  white-space: pre-line; margin: 0; overflow-wrap: anywhere;
+}
+.confirmacao-footer .btn { min-height: 44px; padding: 10px 20px; }
+.btn-danger-solid { background: #DC2626; color: #fff; border: 1px solid #DC2626; }
+.btn-danger-solid:hover { background: #B91C1C; }
+@media (max-width: 768px) {
+  .confirmacao-box { padding: 20px 16px; }
+  .confirmacao-footer .btn { flex: 1 1 auto; }
+}
+
 /* CREDENCIAIS DE ACESSO (novo usuário) */
 .credenciais-intro { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 18px; }
 .credenciais-lista { display: flex; flex-direction: column; gap: 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }

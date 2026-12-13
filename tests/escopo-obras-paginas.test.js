@@ -192,13 +192,13 @@ describe('Almoços — lista, KPIs e fechamentos no escopo', () => {
     };
     const win = new Function('window', 'document', 'DB', 'escHtml', 'fmt', 'fmtDate', 'obName', 'statusBadge',
       'toast', 'persistDB', 'openModal', 'editAlmoco', 'toggleAlmocoModo',
-      'obraNoEscopoAtual', 'trabsNoEscopoAtual', 'escopoObrasDaSessao', 'confirm', 'setTimeout', codigo + '\nreturn window;')(
+      'obraNoEscopoAtual', 'trabsNoEscopoAtual', 'escopoObrasDaSessao', 'confirmarAcao', 'setTimeout', codigo + '\nreturn window;')(
       { ...h.window }, { getElementById: (id) => els[id] || null }, DB,
       (v) => String(v == null ? '' : v), (v) => `R$ ${Number(v) || 0}`,
       (v) => String(v || ''), (v) => (v === 'OB1' ? 'Obra Um' : String(v || '')),
       (v) => v, () => {}, () => {}, () => {}, () => {}, () => {},
       h.obraNoEscopoAtual, h.trabsNoEscopoAtual, h.escopoObrasDaSessao,
-      () => true, (fn) => fn()
+      async () => true, (fn) => fn()
     );
     return { win, els };
   }
