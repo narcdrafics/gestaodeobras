@@ -55,7 +55,7 @@ describe("quadro de presenca semanal — mobile", () => {
     const worker = bloco(".presenca-page .presence-board th.worker-info, .presenca-page .presence-board td.worker-info {");
     expect(worker).toMatch(/position:\s*sticky/);
     expect(worker).toMatch(/left:\s*0/);
-    expect(worker).toMatch(/background:\s*#fff/);
+    expect(worker).toMatch(/background:\s*var\(--ux-surface\)/);
     const nome = bloco(".presenca-page .presence-board .worker-info b,");
     expect(nome).toMatch(/display:\s*block/);
     expect(nome).toMatch(/text-overflow:\s*ellipsis/);

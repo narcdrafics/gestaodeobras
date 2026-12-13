@@ -119,7 +119,7 @@ describe('dashboard — shell do UX Pilot com escopo próprio', () => {
     // Só a última célula sem rótulo é rodapé de ações; a rotulada mantém o
     // rótulo e não ganha o fundo de rodapé das telas claras.
     expect(css).toContain('.table-wrap td:last-child:not([data-label]):not([colspan]) {');
-    expect(css).toContain('.ux-light-page .table-wrap td:last-child:not([data-label]):not([colspan]) { background: #F8FAFC; }');
+    expect(css).toContain('.ux-light-page .table-wrap td:last-child:not([data-label]):not([colspan]) { background: var(--ux-surface-2); }');
     // Cabeçalhos de grupo/subtotal alinham à esquerda; estados vazios, centro.
     expect(css).toContain('.table-wrap tr.orc-subtotal td[colspan]');
     expect(css).toContain('.table-wrap tr.empty-row td[colspan]');

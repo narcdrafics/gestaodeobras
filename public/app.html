@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=JetBrains+Mono:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
 <!-- TESTE DE DEPLOY AUTOMATICO: 2026-03-21 15:15 -->
-<link rel="stylesheet" href="css/app.css?v=20261213008">
+<link rel="stylesheet" href="css/app.css?v=20261213009">
 <!-- Firebase App (the core Firebase SDK) -->
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <!-- Firebase Realtime Database -->
@@ -33,6 +33,25 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
 <body class="app-shell-ux">
+<script>
+// Tema do usuario sem flash (pacote 5 da auditoria de UX): aplica a
+// preferencia salva (perfil na sessao ou copia local por uid) antes de
+// pintar a casca. A logica completa vive em data_core.js
+// (definirTemaUsuario/loadTheme); aqui e so a leitura inicial.
+(function () {
+  try {
+    var sessao = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}') || {};
+    var pref = sessao.temaPreferido ||
+      localStorage.getItem('obrareal_tema_' + (sessao.uid || 'anon'));
+    var efetivo = pref === 'claro' || pref === 'escuro' ? pref
+      : pref === 'automatico'
+        ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro')
+        : null;
+    if (efetivo === 'claro') document.body.classList.add('tema-claro', 'light-mode');
+    if (efetivo === 'escuro') document.body.classList.add('tema-escuro');
+  } catch (e) { /* sem sessao/storage: padrao da empresa via loadTheme */ }
+})();
+</script>
 
 <!-- HEADER -->
 <header class="header">
@@ -103,6 +122,14 @@
   <div class="nav-item super-admin-only" style="display:none" onclick="showPage('super_admin')"><span class="material-symbols-outlined ico">shield_person</span> <span>Painel Master</span></div>
   
   <div class="nav-section">Acesso</div>
+  <div class="tema-usuario" role="group" aria-label="Tema do sistema">
+    <div class="tema-usuario-label"><span class="material-symbols-outlined ico">contrast</span> <span>Tema</span></div>
+    <div class="tema-usuario-opcoes">
+      <button type="button" data-tema-usuario="claro" aria-pressed="false" onclick="definirTemaUsuario('claro')">Claro</button>
+      <button type="button" data-tema-usuario="escuro" aria-pressed="false" onclick="definirTemaUsuario('escuro')">Escuro</button>
+      <button type="button" data-tema-usuario="automatico" aria-pressed="false" onclick="definirTemaUsuario('automatico')">Automático</button>
+    </div>
+  </div>
   <div class="nav-item" onclick="doLogout()"><span class="material-symbols-outlined ico">logout</span> <span>Sair do Sistema</span></div>
 </nav>
 
@@ -226,9 +253,9 @@ window.shareScreen = async function() {
 <script defer src="js/plans.js?v=fcae55be"></script>
 <script defer src="js/pix_logic.js?v=ab11d827"></script>
 <script defer src="js/pix_ui.js?v=b106ad07"></script>
-<script defer src="js/data_core.js?v=40cd5129"></script>
+<script defer src="js/data_core.js?v=d01ed1e4"></script>
 <script defer src="js/auth_core.js?v=44b99ccd"></script>
-    <script defer src="js/app_core.js?v=01118ca5"></script>
+    <script defer src="js/app_core.js?v=1acad83a"></script>
 <script defer src="js/whatsapp_admin.js?v=c1133dfa"></script>
 <script defer src="js/aprovacoes_ui.js?v=4f86b9e9"></script>
 <script defer src="js/compras_ui.js?v=e9bad05a"></script>
