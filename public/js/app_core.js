@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213006';
+const HTML_CACHE_VERSION = '20261213007';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -2503,6 +2503,8 @@ function renderQuadroSemanal() {
     });
   }
 
+  const hojeObj = new Date();
+  const hojeStr = hojeObj.getFullYear() + '-' + String(hojeObj.getMonth() + 1).padStart(2, '0') + '-' + String(hojeObj.getDate()).padStart(2, '0');
   if (typeof popularFiltroObra === 'function') popularFiltroObra('pres-obra-filtro');
   const obraFiltro = typeof obraFiltroTela === 'function' ? obraFiltroTela('pres-obra-filtro') : '';
   const candidatos = (typeof trabalhadoresDaObraTela === 'function'
@@ -2521,7 +2523,7 @@ function renderQuadroSemanal() {
       <tr>
         <th class="worker-info">Trabalhador</th>
         ${days.map(d => `
-          <th>
+          <th${d.date === hojeStr ? ' class="pres-hoje"' : ''}>
             <div class="day-header">
               <span class="day-name">${d.name}</span>
               <span class="day-date">${d.display}</span>
@@ -2535,10 +2537,7 @@ function renderQuadroSemanal() {
 
   workers.forEach(w => {
     html += `<tr>
-      <td class="worker-info">
-        <b>${w.nome}</b><br>
-        <small style="color:var(--text3)">${w.funcao || '—'}</small>
-      </td>`;
+      <td class="worker-info"><b>${w.nome}</b><small style="color:var(--text3)">${w.funcao || '—'}</small></td>`;
 
     let workedDays = 0;
     let workedValue = 0;
@@ -2563,7 +2562,7 @@ function renderQuadroSemanal() {
         else if (p.presenca === 'Meio período') { iconClass = 'meio'; icon = '<span class="material-symbols-outlined md-16" style="vertical-align:middle;color:var(--orange);">contrast</span>'; title = 'Meio Período'; }
       }
 
-      html += `<td>
+      html += `<td${d.date === hojeStr ? ' class="pres-hoje"' : ''}>
         <div class="presence-cell" title="${title}" onclick="openPresenceModal('${w.cod}', '${d.date}', ${pIdx})">
           <div class="pres-icon ${iconClass}">${icon}</div>
         </div>
@@ -2573,7 +2572,7 @@ function renderQuadroSemanal() {
         workedValue += Number(p.total) || 0;
       }
     });
-    html += `<td class="worker-total">${workedDays}d · ${fmt(workedValue)}</td>`;
+    html += `<td class="worker-total"><span class="worker-total-days">${workedDays}d</span><span class="worker-total-value">${fmt(workedValue)}</span></td>`;
     html += `</tr>`;
   });
 
