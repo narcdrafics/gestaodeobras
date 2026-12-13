@@ -54,7 +54,7 @@ describe("quadro de tarefas — scroll horizontal no mobile", () => {
   });
 
   it("breakpoint mobile mantem colunas de 260px (uma visivel + espiada da proxima)", () => {
-    expect(css).toMatch(/@media \(max-width: 720px\) \{[\s\S]*?\.tarefas-page \.tar-board \{ grid-template-columns: repeat\(3, 260px\); \}/);
+    expect(css).toMatch(/@media \(max-width: 768px\) \{[\s\S]*?\.tarefas-page \.tar-board \{ grid-template-columns: repeat\(3, 260px\); \}/);
   });
 
   it("drag de cartoes continua HTML5 draggable, sem capturar o gesto de toque", () => {
