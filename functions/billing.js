@@ -212,7 +212,6 @@ async function atualizarBillingStatesJob(db, agora = Date.now()) {
           slug: tid,
           tenantId: tid,
           nomeEmpresa: pubAtual.nomeEmpresa || pubBase.nomeEmpresa || tData.nomeEmpresa || 'ObraReal',
-          esquemaCores: pubAtual.esquemaCores || pubBase.esquemaCores || 'emerald',
           logoUrl: pubAtual.logoUrl || pubBase.logoUrl || ''
         };
       }

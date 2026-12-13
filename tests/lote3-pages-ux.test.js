@@ -54,7 +54,7 @@ describe('LOTE 3 — shells escopados e contratos preservados', () => {
       'data-feature="relatorio.marca"', 'data-feature="subdominio"',
       'id="cfg-empresa"', 'id="cfg-slug"',
       "onchange=\"handleFileUpload(this, 'cfg-logo-preview', 'cfg-logo-url')\"",
-      'id="cfg-esquema"', 'id="cfg-tema"', 'id="cfg-marca-app"',
+      'id="cfg-tema"', 'id="cfg-marca-app"',
       'id="cfg-marca-relatorios"', 'saveConfig()',
       'id="billing-section"', 'id="plan-name"', 'R$ 299,90',
       "startKiwifyCheckout('ilimitado')", 'id="billing-free" style="display:none',

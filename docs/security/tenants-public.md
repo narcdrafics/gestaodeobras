@@ -1,7 +1,7 @@
 # `tenants_public` sem enumeração de clientes
 
 O nó `tenants_public` existe para resolver o branding do subdomínio **antes do login**
-(logo, nome e tema). Antes, ele tinha `.read: true` no nó pai e era consultado com
+(logo e nome). Antes, ele tinha `.read: true` no nó pai e era consultado com
 `orderByChild('slug')`, o que permitia listar todos os slugs/nomes de empresas sem
 autenticação.
 
@@ -15,7 +15,6 @@ A chave do nó público é o próprio **slug**:
     "slug": "construtoraabc",
     "tenantId": "construtoraabc",
     "nomeEmpresa": "Construtora ABC",
-    "esquemaCores": "emerald",
     "logoUrl": ""
   }
 }
@@ -58,7 +57,7 @@ as Security Rules.
 
 ## O que continua público
 
-Apenas os campos de branding daquele slug específico (`nomeEmpresa`, `esquemaCores`,
+Apenas os campos de branding daquele slug específico (`nomeEmpresa`,
 `logoUrl`, `slug`, `tenantId`). Não há dados financeiros, usuários, obras ou limites de
 plano nesse nó.
 

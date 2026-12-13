@@ -148,7 +148,6 @@ function buildTenantDemo(uid) {
       config: {
         nomeEmpresa: NOME_EMPRESA,
         slug: DEMO_SLUG,
-        esquemaCores: 'emerald',
         limiteObras: 1,
         limiteUsuarios: 1,
         limiteTrabalhadores: 9999,
@@ -242,7 +241,6 @@ async function main() {
     slug: DEMO_SLUG,
     tenantId: DEMO_SLUG,
     nomeEmpresa: NOME_EMPRESA,
-    esquemaCores: 'emerald'
   };
   updates1[`users/${DEMO_EMAIL.replace(/\./g, ',')}`] = {
     uid: user.uid,

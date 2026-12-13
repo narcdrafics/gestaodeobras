@@ -143,7 +143,6 @@ function buildTenantDemo(uid) {
     config: {
       nomeEmpresa: NOME_EMPRESA,
       slug: DEMO_SLUG,
-      esquemaCores: 'emerald',
       limiteObras: 100,
       limiteUsuarios: 100,
       limiteTrabalhadores: 9999,
@@ -247,7 +246,6 @@ async function main() {
     slug: DEMO_SLUG,
     tenantId: DEMO_SLUG,
     nomeEmpresa: NOME_EMPRESA,
-    esquemaCores: 'emerald'
   };
   if (!tenantSnap.exists()) {
     updates[`tenants/${DEMO_SLUG}`] = buildTenantDemo(user.uid);

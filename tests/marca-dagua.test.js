@@ -47,7 +47,6 @@ function makeSaveConfig(featureAllowed = true) {
   const DB = { config: { nomeEmpresa: 'Antiga' } };
   const els = {
     'cfg-empresa': { value: 'Nova Empresa' },
-    'cfg-esquema': { value: 'emerald' },
     'cfg-tema': { value: 'dark' },
     'cfg-slug': { value: ' Minha Obra ' },
     'cfg-logo-url': { value: '' },
