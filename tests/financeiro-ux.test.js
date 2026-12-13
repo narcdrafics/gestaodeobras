@@ -56,7 +56,7 @@ describe('FINANCEIRO — shell do UX Pilot com escopo próprio', () => {
     expect(html).not.toContain('cdn.tailwindcss.com');
     expect(html).not.toContain('<style');
     expect(css).toContain('.financeiro-page {');
-    expect(css).toContain('.fin-kpi-grid {');
+    expect(css).toContain('.financeiro-page .fin-kpi-grid {');
     expect(css).toContain('.fin-tabs {');
     expect(css).toContain('.fin-seg {');
     expect(css).toContain('.fin-pagination {');

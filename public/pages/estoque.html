@@ -1,26 +1,26 @@
-<div class="estoque-page">
+<div class="ux-light-page estoque-page">
   <!-- Heading estilo UX Pilot -->
-  <section class="est-heading">
+  <section class="ux-heading">
     <div>
-      <div class="est-breadcrumb">Suprimentos <span>›</span> <b>Estoque</b></div>
+      <div class="ux-breadcrumb">Suprimentos <span>›</span> <b>Estoque</b></div>
       <h1>Estoque</h1>
       <p>Saldos por almoxarifado, alertas de estoque mínimo e reposição em tempo real.</p>
     </div>
-    <div class="est-heading-actions">
-      <button type="button" class="est-btn est-btn-ghost" onclick="abrirModalEntrada()">
+    <div class="ux-heading-actions">
+      <button type="button" class="ux-btn ux-btn-ghost" onclick="abrirModalEntrada()">
         <span class="material-symbols-outlined">inventory_2</span> Nova Entrada
       </button>
-      <button type="button" class="est-btn est-btn-dark" onclick="if(typeof abrirModalMovimentacao==='function'){abrirModalMovimentacao()}else{openModal('modal-movest')}">
+      <button type="button" class="ux-btn ux-btn-dark" onclick="if(typeof abrirModalMovimentacao==='function'){abrirModalMovimentacao()}else{openModal('modal-movest')}">
         <span class="material-symbols-outlined">swap_horiz</span> Movimentação
       </button>
-      <button type="button" class="est-btn est-btn-primary" onclick="openModal('modal-estoque')">
+      <button type="button" class="ux-btn ux-btn-primary" onclick="openModal('modal-estoque')">
         <span class="material-symbols-outlined">add</span> Novo Material
       </button>
     </div>
   </section>
 
   <!-- KPIs de Estoque -->
-  <section class="est-summary" id="est-summary"></section>
+  <section class="ux-kpis" id="est-summary"></section>
 
   <!-- Barra de Filtros e Busca -->
   <section class="est-filters">

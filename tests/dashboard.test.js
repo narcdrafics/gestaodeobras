@@ -198,7 +198,7 @@ describe('renderDashboard (código real do app_core.js sobre o dashboard.html)',
 
   it('desenha KPIs, alertas e as linhas; concluída fica recolhida', () => {
     render();
-    expect(document.querySelectorAll('#kpi-grid .kpi-card')).toHaveLength(6);
+    expect(document.querySelectorAll('#kpi-grid .ux-kpi')).toHaveLength(6);
     expect(document.querySelectorAll('#alerts-grid .alert-card').length).toBeGreaterThan(0);
     expect(rows()).toHaveLength(2); // T1 e T3; a concluída (T2) fica de fora
     expect(document.getElementById('dash-done-count').textContent).toBe('(1)');
@@ -238,9 +238,9 @@ describe('renderDashboard (código real do app_core.js sobre o dashboard.html)',
   it('ações rápidas respeitam o papel', () => {
     const labels = () => [...document.querySelectorAll('#dash-actions button')].map(b => b.textContent);
     render('admin');
-    expect(labels()).toEqual(['+ Lançar Presença', '+ Nova Tarefa', '+ Nova Compra']);
+    expect(labels()).toEqual(['+ Nova Presença', '+ Nova Tarefa', '+ Nova Compra']);
     render('mestre');
-    expect(labels()).toEqual(['+ Lançar Presença', '+ Nova Tarefa']);
+    expect(labels()).toEqual(['+ Nova Presença', '+ Nova Tarefa']);
     render('engenheiro');
     expect(labels()).toEqual(['+ Nova Tarefa', '+ Nova Compra']);
   });
