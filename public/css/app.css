@@ -3625,6 +3625,84 @@ body.rel-page-active .suporte-float { display: none !important; }
   .almocos-page .alm-fechamento-grid { grid-template-columns: 1fr; }
 }
 
+/* Lancamentos de almoco no celular: card compacto de 2-3 linhas.
+   O Tony gravou em 13/12/2026: cada lancamento virava um card de quase
+   tela inteira, com 7 linhas rotuladas (DATA/OBRA, COLABORADOR,
+   QUANTIDADE, VALOR UNIT., TOTAL, STATUS PGTO, PAGO) + botoes grandes,
+   pelo bloco generico de cards de tabela. Aqui a mesma linha vira:
+   linha 1 colaborador + total em destaque; linha 2 data · obra ·
+   quantidade x valor unitario; linha 3 status de pagamento, valor pago
+   e Editar/Excluir menores lado a lado. Nenhum dado some, agrupamento
+   e busca intactos, desktop inalterado. O padding inferior evita que o
+   botao flutuante de e-mail cubra o ultimo card. */
+@media (max-width: 768px) {
+  .app-shell-ux .ux-light-page.almocos-page { padding-bottom: 96px; }
+  .almocos-page .alm-table-wrap { overflow: visible; border: 0; background: transparent; }
+  .almocos-page .alm-table-wrap table { min-width: 0; }
+  .almocos-page .alm-table-wrap tbody tr.alm-row {
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 3px 8px; margin-bottom: 10px; padding: 12px 14px;
+    background: #fff; border: 1px solid var(--ux-line); border-radius: 12px;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td {
+    display: block; width: auto; min-height: 0; padding: 0;
+    border: 0; background: transparent; text-align: left;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td::before { content: none; display: none; }
+  /* Linha 1: colaborador + total em destaque */
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Colaborador"] {
+    order: 1; flex: 1 1 auto; min-width: 55%; font-size: 14px;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Total"] {
+    order: 2; flex: 0 0 auto; margin-left: auto; font-size: 15px; white-space: nowrap;
+  }
+  /* Linha 2: data · obra · quantidade x valor unitario */
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Data / Obra"] {
+    order: 3; flex: 0 1 auto; font-size: 12px; color: var(--ux-muted);
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Data / Obra"] br { display: none; }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Data / Obra"] small::before { content: " · "; }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Quantidade"] {
+    order: 4; flex: 0 0 auto; font-size: 12px; color: var(--ux-muted); white-space: nowrap;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Quantidade"]::before {
+    content: "· "; display: inline;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Quantidade"]::after { content: " ×"; }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Valor Unit."] {
+    order: 5; flex: 0 0 auto; font-size: 12px; color: var(--ux-muted); white-space: nowrap;
+  }
+  /* Quebra forcada para a linha 3 */
+  .almocos-page .alm-table-wrap tbody tr.alm-row::after {
+    content: ""; order: 6; flex: 0 0 100%; height: 0;
+  }
+  /* Linha 3: status, valor pago e acoes menores lado a lado */
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Status Pgto"] {
+    order: 7; flex: 0 0 auto;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Pago"] {
+    order: 8; flex: 0 0 auto; font-size: 12px; color: var(--ux-muted); white-space: nowrap;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td[data-label="Pago"]::before {
+    content: "Pago: "; display: inline; font-weight: 700;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td:last-child:not([data-label]) {
+    order: 9; flex: 0 0 auto; margin-left: auto;
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+    padding: 0; background: transparent; border-radius: 0;
+  }
+  .almocos-page .alm-table-wrap tbody tr.alm-row td:last-child:not([data-label]) .btn {
+    padding: 4px 8px; font-size: 11px; margin-right: 0 !important;
+  }
+  /* Cabecalho de grupo compacto, sem virar card alto */
+  .almocos-page .alm-table-wrap tbody tr.group-header {
+    margin-bottom: 8px; border-radius: 10px;
+  }
+  .almocos-page .alm-table-wrap tbody tr.group-header td {
+    min-height: 0; padding: 8px 12px; border-bottom: 0;
+  }
+}
+
 /* ==================== LOTE 3 (layout deduzido do UX Pilot, dados reais) ==================== */
 /* Aprovações, Configurações e Painel Master mantêm os IDs e handlers legados. */
 .aprovacoes-page, .config-page, .master-page { padding: 24px 26px 34px; }

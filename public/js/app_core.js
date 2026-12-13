@@ -2173,7 +2173,7 @@ function renderAlmocos() {
       cabecalho = `<tr class="group-header"><td colspan="8">${escHtml(chave)} <small style="font-weight:normal;color:var(--text3)">(${contagens[chave]})</small></td></tr>`;
       ultimoGrupo = chave;
     }
-    return `${cabecalho}<tr>
+    return `${cabecalho}<tr class="alm-row">
       <td data-label="Data / Obra">${fmtDate(a.data)}<br><small style="color:var(--text3)">${obName(a.obra)}</small></td>
       <td data-label="Colaborador"><b>${escHtml(a.empreiteiro)}</b></td>
       <td data-label="Quantidade">${escHtml(a.qtd)}</td>
