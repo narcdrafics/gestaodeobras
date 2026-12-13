@@ -27,14 +27,14 @@ function carregar({ db = {}, papel = 'admin', firebaseStub = null } = {}) {
   expect(ini).toBeGreaterThan(-1);
   expect(fim).toBeGreaterThan(ini);
   const codigo = dataSrc.slice(ini, fim);
-  const win = { OBRA_PLANOS: PLANOS, openWhatsApp: vi.fn() };
+  const win = { OBRA_PLANOS: PLANOS, openEmailSuporte: vi.fn() };
   const api = new Function(
     'window', 'document', 'DB', 'firebase', '_currentTenantId', 'CURRENT_TENANT_ID',
     '_getBillingSessionUser', '_sessionRole', 'openModal',
     codigo + '\nreturn { montarEstadoAssinatura, montarRegistroMotivoCancelamento,' +
     ' salvarMotivoCancelamento, htmlAcoesAssinatura, mostrarOfertaRetencao,' +
     ' continuarCancelamentoAssinatura, planoInferiorAssinatura,' +
-    ' KIWIFY_AJUDA_CANCELAR_URL, KIWIFY_REEMBOLSO_URL };'
+    ' KIWIFY_AJUDA_CANCELAR_URL, KIWIFY_REEMBOLSO_URL, KIWIFY_EMAIL_BUSCA_GMAIL_URL };'
   )(
     win, document, db, firebaseStub, 'tenant-teste', 'tenant-teste',
     () => ({ role: papel, email: 'dono@empresa.com' }),
@@ -189,6 +189,18 @@ describe('motivo do cancelamento', () => {
     expect(corpo).toContain(api.KIWIFY_REEMBOLSO_URL);
     expect(corpo).toContain('Pedir cancelamento ao suporte');
     expect(corpo).toContain('dados ficam guardados');
+    // Botão principal abre o e-mail do cliente buscando a mensagem da
+    // Kiwify (não o dashboard dela), em nova aba.
+    expect(api.KIWIFY_EMAIL_BUSCA_GMAIL_URL)
+      .toMatch(/^https:\/\/mail\.google\.com\/mail\/u\/0\/#search\//);
+    expect(decodeURIComponent(api.KIWIFY_EMAIL_BUSCA_GMAIL_URL))
+      .toContain('from:kiwify "Pagamento de assinatura aprovado"');
+    expect(corpo).toContain('Abrir meu e-mail para cancelar');
+    expect(corpo).toContain(`href="${api.KIWIFY_EMAIL_BUSCA_GMAIL_URL}" target="_blank" rel="noopener"`);
+    expect(corpo).not.toContain('dashboard.kiwify.com.br');
+    // Apoio para quem não usa Gmail.
+    expect(corpo).toContain('Não usa Gmail?');
+    expect(corpo).toContain('spam/promoções');
   });
 });
 

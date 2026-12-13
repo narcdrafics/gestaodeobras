@@ -68,13 +68,17 @@
     return id || window.OBRA_CHECKOUT_TENANT_ID || '';
   }
 
-  function abrirWhatsApp(mensagem) {
-    if (typeof window.openWhatsApp === 'function') {
-      window.openWhatsApp(mensagem);
+  // Sem checkout disponível, o contato é por e-mail (suporte somente por
+  // e-mail desde 12/12/2026 — nada de WhatsApp como canal de contato).
+  function abrirEmailSuporte(assunto, mensagem) {
+    if (typeof window.openEmailSuporte === 'function') {
+      window.openEmailSuporte(assunto, mensagem);
       return;
     }
-    var numero = window.APP_WHATSAPP || ['5598', '98526', '2006'].join('');
-    window.open('https://wa.me/' + numero + '?text=' + encodeURIComponent(mensagem), '_blank');
+    var email = window.APP_EMAIL_SUPORTE || 'contato@obrareal.com';
+    window.location.href = 'mailto:' + email +
+      '?subject=' + encodeURIComponent(assunto) +
+      '&body=' + encodeURIComponent(mensagem);
   }
 
   function resolveCheckoutPlan(plano) {
@@ -100,7 +104,7 @@
     if (!link || link.indexOf('SEU_LINK') !== -1) {
       return {
         url: '',
-        fallbackWhatsapp: true,
+        fallbackEmail: true,
         planoBase: info.planoBase,
         dados: info.dados,
         destino: destino,
@@ -116,7 +120,7 @@
     if (destino) url += '&external_reference=' + encodeURIComponent(destino);
     return {
       url: url,
-      fallbackWhatsapp: false,
+      fallbackEmail: false,
       planoBase: info.planoBase,
       dados: info.dados,
       destino: destino,
@@ -159,8 +163,9 @@
     }
 
     var checkout = buildKiwifyCheckoutUrl(plano, destino, linkKiwify);
-    if (!checkout || checkout.fallbackWhatsapp || !checkout.url) {
-      abrirWhatsApp('Olá, quero assinar o plano ' + info.nome + ' do Obra Real' +
+    if (!checkout || checkout.fallbackEmail || !checkout.url) {
+      abrirEmailSuporte('Assinar plano ' + info.nome,
+        'Olá, quero assinar o plano ' + info.nome + ' do Obra Real' +
         (destino ? ' (conta ' + destino + ')' : '') + '. Pode me ajudar?');
       return;
     }

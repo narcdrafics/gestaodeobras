@@ -381,55 +381,6 @@ nav.nav-custom.scrolled {
   margin-right: auto;
 }
 
-.btn-whatsapp {
-  background: #25D366;
-  color: #fff;
-  font-weight: 600;
-  padding: 14px 24px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 18px;
-  text-decoration: none;
-  transition: transform 0.2s, background 0.2s;
-}
-
-.btn-whatsapp:hover {
-  background: #20BA56;
-  transform: translateY(-2px);
-}
-
-.btn-whatsapp svg {
-  fill: currentColor;
-}
-
-/* WHATSAPP FLOAT */
-.whatsapp-float {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  width: 60px;
-  height: 60px;
-  background-color: #25D366;
-  color: #FFF;
-  border-radius: 50%;
-  border: 1px solid rgba(37, 211, 102, 0.5);
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.2s;
-}
-
-.whatsapp-float:hover {
-  transform: scale(1.1);
-}
-
-.whatsapp-float svg {
-  fill: currentColor;
-}
-
 @media(max-width: 768px) {
   .cta-human-content {
     padding: 40px 20px;
@@ -439,18 +390,6 @@ nav.nav-custom.scrolled {
     font-size: 28px;
   }
 
-  .btn-whatsapp {
-    width: 100%;
-    justify-content: center;
-    padding: 14px 20px;
-  }
-
-  .whatsapp-float {
-    bottom: 20px;
-    right: 20px;
-    width: 50px;
-    height: 50px;
-  }
 }
 
 /* PRICING */
