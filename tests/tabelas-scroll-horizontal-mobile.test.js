@@ -39,7 +39,7 @@ const appCore = read('public/js/app_core.js');
 // Trecho do CSS a partir do comentário do novo bloco (fica logo após o
 // bloco de Trabalhadores, no fim do arquivo).
 const blocoScroll = (() => {
-  const i = css.indexOf('Tarefas, Movimentação de estoque e Super admin no celular');
+  const i = css.indexOf('Movimentação de estoque e Super admin no celular');
   expect(i, 'bloco de scroll mobile de tarefas/movestoque/master existe no CSS').toBeGreaterThan(-1);
   return css.slice(i);
 })();
@@ -52,22 +52,18 @@ function slice(src, start, end) {
 }
 
 describe('tabelas no celular — padrão de scroll horizontal', () => {
-  it('tarefas, movestoque e super admin continuam sendo tabela no mobile (display: table)', () => {
+  it('movestoque e super admin continuam sendo tabela no mobile (display: table); tarefas virou cards', () => {
     expect(blocoScroll).toMatch(/@media\s*\(max-width:\s*768px\)/);
-    expect(blocoScroll).toMatch(/\.tarefas-page\s+\.tar-table-wrap\s+table[\s\S]{0,300}?display:\s*table/);
     expect(blocoScroll).toMatch(/\.movestoque-page\s+\.mv-table-wrap\s+table[\s\S]{0,300}?display:\s*table/);
     expect(blocoScroll).toMatch(/\.master-page\s+\.table-wrap\s+table[\s\S]{0,300}?display:\s*table/);
   });
 
   it('o thead volta a aparecer e o rótulo ::before some nas tabelas de scroll', () => {
-    expect(blocoScroll).toMatch(/\.tarefas-page\s+\.tar-table-wrap\s+thead[\s\S]{0,300}?display:\s*table-header-group/);
-    expect(blocoScroll).toMatch(/\.tarefas-page\s+\.tar-table-wrap\s+td::before[\s\S]{0,300}?content:\s*none/);
     expect(blocoScroll).toMatch(/\.movestoque-page\s+\.mv-table-wrap\s+td::before[\s\S]{0,300}?content:\s*none/);
     expect(blocoScroll).toMatch(/\.master-page\s+\.table-wrap\s+td::before[\s\S]{0,300}?content:\s*none/);
   });
 
   it('células vazias não somem e a última linha não perde a borda nas tabelas de scroll', () => {
-    expect(blocoScroll).toMatch(/\.tarefas-page\s+\.tar-table-wrap\s+td:empty[\s\S]{0,300}?display:\s*table-cell/);
     expect(blocoScroll).toMatch(/tbody\s+tr:last-child\s+td\s*\{\s*border-bottom:\s*0/);
   });
 
@@ -108,7 +104,7 @@ describe('tabelas no celular — padrão de scroll horizontal', () => {
     expect(css).toMatch(/\.hoje-page\s+\.table-wrap\s+table\s*\{\s*min-width:\s*0/);
     expect(css).toMatch(/\.financeiro-page\s+\.fin-table-wrap\s+table\s*\{[^}]*min-width:\s*0/);
     expect(css).toMatch(/\.trabalhadores-page\s+\.trb-table-wrap\s+table\s*\{\s*display:\s*table/);
-    expect(blocoScroll).toMatch(/\.tarefas-page\s+\.tar-table-wrap\s+table[\s\S]{0,300}?display:\s*table/);
+    expect(css).toMatch(/\.tarefas-page\s+\.tar-table-wrap\s+table\s*\{\s*min-width:\s*0/);
     expect(blocoScroll).toMatch(/\.movestoque-page\s+\.mv-table-wrap\s+table[\s\S]{0,300}?display:\s*table/);
     expect(blocoScroll).toMatch(/\.master-page\s+\.table-wrap\s+table[\s\S]{0,300}?display:\s*table/);
     expect(css).toMatch(/\.table-responsive\s+table\s*\{\s*min-width:\s*720px/);
