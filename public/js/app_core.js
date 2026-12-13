@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213005';
+const HTML_CACHE_VERSION = '20261213006';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -5257,25 +5257,25 @@ function renderMedicao() {
 
       if (view === 'financeiro') {
         return `<tr class="med-row">
-          <td><b>${medicaoEsc(s.desc || '—')}</b>${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span></td>
-          <td class="num">${fmt(aprovacao ? valorFiltrado : s.valorAcum)}</td>
-          <td class="num">${fmt(aprovado)}</td>
-          <td class="num">${fmt(pago)}</td>
-          <td class="num">${fmt(aPagar)}</td>
-          <td><span class="med-tag">${pgtoTxt}</span> <span class="med-muted">(somente leitura)</span></td>
-          <td>${medicaoFotosHtml(medicoes)}</td>
-          <td>${acoes}</td>
+          <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span></td>
+          <td class="num" data-label="Valor medido">${fmt(aprovacao ? valorFiltrado : s.valorAcum)}</td>
+          <td class="num" data-label="Aprovado">${fmt(aprovado)}</td>
+          <td class="num" data-label="Pago">${fmt(pago)}</td>
+          <td class="num" data-label="A pagar">${fmt(aPagar)}</td>
+          <td data-label="Pagamento"><span class="med-tag">${pgtoTxt}</span> <span class="med-muted">(somente leitura)</span></td>
+          <td data-label="Fotos">${medicaoFotosHtml(medicoes)}</td>
+          <td data-label="Ações">${acoes}</td>
         </tr>`;
       }
       return `<tr class="med-row">
-        <td><b>${medicaoEsc(s.desc || '—')}</b>${s.temOrcamento ? '' : ' <span class="med-tag">sem orçamento</span>'}${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span></td>
-        <td>${medicaoEsc(s.frente || '—')}<br><span class="med-muted">${medicaoEsc(s.empreiteiro || '—')}</span></td>
-        <td>${medicaoEsc(s.unid || '—')}</td>
-        <td class="num">${s.qprev || 0}</td>
-        <td class="num ${s.saldo < 0 ? 'med-negative' : ''}">${s.qacum || 0}</td>
-        <td><div class="med-progress"><div class="med-progress-bar${over ? ' is-over' : ''}"><i style="width:${fill}%"></i></div><span>${pctEx == null ? 'sem orçamento' : pctEx.texto}${pctEx && pctEx.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : ''}</span></div></td>
-        <td>${aprov === '—' ? '—' : `<span class="badge ${aprovClass}">${aprov}</span>`}</td>
-        <td>${acoes}</td>
+        <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${s.temOrcamento ? '' : ' <span class="med-tag">sem orçamento</span>'}${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span></td>
+        <td data-label="Subetapa / Equipe">${medicaoEsc(s.frente || '—')}<br><span class="med-muted">${medicaoEsc(s.empreiteiro || '—')}</span></td>
+        <td data-label="Unid.">${medicaoEsc(s.unid || '—')}</td>
+        <td class="num" data-label="Previsto">${s.qprev || 0}</td>
+        <td class="num ${s.saldo < 0 ? 'med-negative' : ''}" data-label="Acumulado">${s.qacum || 0}</td>
+        <td data-label="% executado"><div class="med-progress"><div class="med-progress-bar${over ? ' is-over' : ''}"><i style="width:${fill}%"></i></div><span>${pctEx == null ? 'sem orçamento' : pctEx.texto}${pctEx && pctEx.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : ''}</span></div></td>
+        <td data-label="Aprovação">${aprov === '—' ? '—' : `<span class="badge ${aprovClass}">${aprov}</span>`}</td>
+        <td data-label="Ações">${acoes}</td>
       </tr>`;
     }).join('')
     : `<tr><td colspan="8" class="med-empty">Nenhum serviço medido nesta obra.</td></tr>`);
@@ -5321,21 +5321,21 @@ function openMedicaoHistorico(key) {
       <div><span>Executado</span><b>${pct}${pctEx && pctEx.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : ''}</b></div>
       <div><span>Valor medido</span><b>${fmt(servico ? servico.valorAcum : 0)}</b></div>
     </div>
-    <div class="table-responsive">
+    <div class="table-wrap med-history-wrap">
       <table class="med-history-table">
         <thead><tr><th>Data</th><th>Qtd. atual</th><th>Acum.</th><th>Valor</th><th>Equipe</th><th>Aprovação</th><th>Pagamento</th><th>Evidências</th><th>Obs.</th><th>Ações</th></tr></thead>
         <tbody>${lista.length ? lista.map(m => {
     const photos = Array.isArray(m.photos) ? m.photos.filter(Boolean) : (m.photoUrl ? [m.photoUrl] : []);
     const aprovMed = window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada';
     return `<tr>
-            <td>${medicaoEsc(fmtDate(m.semana || m.data))}${m.serviceIdReview ? '<br><span class="med-tag" title="Ligada a este serviço por aproximação">vínculo a revisar</span>' : ''}</td>
-            <td class="num">${m.qreal || 0}</td>
-            <td class="num">${m.qacum || ((parseFloat(m.qant) || 0) + (parseFloat(m.qreal) || 0))}</td>
-            <td class="num">${fmt(m.vtotal || 0)}</td>
-            <td>${medicaoEsc(m.equipe || '—')}</td>
-            <td>${medicaoEsc(window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada')}</td>
-            <td>${medicaoEsc(m.pgtoStatus || 'Pendente')}</td>
-            <td>${photos.length
+            <td data-label="Data">${medicaoEsc(fmtDate(m.semana || m.data))}${m.serviceIdReview ? '<br><span class="med-tag" title="Ligada a este serviço por aproximação">vínculo a revisar</span>' : ''}</td>
+            <td class="num" data-label="Qtd. atual">${m.qreal || 0}</td>
+            <td class="num" data-label="Acum.">${m.qacum || ((parseFloat(m.qant) || 0) + (parseFloat(m.qreal) || 0))}</td>
+            <td class="num" data-label="Valor">${fmt(m.vtotal || 0)}</td>
+            <td data-label="Equipe">${medicaoEsc(m.equipe || '—')}</td>
+            <td data-label="Aprovação">${medicaoEsc(window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada')}</td>
+            <td data-label="Pagamento">${medicaoEsc(m.pgtoStatus || 'Pendente')}</td>
+            <td data-label="Evidências">${photos.length
         ? `<div class="med-history-photos">
             ${photos.slice(0, 3).map((u, i) => {
               const legenda = medicaoPhotoCaption(m, i, photos.length);
@@ -5344,8 +5344,8 @@ function openMedicaoHistorico(key) {
             ${photos.length > 3 ? `<button type="button" class="med-history-photo-more" onclick="openMedicaoFotos(${m._idx})" title="Ver todas as fotos">+${photos.length - 3}</button>` : ''}
           </div>`
         : '—'}</td>
-            <td>${medicaoEsc(m.obs || '—')}</td>
-            <td><div class="med-actions">
+            <td data-label="Obs.">${medicaoEsc(m.obs || '—')}</td>
+            <td data-label="Ações"><div class="med-actions">
               ${aprovMed !== 'Aprovada' ? `<button class="btn btn-secondary btn-sm" onclick="setMedicaoAprovacao(${m._idx},'Aprovada')">Aprovar</button>` : ''}
               ${aprovMed !== 'Rejeitada' ? `<button class="btn btn-secondary btn-sm" onclick="setMedicaoAprovacao(${m._idx},'Rejeitada')">Rejeitar</button>` : ''}
               ${m.serviceIdReview ? `<button class="btn btn-secondary btn-sm" onclick="confirmMedicaoVinculo(${m._idx})">Confirmar vínculo</button>` : ''}

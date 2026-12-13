@@ -154,8 +154,8 @@ describe('renderMedicao — visão Canteiro com teto de 100%', () => {
   it('(e) visão Financeiro mantém o valor real em R$ (sem teto no dinheiro)', () => {
     const { tbody } = renderizar({ view: 'financeiro' });
     const linhas = tbody.split('<tr class="med-row">').slice(1).map((row) => {
-      const desc = (row.match(/<td><b>([^<]*)<\/b>/) || [])[1] || '';
-      const valores = [...row.matchAll(/<td class="num">([^<]*)<\/td>/g)].map((m) => m[1]);
+      const desc = (row.match(/<td[^>]*><b>([^<]*)<\/b>/) || [])[1] || '';
+      const valores = [...row.matchAll(/<td class="num"[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]);
       return { desc, valores };
     });
     expect(linhas.find((l) => l.desc === 'Muro Abreu').valores[0]).toBe(fmt(2000));

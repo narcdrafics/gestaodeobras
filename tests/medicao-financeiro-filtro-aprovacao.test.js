@@ -49,8 +49,8 @@ function baseDB() {
 // valores[] são os <td class="num"> na ordem: Valor medido, Aprovado, Pago, A pagar.
 function linhasFinanceiro(tbody) {
   return tbody.split('<tr class="med-row">').slice(1).map((row) => {
-    const desc = (row.match(/<td><b>([^<]*)<\/b>/) || [])[1] || '';
-    const valores = [...row.matchAll(/<td class="num">([^<]*)<\/td>/g)].map((m) => m[1]);
+    const desc = (row.match(/<td[^>]*><b>([^<]*)<\/b>/) || [])[1] || '';
+    const valores = [...row.matchAll(/<td class="num"[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]);
     return { desc, valores };
   });
 }

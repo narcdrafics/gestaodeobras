@@ -81,11 +81,15 @@ describe('tabelas no celular — padrão de scroll horizontal', () => {
     expect(css).toMatch(/\.trabalhadores-page\s+\.trb-table-wrap\s+thead\s*\{\s*display:\s*table-header-group/);
   });
 
-  it('aprovações e medição rolam na horizontal (.table-responsive, sem virar cards)', () => {
+  it('aprovações e medição viraram cards (pacote 2 da auditoria UX); .table-responsive segue p/ orçamento/presença', () => {
     expect(css).toMatch(/\.table-responsive\s*\{[^}]*overflow-x:\s*auto/);
     expect(css).toMatch(/\.table-responsive\s+table\s*\{\s*min-width:\s*720px/);
     // As regras de cards miram só .table-wrap; .table-responsive não entra nelas.
     expect(css).not.toMatch(/\.table-responsive[^{]*\{[^}]*display:\s*block/);
+    const med = read('public/pages/medicao.html');
+    const ap = read('public/pages/aprovacoes.html');
+    expect(med).toContain('table-wrap med-table-wrap');
+    expect(ap).toContain('table-wrap ap-table-wrap');
   });
 
   it('toda tabela vive num wrapper com scroll horizontal', () => {

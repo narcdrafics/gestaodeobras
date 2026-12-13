@@ -3997,3 +3997,39 @@ body.rel-page-active .suporte-float { display: none !important; }
   }
   .tarefas-page .tar-table-wrap .tarefa-acoes { flex-wrap: wrap; }
 }
+
+/* Medicoes e Aprovacoes no celular: cards (auditoria UX 13/12/2026,
+   pacote 2). As duas tabelas rolavam na horizontal por acidente do
+   .table-responsive generico; agora usam o padrao de cards das outras
+   paginas claras (wrapper .table-wrap + data-label nas celulas, regras
+   globais RESPONSIVE CARDS em max-width: 768px). No desktop o wrapper
+   nao ganha moldura propria (a tabela ja vive dentro de um .ux-card),
+   entao a aparencia nao muda. */
+.med-panel .med-table-wrap,
+.med-history .med-history-wrap { border: 0; border-radius: 0; background: transparent; }
+@media (max-width: 768px) {
+  .medicao-page .med-table-wrap,
+  .medicao-page .med-history-wrap,
+  .aprovacoes-page .ap-table-wrap {
+    overflow-x: visible; background: transparent; border: 0;
+    border-radius: 0; padding: 12px;
+  }
+  /* Sem o reset, o card teria a largura da tabela (780px em Aprovacoes). */
+  .medicao-page .med-table-wrap table,
+  .medicao-page .med-history-wrap table,
+  .aprovacoes-page .ap-table-wrap table { min-width: 0; }
+  .medicao-page .med-table-wrap tr,
+  .medicao-page .med-history-wrap tr,
+  .aprovacoes-page .ap-table-wrap tr { margin-bottom: 12px; }
+  .medicao-page .med-table-wrap td,
+  .medicao-page .med-history-wrap td,
+  .aprovacoes-page .ap-table-wrap td { min-height: 0; padding: 10px 14px; }
+  .medicao-page .med-table-wrap td[data-label="Serviço"] b,
+  .aprovacoes-page .ap-table-wrap td[data-label="Descrição"] { font-size: 13px; color: var(--ux-ink); }
+  .medicao-page .med-progress { min-width: 0; flex: 1 1 auto; }
+  .medicao-page .med-actions { flex-wrap: wrap; justify-content: flex-end; }
+  /* Alvo de toque decente nas acoes do card (aprovar/recusar/editar). */
+  .medicao-page .med-table-wrap .btn,
+  .medicao-page .med-history-wrap .btn,
+  .aprovacoes-page .ap-table-wrap .btn { min-height: 40px; }
+}
