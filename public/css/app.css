@@ -4150,17 +4150,28 @@ body.tema-escuro .ux-light-page .form-hint { color: var(--ux-muted); }
 
 /* Seletor de tema do usuario na sidebar (secao Acesso, acima de Sair).
    Visivel tambem no mobile — o seletor antigo do tenant sumia <=768px. */
-.tema-usuario { padding: 4px 12px 10px; }
-.tema-usuario-label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sb-text); margin-bottom: 8px; }
-.tema-usuario-opcoes { display: flex; gap: 4px; background: var(--bg3); border: 1px solid var(--border); border-radius: 9px; padding: 3px; }
+/* Margem igual a dos .nav-item (12px) para o grupo alinhar com os itens
+   da sidebar; o rotulo ganha o padding interno do nav-item (12px) para o
+   icone alinhar com os icones de navegacao. */
+.tema-usuario { margin: 2px 12px; padding: 4px 0 10px; max-width: 100%; min-width: 0; }
+.tema-usuario-label { display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 12px; font-weight: 600; color: var(--sb-text); margin-bottom: 8px; }
+.tema-usuario-label .ico { width: 26px; height: 26px; min-width: 26px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 19px; }
+.tema-usuario-opcoes { display: flex; gap: 4px; max-width: 100%; min-width: 0; background: var(--bg3); border: 1px solid var(--border); border-radius: 9px; padding: 3px; }
 .tema-usuario-opcoes button {
-  flex: 1; height: 34px; border: 0; border-radius: 7px; background: transparent;
-  color: var(--sb-text); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+  /* min-width: 0 e essencial: sem ele o min-width automatico do item flex
+     impede o botao de encolher abaixo do conteudo ("Automatico") e o grupo
+     estoura a largura da sidebar, cortando o primeiro botao a esquerda. */
+  flex: 1 1 0; min-width: 0; height: 34px; padding: 0 2px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--sb-text); font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; font-family: inherit;
 }
 .tema-usuario-opcoes button:hover { color: var(--text); }
 .tema-usuario-opcoes button.is-active { background: var(--accent); color: #fff; }
 @media (max-width: 768px) {
   .tema-usuario-opcoes button { min-height: 40px; }
+}
+/* Sidebar recolhida (so icones): o seletor some como as secoes/rotulos. */
+@media (min-width: 769px) {
+  .sidebar.collapsed .tema-usuario { display: none; }
 }
 
 /* Tema escuro do usuario: casca acompanha o conteudo (header era claro
