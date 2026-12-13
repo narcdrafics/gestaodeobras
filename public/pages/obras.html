@@ -18,6 +18,11 @@
     <div class="or-tabs" id="obras-tabs"></div>
     <div class="or-tools">
       <input type="text" class="or-input" id="obras-filtro-nome" placeholder="Filtrar por nome" oninput="renderObras()" aria-label="Filtrar por nome">
+      <button type="button" id="obras-filtros-btn" class="ux-filtros-btn" onclick="toggleFiltrosRecolhiveis('obras-filtros-painel','obras-filtros-btn')" aria-expanded="false" aria-controls="obras-filtros-painel">
+        <span class="material-symbols-outlined md-16">tune</span> Filtros
+        <span id="obras-filtros-count" class="ux-filtros-count" hidden>0</span>
+      </button>
+      <div class="ux-filtros-painel" id="obras-filtros-painel">
       <select class="or-select" id="obras-filtro-cidade" onchange="renderObras()" aria-label="Filtrar por cidade"><option value="">Cidade</option></select>
       <select class="or-select" id="obras-filtro-responsavel" onchange="renderObras()" aria-label="Filtrar por responsável"><option value="">Responsável</option></select>
       <select class="or-select" id="obras-filtro-prazo" onchange="renderObras()" aria-label="Filtrar por prazo">
@@ -26,10 +31,12 @@
         <option value="30dias">Próximas (30 dias)</option>
         <option value="sem">Sem prazo</option>
       </select>
+      </div>
       <div class="or-view-toggle" role="group" aria-label="Visualização das obras">
         <button type="button" id="obras-view-grid" class="or-view-btn is-active" onclick="setObrasView('grid')" title="Cards"><span class="material-symbols-outlined">grid_view</span></button>
         <button type="button" id="obras-view-list" class="or-view-btn" onclick="setObrasView('list')" title="Tabela"><span class="material-symbols-outlined">list</span></button>
       </div>
+      <div class="ux-filtros-ativos" id="obras-filtros-ativos"></div>
     </div>
   </section>
 

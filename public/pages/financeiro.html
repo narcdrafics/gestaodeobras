@@ -7,6 +7,11 @@
     </div>
 
     <div class="fin-period-controls">
+      <button type="button" id="fin-periodo-btn" class="ux-filtros-btn" onclick="toggleFiltrosRecolhiveis('fin-periodo-painel','fin-periodo-btn')" aria-expanded="false" aria-controls="fin-periodo-painel">
+        <span class="material-symbols-outlined md-16">tune</span> Período
+        <span id="fin-periodo-count" class="ux-filtros-count" hidden>0</span>
+      </button>
+      <div class="ux-filtros-painel" id="fin-periodo-painel">
       <select id="fin-view-type" class="form-control fin-select" onchange="toggleFinCustomDates()" aria-label="Tipo de período">
         <option value="mes">Este Mês</option>
         <option value="custom">Personalizado</option>
@@ -28,6 +33,8 @@
       <div class="fin-standard-dates">
         <select id="fin-year" class="form-control fin-select" onchange="renderFinanceiro()" aria-label="Ano"></select>
       </div>
+      </div>
+      <div class="ux-filtros-ativos" id="fin-periodo-ativos"></div>
     </div>
 
     <div class="ux-heading-actions fin-heading-actions">
@@ -57,27 +64,34 @@
         <p>Consolidação real de lançamentos, presença, medições e almoços.</p>
       </div>
       <div class="ux-card-tools fin-table-tools">
-        <div class="fin-seg" role="group" aria-label="Agrupar por">
-          <button type="button" id="fin-group-tipo" class="active" onclick="setFinGroup('tipo')">Por tipo</button>
-          <button type="button" id="fin-group-obra" onclick="setFinGroup('obra')">Por obra</button>
-        </div>
         <input class="search-input" id="fin-busca" placeholder="Obra, descrição, beneficiário..." oninput="filterFinanceiro()">
-        <select id="fin-status-filter" class="form-control" onchange="filterFinanceiro()" aria-label="Filtrar por status">
-          <option value="">Todos os status</option>
-          <option value="pago">Pago</option>
-          <option value="a-pagar">A pagar</option>
-          <option value="parcial">Parcial</option>
-          <option value="atrasado">Atrasado</option>
-        </select>
-        <label class="fin-page-size">
-          Exibir
-          <select id="fin-page-size" class="form-control" onchange="setFinPageSize(this.value)" aria-label="Linhas por página">
-            <option value="25">25 linhas</option>
-            <option value="50">50 linhas</option>
-            <option value="100">100 linhas</option>
-            <option value="0">Todas</option>
+        <button type="button" id="fin-filtros-btn" class="ux-filtros-btn" onclick="toggleFiltrosRecolhiveis('fin-filtros-painel','fin-filtros-btn')" aria-expanded="false" aria-controls="fin-filtros-painel">
+          <span class="material-symbols-outlined md-16">tune</span> Filtros
+          <span id="fin-filtros-count" class="ux-filtros-count" hidden>0</span>
+        </button>
+        <div class="ux-filtros-painel" id="fin-filtros-painel">
+          <div class="fin-seg" role="group" aria-label="Agrupar por">
+            <button type="button" id="fin-group-tipo" class="active" onclick="setFinGroup('tipo')">Por tipo</button>
+            <button type="button" id="fin-group-obra" onclick="setFinGroup('obra')">Por obra</button>
+          </div>
+          <select id="fin-status-filter" class="form-control" onchange="filterFinanceiro()" aria-label="Filtrar por status">
+            <option value="">Todos os status</option>
+            <option value="pago">Pago</option>
+            <option value="a-pagar">A pagar</option>
+            <option value="parcial">Parcial</option>
+            <option value="atrasado">Atrasado</option>
           </select>
-        </label>
+          <label class="fin-page-size">
+            Exibir
+            <select id="fin-page-size" class="form-control" onchange="setFinPageSize(this.value)" aria-label="Linhas por página">
+              <option value="25">25 linhas</option>
+              <option value="50">50 linhas</option>
+              <option value="100">100 linhas</option>
+              <option value="0">Todas</option>
+            </select>
+          </label>
+        </div>
+        <div class="ux-filtros-ativos" id="fin-filtros-ativos"></div>
       </div>
     </div>
     <div class="table-wrap fin-table-wrap">
