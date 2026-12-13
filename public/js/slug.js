@@ -119,7 +119,7 @@
   /**
    * Escritas da criação da conta, em um único update multi-path (tudo ou nada):
    *  - tenants/<slug>         -> o que o painel do Master lista
-   *  - tenants_public/<slug>  -> leitura pública do tema antes do login (também reserva o slug)
+   *  - tenants_public/<slug>  -> leitura pública da identidade antes do login (também reserva o slug)
    *  - users/<email>          -> passaporte global (origem: self_signup)
    * Os valores de plano/limites/status seguem exatamente o que as regras do banco exigem na criação.
    */
@@ -145,7 +145,6 @@
       config: {
         nomeEmpresa,
         slug,
-        esquemaCores: 'emerald',
         limiteObras: 1,
         limiteUsuarios: 1,
         limiteTrabalhadores: 9999
@@ -154,8 +153,7 @@
     updates[`tenants_public/${slug}`] = {
       slug,
       tenantId: slug,
-      nomeEmpresa,
-      esquemaCores: 'emerald'
+      nomeEmpresa
     };
     updates[`users/${sanitizedEmail}`] = {
       uid: p.uid,

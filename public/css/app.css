@@ -29,7 +29,8 @@
   --muted2: #444444;
   /* Laranja unico da marca (pacote 5): o safety da landing. Hover/fundo
      suave/borda derivam daqui; --orange/--gold abaixo sao aviso semantico
-     (ambar), nao marca. Temas de cor do tenant sobrescrevem --accent. */
+     (ambar), nao marca. Sem paleta por empresa (decisao do Tony,
+     13/12/2026): --accent e sempre a marca; so claro/escuro varia. */
   --brand: #F26B1D;
   --brand-dark: #D9560C;
   --brand-pale: #FFE2CF;
@@ -47,31 +48,6 @@
   
   --sb-bg: #0D0D0D;
   --sb-text: #9A9A9A;
-  --sb-active-bg: rgba(var(--brand-rgb), 0.1);
-}
-
-:root[data-theme="indigo"] {
-  --accent: #4A9EFF;
-  --accent-hover: #3B82F6;
-  --sb-active-bg: rgba(74, 158, 255, 0.1);
-}
-
-:root[data-theme="amber"] {
-  --accent: #FFB347;
-  --accent-hover: #F59E0B;
-  --sb-active-bg: rgba(255, 179, 71, 0.1);
-}
-
-:root[data-theme="emerald"] {
-  --accent: #10b981;
-  --accent-hover: #059669;
-  --sb-active-bg: rgba(16, 185, 129, 0.1);
-}
-
-/* Override to use landing page orange as default */
-:root[data-schema="1"] {
-  --accent: var(--brand);
-  --accent-hover: var(--brand-dark);
   --sb-active-bg: rgba(var(--brand-rgb), 0.1);
 }
 
@@ -222,38 +198,12 @@ h4 { font-size: 1.1rem; }
   background: var(--accent-hover);
 }
 
-.theme-switcher-app {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 4px 12px;
-  background: var(--bg3);
-  border-radius: 20px;
-  border: 1px solid var(--border);
-}
-
-.theme-btn {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  transition: transform 0.2s, border-color 0.2s;
-}
-.theme-btn:hover { transform: scale(1.3); }
-.theme-btn.active { border: 1px solid var(--text); }
-.theme-btn.indigo { background: #6366f1; }
-.theme-btn.amber { background: #f59e0b; }
-.theme-btn.emerald { background: #10b981; }
-
 @media(max-width: 1024px) {
   .header-date { display: none !important; }
   #brand-container .app-brand-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 }
 
 @media(max-width: 768px) {
-  .theme-switcher-app { display: none; }
   #brand-container .app-brand-name { display: none; } /* No mobile deixa só o ícone */
 }
 .header-logo { max-height: 32px; max-width: 150px; object-fit: contain; }

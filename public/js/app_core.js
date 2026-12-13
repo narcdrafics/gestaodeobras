@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213014';
+const HTML_CACHE_VERSION = '20261213015';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -5931,7 +5931,6 @@ function renderAdmin() {
   if (DB.config) {
     const cfg = DB.config;
     safeSetValue('cfg-empresa', cfg.nomeEmpresa || '');
-    safeSetValue('cfg-esquema', cfg.esquemaCores || 'emerald');
     safeSetValue('cfg-tema', cfg.tema || 'dark');
     safeSetValue('cfg-slug', cfg.slug || '');
     safeSetValue('cfg-logo-url', cfg.logoUrl || '');
@@ -6965,12 +6964,13 @@ async function saveMasterTenant() {
       if (key !== slugVal) updates[`tenants_public/${key}`] = null;
     }
 
+    // Paleta aposentada: nao carrega esquemaCores antigo do no publico.
+    const { esquemaCores: _paletaAposentada, ...publicSemPaleta } = publicData || {};
     updates[`tenants_public/${slugVal}`] = {
-      ...(publicData || {}),
+      ...publicSemPaleta,
       slug: slugVal,
       tenantId: tid,
       nomeEmpresa: nome,
-      esquemaCores: (publicData && publicData.esquemaCores) || tConfig.esquemaCores || 'emerald',
       logoUrl: (publicData && publicData.logoUrl) || tConfig.logoUrl || ''
     };
 
@@ -7141,7 +7141,6 @@ async function deleteGlobalUser(uid, email, tid) {
 function saveConfig() {
   if (typeof window.requireFeature === 'function' && !window.requireFeature('relatorio.marca')) return;
   const emp = document.getElementById('cfg-empresa').value;
-  const esquemaCores = document.getElementById('cfg-esquema').value;
   const tema = document.getElementById('cfg-tema').value;
   const slug = document.getElementById('cfg-slug').value.trim().toLowerCase();
   const logoUrl = document.getElementById('cfg-logo-url').value;
@@ -7151,7 +7150,7 @@ function saveConfig() {
   if (!DB.config) DB.config = {};
 
   DB.config.nomeEmpresa = emp;
-  DB.config.esquemaCores = esquemaCores;
+  delete DB.config.esquemaCores; // paleta aposentada: nunca regravar
   DB.config.tema = tema;
   DB.config.slug = slug;
   DB.config.logoUrl = logoUrl;
@@ -9980,7 +9979,6 @@ async function saveNewTenant() {
       config: {
         nomeEmpresa: nome,
         slug: slugVal,
-        esquemaCores: 'emerald',
         limiteObras: lobras,
         limiteUsuarios: lusr,
         limiteTrabalhadores: 9999
@@ -10003,8 +10001,7 @@ async function saveNewTenant() {
     await firebase.database().ref(`tenants_public/${slugVal}`).set({
       slug: slugVal,
       tenantId: slugVal,
-      nomeEmpresa: nome,
-      esquemaCores: 'emerald'
+      nomeEmpresa: nome
     });
 
     toast('Empresa criada! O dono já pode logar com seu e-mail.');

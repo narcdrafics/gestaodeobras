@@ -50,7 +50,6 @@ async function migrar() {
       slug,
       tenantId: tid,
       nomeEmpresa: tenant?.config?.nomeEmpresa || tenant?.nomeEmpresa || 'Obra Real',
-      esquemaCores: tenant?.config?.esquemaCores || 'emerald',
       logoUrl: tenant?.config?.logoUrl || ''
     };
 

@@ -16,7 +16,6 @@ window.APP_WHATSAPP_BOT = ["5598", "98526", "2006"].join("");
 const staticDB = {
   config: {
     nomeEmpresa: 'ObraReal',
-    esquemaCores: 'emerald',
     // Marca d'água: o texto é sempre o nome da empresa (white-label).
     marcaDaguaApp: false,
     marcaDaguaRelatorios: false,
@@ -90,6 +89,9 @@ let _permissionRetryDone = false;
 function ensureSchema(db) {
   const safe = db && typeof db === 'object' ? db : {};
   safe.config = safe.config || JSON.parse(JSON.stringify(staticDB.config));
+  // Paleta de cores por empresa aposentada (13/12/2026): valor salvo antigo
+  // e ignorado e nunca regravado (carga e persistencia passam por aqui).
+  delete safe.config.esquemaCores;
   safe.usuarios = Array.isArray(safe.usuarios) ? safe.usuarios : [];
   safe.obras = Array.isArray(safe.obras) ? safe.obras : [];
   safe.trabalhadores = Array.isArray(safe.trabalhadores) ? safe.trabalhadores : [];
@@ -829,24 +831,21 @@ function loadTheme(externalCfg) {
   if (cfg) {
     const root = document.documentElement;
 
-    // 1. Aplica cores principais via paleta pré-definida
-    if (typeof setAppTheme === 'function' && cfg.esquemaCores) {
-       setAppTheme(cfg.esquemaCores);
-    } else {
-       root.setAttribute('data-theme', cfg.esquemaCores || 'emerald');
-    }
+    // Sem paleta por empresa: --accent e sempre a marca (--brand no CSS).
+    // Remove atributo de paleta que uma versao antiga tenha deixado no DOM.
+    root.removeAttribute('data-theme');
 
-    // 2. Aplica Tema (Light/Dark): a escolha do usuario manda; sem
+    // 1. Aplica Tema (Light/Dark): a escolha do usuario manda; sem
     // escolha, vale o padrao da empresa (cfg.tema) como antes.
     _ouvirTemaSistema();
     aplicarTemaEfetivo(resolverTemaEfetivo(temaPreferidoUsuario()), cfg.tema);
 
-    // 3. Aplica Nome da Empresa
+    // 2. Aplica Nome da Empresa
     document.querySelectorAll('.app-brand-name').forEach(el => {
       el.textContent = cfg.nomeEmpresa || 'ObraReal';
     });
 
-    // 4. Aplica Logo ou Fallback
+    // 3. Aplica Logo ou Fallback
     const container = document.getElementById('brand-container');
     if (container) {
       if (cfg.logoUrl) {
@@ -1841,7 +1840,6 @@ async function updateSubdomainSlug() {
       slug: newSlug,
       tenantId: tenantId,
       nomeEmpresa: DB.config?.nomeEmpresa || 'ObraReal',
-      esquemaCores: DB.config?.esquemaCores || 'emerald',
       logoUrl: DB.config?.logoUrl || ''
     };
 
