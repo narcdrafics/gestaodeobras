@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213016';
+const HTML_CACHE_VERSION = '20261213017';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -4145,7 +4145,7 @@ function finBuildUnits(entries) {
       groupKey,
       label: finState.groupBy === 'obra'
         ? `<span class="material-symbols-outlined md-16" style="vertical-align:middle;">construction</span> ${finText(finObraName(rawKey))}`
-        : `${finCategoryMeta(rawKey).icon} ${finCategoryMeta(rawKey).label}`,
+        : `<span class="material-symbols-outlined md-16" style="vertical-align:middle;">${finCategoryMeta(rawKey).icon}</span> ${finCategoryMeta(rawKey).label}`,
       entries: groupEntries,
       total: groupEntries.reduce((a, e) => a + (Number(e.valor) || 0), 0),
       aPagar: groupEntries.reduce((a, e) => a + (Number(e.pendente) || 0), 0)
