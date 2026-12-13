@@ -1,4 +1,4 @@
-// Redesign da página Obras: KPIs, abas, filtros, cards e importação de planilha.
+// Redesign da página Obras: KPIs, abas, filtros e cards. Sem importação de planilha (removida a pedido do Tony em 13/12/2026).
 // Garante também que editar/excluir continuam usando o índice original de DB.obras.
 import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
@@ -46,8 +46,8 @@ function makeTela(db, filtros = {}, limite = 10) {
     'getPlanLimits', 'getTodayBR', 'persistDB', 'toast', 'codigosObraSimples',
     'renderDashboard', 'console',
     `${fonteObras}\nreturn {
-      renderObras, setObrasTab, setObrasView, importarPlanilhaObras,
-      processarPlanilhaObras, parseObrasCSV, obrasKpis, obrasFiltradasParaTela,
+      renderObras, setObrasTab, setObrasView,
+      obrasKpis, obrasFiltradasParaTela,
       cidadeDaObra, progressoObra, financeiroObra, compactarBRL
     };`
   );
@@ -88,9 +88,12 @@ function dbExemplo() {
 
 describe('redesign da página Obras', () => {
   it('HTML traz cabeçalho, KPIs, abas, filtros, grid e tabela preservada', () => {
-    expect(html).toContain('Importar planilha');
-    expect(html).toContain('onclick="importarPlanilhaObras()"');
-    expect(html).toContain('id="obras-csv-input"');
+    expect(html).not.toContain('Importar planilha');
+    expect(html).not.toContain('importarPlanilhaObras');
+    expect(html).not.toContain('obras-csv-input');
+    expect(app).not.toContain('importarPlanilhaObras');
+    expect(app).not.toContain('processarPlanilhaObras');
+    expect(app).not.toContain('parseObrasCSV');
     expect(html).toContain('onclick="openModal(\'modal-obra\')"');
     expect(html).toContain('id="obras-summary"');
     expect(html).toContain('id="obras-tabs"');
@@ -184,7 +187,7 @@ describe('redesign da página Obras', () => {
       'obras-view-grid': { classList: { toggle: vi.fn() } },
       'obras-view-list': { classList: { toggle: vi.fn() } }
     };
-    const src = fonteObras.slice(fonteObras.indexOf('function setObrasView'), fonteObras.indexOf('/** CSV com cabeçalho'));
+    const src = fonteObras.slice(fonteObras.indexOf('function setObrasView'), fonteObras.indexOf('window.renderObras'));
     const setObrasView = new Function('document', `${src}\nreturn setObrasView;`)({ getElementById: id => els[id] || null });
     setObrasView('list');
     expect(els['obras-grid'].hidden).toBe(true);
@@ -194,62 +197,4 @@ describe('redesign da página Obras', () => {
     expect(els['obras-list'].hidden).toBe(true);
   });
 
-  it('parseObrasCSV aceita ;, aspas, acentos e Orçamento previsto', () => {
-    const { api } = makeTela(dbExemplo());
-    const csv = [
-      'Código;Nome;Endereço;Status;Prazo;Orçamento previsto;Mestre',
-      'OB9;"Ala, Nova";"Rua A, 10, Belo Horizonte, MG";Em andamento;2026-12-31;"1.250,00";João',
-      'OB10;Sem dados;;;;;'
-    ].join('\n');
-    const registros = api.parseObrasCSV('\uFEFF' + csv);
-    expect(registros).toHaveLength(2);
-    expect(registros[0]).toMatchObject({
-      cod: 'OB9', nome: 'Ala, Nova', status: 'Em andamento',
-      prazo: '2026-12-31', orc: 1250, mestre: 'João'
-    });
-    expect(api.cidadeDaObra(registros[0])).toBe('Belo Horizonte, MG');
-    expect(registros[1]).toMatchObject({ cod: 'OB10', nome: 'Sem dados', status: 'Planejada', orc: 0 });
-  });
-
-  it('importarPlanilhaObras abre o seletor de arquivo', () => {
-    const { api, campos } = makeTela(dbExemplo(), { 'obras-csv-input': 'arquivo-antigo.csv' });
-    const picker = campos['obras-csv-input'];
-    api.importarPlanilhaObras();
-    expect(picker.click).toHaveBeenCalledTimes(1);
-    expect(picker.value).toBe('');
-  });
-
-  it('processarPlanilhaObras ignora duplicados e respeita o limite do plano', async () => {
-    const db = dbExemplo();
-    const picker = { value: 'arquivo.csv', click: vi.fn() };
-    const { api, persistDB, toast, renderDashboard, campos } = makeTela(db, { 'obras-csv-input': picker }, 4);
-    campos['obras-csv-input'].files = [{
-      text: async () => [
-        'codigo,nome,status,orcamento',
-        'OB001,Duplicada,Planejada,100',
-        'OB004,Novo ponto,Em andamento,"2.200,00"',
-        'OB005,Fora do plano,Planejada,300'
-      ].join('\n')
-    }];
-
-    await api.processarPlanilhaObras(campos['obras-csv-input']);
-
-    expect(db.obras.map(o => o.cod)).toEqual(['OB001', 'OB002', 'OB003', 'OB004']);
-    expect(db.obras[3]).toMatchObject({ cod: 'OB004', nome: 'Novo ponto', status: 'Em andamento', orc: 2200 });
-    expect(persistDB).toHaveBeenCalledTimes(1);
-    expect(renderDashboard).toHaveBeenCalledTimes(1);
-    expect(toast).toHaveBeenCalledWith(expect.stringContaining('1 obra(s) importada(s)'), 'success');
-    expect(toast).toHaveBeenCalledWith(expect.stringContaining('limite de 4 obras atingido'), 'success');
-    expect(campos['obras-csv-input'].value).toBe('');
-  });
-
-  it('sem arquivo válido, a importação não altera o banco', async () => {
-    const db = dbExemplo();
-    const { api, persistDB, toast } = makeTela(db);
-    await api.processarPlanilhaObras({ files: [] });
-    await api.processarPlanilhaObras({ files: [{ text: async () => 'codigo,nome\n' }] });
-    expect(db.obras).toHaveLength(3);
-    expect(persistDB).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith(expect.stringContaining('Nenhuma obra válida'), 'error');
-  });
 });
