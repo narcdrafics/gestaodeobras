@@ -3997,3 +3997,76 @@ body.rel-page-active .suporte-float { display: none !important; }
   }
   .tarefas-page .tar-table-wrap .tarefa-acoes { flex-wrap: wrap; }
 }
+
+/* Filtros recolhiveis no mobile (pacote 2 da auditoria de UX, 13/12/2026):
+   mesmo padrao da barra de Tarefas, generalizado para Financeiro,
+   Presenca, Medicoes e Obras. Desktop: painel display:contents, botao e
+   etiquetas ocultos, tudo visivel como antes. Celular (<=768px): busca/
+   filtro principal visiveis, demais seletores atras do botao Filtros com
+   contador de ativos e etiquetas removiveis. Variaveis com fallback
+   porque Obras nao define --ux-*. */
+.ux-filtros-painel { display: contents; }
+.ux-filtros-btn { display: none; }
+.ux-filtros-ativos { display: none; }
+/* Financeiro: no desktop o agrupar volta para a frente da busca (ordem
+   original), mesmo morando dentro do painel recolhivel. */
+@media (min-width: 769px) {
+  .financeiro-page .fin-table-tools .fin-seg { order: -1; }
+}
+@media (max-width: 768px) {
+  .ux-filtros-btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 38px;
+    padding: 0 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--ux-line, #E2E8F0); background: #fff;
+    color: var(--ux-ink, #0E1014); font-size: 13px; font-weight: 700;
+    white-space: nowrap; font-family: inherit;
+  }
+  .ux-filtros-count {
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+    background: var(--ux-safety, #F26B1D); color: #fff; font-size: 11px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .ux-filtros-count[hidden] { display: none; }
+  .ux-filtros-painel { display: none; flex-basis: 100%; }
+  .ux-filtros-painel.aberto {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  }
+  .ux-filtros-painel .form-control,
+  .ux-filtros-painel .ux-select,
+  .ux-filtros-painel .or-select { width: 100%; min-width: 0; }
+  .ux-filtros-ativos { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+  .ux-filtros-ativos:empty { display: none; }
+  .ux-filtro-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 6px 4px 10px; border-radius: 999px;
+    background: #FFF4EC; border: 1px solid #FBD9C2;
+    color: var(--ux-ink, #0E1014); font-size: 11px; font-weight: 700;
+  }
+  .ux-filtro-tag-x {
+    width: 18px; height: 18px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--ux-safety-dark, #C2410C);
+    font-size: 14px; line-height: 1; cursor: pointer; padding: 0;
+  }
+  /* Financeiro: periodo recolhe no cabecalho; busca + Filtros na tabela. */
+  .fin-period-controls { flex: 1 1 100%; }
+  #fin-periodo-painel .fin-custom-dates { grid-column: 1 / -1; flex-wrap: wrap; }
+  .financeiro-page .fin-table-tools { flex: 1 1 100%; }
+  .financeiro-page .fin-table-tools .search-input { flex: 1 1 auto; width: auto; min-width: 0; }
+  #fin-filtros-painel .fin-seg { grid-column: 1 / -1; }
+  #fin-filtros-painel .fin-seg button { flex: 1 1 auto; }
+  #fin-filtros-painel .fin-page-size { width: 100%; }
+  #fin-filtros-painel .fin-page-size .form-control { flex: 1 1 auto; }
+  /* Presenca: registros com busca + Filtros na mesma linha (o quadro
+     semanal mantem o seletor de obra visivel, e um so). */
+  .presenca-page .table-toolbar .toolbar-right.pres-filtros-tools {
+    flex-direction: row; flex-wrap: wrap; align-items: center;
+  }
+  .presenca-page .table-toolbar .toolbar-right.pres-filtros-tools .search-input {
+    flex: 1 1 auto; width: auto; min-width: 0;
+  }
+  /* Medicoes: obra visivel ao lado do botao Filtros. */
+  .medicao-page .ux-tools #med-filter-obra { flex: 1 1 auto; width: auto; min-width: 0; }
+  /* Obras: busca + Filtros + alternar visualizacao na mesma linha. */
+  .or-tools { flex: 1 1 100%; }
+  .or-tools .or-input { flex: 1 1 auto; width: auto; min-width: 0; }
+}

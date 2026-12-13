@@ -21,6 +21,11 @@
     </div>
     <div class="ux-tools" style="padding:16px 18px;">
       <select class="ux-select" id="med-filter-obra" onchange="renderMedicao()" aria-label="Filtrar por obra"></select>
+      <button type="button" id="med-filtros-btn" class="ux-filtros-btn" onclick="toggleFiltrosRecolhiveis('med-filtros-painel','med-filtros-btn')" aria-expanded="false" aria-controls="med-filtros-painel">
+        <span class="material-symbols-outlined md-16">tune</span> Filtros
+        <span id="med-filtros-count" class="ux-filtros-count" hidden>0</span>
+      </button>
+      <div class="ux-filtros-painel" id="med-filtros-painel">
       <select class="ux-select" id="med-filter-etapa" onchange="renderMedicao()" aria-label="Filtrar por etapa"></select>
       <select class="ux-select" id="med-filter-aprovacao" onchange="renderMedicao()" aria-label="Filtrar por aprovação">
         <option value="">Todas as aprovações</option>
@@ -30,6 +35,8 @@
       </select>
       <input type="date" class="form-control" id="med-filter-ini" onchange="renderMedicao()" aria-label="Data inicial">
       <input type="date" class="form-control" id="med-filter-fim" onchange="renderMedicao()" aria-label="Data final">
+      </div>
+      <div class="ux-filtros-ativos" id="med-filtros-ativos"></div>
     </div>
   </section>
 

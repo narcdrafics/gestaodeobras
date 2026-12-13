@@ -34,17 +34,24 @@
   <section class="table-wrap">
     <div class="table-toolbar">
       <h3>Registros de Presença</h3>
-      <div class="toolbar-right">
+      <div class="toolbar-right pres-filtros-tools">
         <input class="search-input" id="pres-busca" placeholder="Nome, obra ou data..." oninput="filterPresenca(this.value)" aria-label="Buscar registros de presença">
-        <select id="pres-group-select" class="form-control" onchange="renderPresenca()" aria-label="Agrupar registros">
-          <option value="trab" selected>Por Peão</option>
-          <option value="obra">Por Obra</option>
-          <option value="">Lista Plana</option>
-        </select>
-        <select id="pres-sort-select" class="form-control" onchange="renderPresenca()" aria-label="Ordenar registros">
-          <option value="data_desc">Mais Recentes</option>
-          <option value="data_asc">Mais Antigas</option>
-        </select>
+        <button type="button" id="pres-filtros-btn" class="ux-filtros-btn" onclick="toggleFiltrosRecolhiveis('pres-filtros-painel','pres-filtros-btn')" aria-expanded="false" aria-controls="pres-filtros-painel">
+          <span class="material-symbols-outlined md-16">tune</span> Filtros
+          <span id="pres-filtros-count" class="ux-filtros-count" hidden>0</span>
+        </button>
+        <div class="ux-filtros-painel" id="pres-filtros-painel">
+          <select id="pres-group-select" class="form-control" onchange="renderPresenca()" aria-label="Agrupar registros">
+            <option value="trab" selected>Por Peão</option>
+            <option value="obra">Por Obra</option>
+            <option value="">Lista Plana</option>
+          </select>
+          <select id="pres-sort-select" class="form-control" onchange="renderPresenca()" aria-label="Ordenar registros">
+            <option value="data_desc">Mais Recentes</option>
+            <option value="data_asc">Mais Antigas</option>
+          </select>
+        </div>
+        <div class="ux-filtros-ativos" id="pres-filtros-ativos"></div>
       </div>
     </div>
     <div class="table-responsive">

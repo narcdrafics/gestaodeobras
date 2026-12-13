@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213005';
+const HTML_CACHE_VERSION = '20261213006';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -1846,6 +1846,7 @@ function renderObras() {
       <button class="btn btn-danger btn-sm" onclick="deleteItem('obras',${idx})">Excluir</button>
     </td>
   </tr>`).join('') : '<tr class="empty-row"><td colspan="10" style="text-align:center;padding:24px;color:var(--text3)">Nenhuma obra encontrada para os filtros selecionados.</td></tr>');
+  if (typeof atualizarBarraFiltrosRecolhiveis === 'function') atualizarBarraFiltrosRecolhiveis('obras');
 }
 
 function setObrasTab(tab) {
@@ -2825,6 +2826,7 @@ function renderPresenca() {
   console.log('renderPresenca concluído.');
   // Almoços movidos para nova tela.
   renderQuadroSemanal();
+  if (typeof atualizarBarraFiltrosRecolhiveis === 'function') atualizarBarraFiltrosRecolhiveis('presenca');
 }
 
 // Filtro de busca na tabela de presença (busca por nome, obra e data)
@@ -2841,6 +2843,165 @@ function filterPresenca(query) {
   });
 }
 window.filterPresenca = filterPresenca;
+
+// ==================== FILTROS RECOLHÍVEIS (mobile) ====================
+// Mesmo padrão da barra de Tarefas (13/12/2026), generalizado para
+// Financeiro, Presença, Medições e Obras (pacote 2 da auditoria de UX):
+// busca/filtro principal sempre visíveis; os demais seletores recolhem
+// atrás do botão Filtros no celular (<=768px), com contador de ativos e
+// etiquetas removíveis. No desktop o painel é display:contents e tudo
+// fica visível como antes. Nenhum filtro muda de id, valor ou semântica:
+// a etiqueta só volta o campo ao padrão e chama o render da página (o
+// mesmo que o onchange do campo já fazia). Campo fora do padrão = ativo;
+// mês/ano do Financeiro só contam fora do mês/ano correntes.
+const UX_FILTROS_RECOLHIVEIS = {
+  financeiro: [
+    {
+      chave: 'fin-periodo', painel: 'fin-periodo-painel', count: 'fin-periodo-count',
+      ativos: 'fin-periodo-ativos', render: () => renderFinanceiro(),
+      campos: [
+        { id: 'fin-view-type', rotulo: 'Período', padrao: 'mes', remover: () => clearFinDateFilter() },
+        { id: 'fin-data-ini', rotulo: 'De', padrao: '',
+          visivel: () => (document.getElementById('fin-view-type') || {}).value === 'custom',
+          remover: () => clearFinDateFilter() },
+        { id: 'fin-data-fim', rotulo: 'Até', padrao: '',
+          visivel: () => (document.getElementById('fin-view-type') || {}).value === 'custom',
+          remover: () => clearFinDateFilter() },
+        { id: 'fin-month', rotulo: 'Mês', padrao: () => String(new Date().getMonth() + 1),
+          visivel: () => (document.getElementById('fin-view-type') || {}).value !== 'custom' },
+        { id: 'fin-year', rotulo: 'Ano', padrao: () => String(new Date().getFullYear()),
+          visivel: () => (document.getElementById('fin-view-type') || {}).value !== 'custom' }
+      ]
+    },
+    {
+      chave: 'fin-filtros', painel: 'fin-filtros-painel', count: 'fin-filtros-count',
+      ativos: 'fin-filtros-ativos', render: () => renderFinanceiro(),
+      campos: [
+        { id: 'fin-status-filter', rotulo: 'Status', padrao: '',
+          remover: () => {
+            const el = document.getElementById('fin-status-filter');
+            if (el) el.value = '';
+            filterFinanceiro();
+          } },
+        { chave: 'fin-group', rotulo: 'Agrupar', padrao: 'tipo',
+          valor: () => (typeof finState !== 'undefined' ? finState.groupBy : 'tipo'),
+          texto: () => 'Por obra',
+          remover: () => setFinGroup('tipo') },
+        { id: 'fin-page-size', rotulo: 'Exibir', padrao: '25',
+          remover: () => setFinPageSize('25') }
+      ]
+    }
+  ],
+  presenca: [{
+    chave: 'pres-filtros', painel: 'pres-filtros-painel', count: 'pres-filtros-count',
+    ativos: 'pres-filtros-ativos', render: () => renderPresenca(),
+    campos: [
+      { id: 'pres-group-select', rotulo: 'Agrupar', padrao: 'trab' },
+      { id: 'pres-sort-select', rotulo: 'Ordenar', padrao: 'data_desc' }
+    ]
+  }],
+  medicao: [{
+    chave: 'med-filtros', painel: 'med-filtros-painel', count: 'med-filtros-count',
+    ativos: 'med-filtros-ativos', render: () => renderMedicao(),
+    campos: [
+      { id: 'med-filter-etapa', rotulo: 'Etapa', padrao: '' },
+      { id: 'med-filter-aprovacao', rotulo: 'Aprovação', padrao: '' },
+      { id: 'med-filter-ini', rotulo: 'De', padrao: '' },
+      { id: 'med-filter-fim', rotulo: 'Até', padrao: '' }
+    ]
+  }],
+  obras: [{
+    chave: 'obras-filtros', painel: 'obras-filtros-painel', count: 'obras-filtros-count',
+    ativos: 'obras-filtros-ativos', render: () => renderObras(),
+    campos: [
+      { id: 'obras-filtro-cidade', rotulo: 'Cidade', padrao: '' },
+      { id: 'obras-filtro-responsavel', rotulo: 'Responsável', padrao: '' },
+      { id: 'obras-filtro-prazo', rotulo: 'Prazo', padrao: '' }
+    ]
+  }]
+};
+
+function uxFiltroPadrao(campo) {
+  return typeof campo.padrao === 'function' ? campo.padrao() : campo.padrao;
+}
+
+function uxFiltroValor(campo) {
+  if (campo.valor) return campo.valor();
+  const el = document.getElementById(campo.id);
+  return el ? el.value : uxFiltroPadrao(campo);
+}
+
+function uxFiltroTexto(campo) {
+  const el = campo.id ? document.getElementById(campo.id) : null;
+  if (campo.texto) return campo.texto(el);
+  if (el && el.tagName === 'SELECT') {
+    const opcao = el.options[el.selectedIndex];
+    return opcao ? opcao.textContent.trim() : el.value;
+  }
+  if (el && el.type === 'date' && el.value) {
+    const partes = el.value.split('-');
+    return partes[2] + '/' + partes[1] + '/' + partes[0];
+  }
+  return el ? el.value : '';
+}
+
+function toggleFiltrosRecolhiveis(painelId, btnId) {
+  const painel = document.getElementById(painelId);
+  const btn = document.getElementById(btnId);
+  if (!painel) return;
+  const aberto = painel.classList.toggle('aberto');
+  if (btn) btn.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+}
+window.toggleFiltrosRecolhiveis = toggleFiltrosRecolhiveis;
+
+function removerFiltroRecolhivel(pagina, chaveInstancia, indice) {
+  const instancia = (UX_FILTROS_RECOLHIVEIS[pagina] || []).find(i => i.chave === chaveInstancia);
+  const campo = instancia && instancia.campos[indice];
+  if (!campo) return;
+  if (campo.remover) { campo.remover(); return; }
+  const el = document.getElementById(campo.id);
+  if (el) el.value = uxFiltroPadrao(campo);
+  if (instancia.render) instancia.render();
+}
+window.removerFiltroRecolhivel = removerFiltroRecolhivel;
+
+// Sincroniza contador e etiquetas com o estado atual dos filtros.
+// Chamado de dentro do render de cada página, então limpar/programático
+// também reflete na barra. Fechar o painel não limpa nada.
+function atualizarBarraFiltrosRecolhiveis(pagina) {
+  (UX_FILTROS_RECOLHIVEIS[pagina] || []).forEach(instancia => {
+    const ativos = instancia.campos
+      .map((campo, indice) => ({ campo, indice }))
+      .filter(({ campo }) => (!campo.visivel || campo.visivel())
+        && uxFiltroValor(campo) !== uxFiltroPadrao(campo));
+
+    const count = document.getElementById(instancia.count);
+    if (count) {
+      count.textContent = String(ativos.length);
+      count.hidden = ativos.length === 0;
+    }
+
+    const caixa = document.getElementById(instancia.ativos);
+    if (caixa) {
+      caixa.innerHTML = '';
+      ativos.forEach(({ campo, indice }) => {
+        const tag = document.createElement('span');
+        tag.className = 'ux-filtro-tag';
+        const rotulo = document.createElement('span');
+        rotulo.textContent = campo.rotulo + ': ' + uxFiltroTexto(campo);
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'ux-filtro-tag-x';
+        x.setAttribute('aria-label', 'Remover filtro ' + campo.rotulo);
+        x.textContent = '×';
+        x.onclick = () => removerFiltroRecolhivel(pagina, instancia.chave, indice);
+        tag.append(rotulo, x);
+        caixa.appendChild(tag);
+      });
+    }
+  });
+}
+window.atualizarBarraFiltrosRecolhiveis = atualizarBarraFiltrosRecolhiveis;
 
 // ==================== TAREFAS ====================
 window._taskViewMode = 'table';
@@ -4165,6 +4326,7 @@ function renderFinanceiro() {
   if (buscaEl && buscaEl.value !== finState.busca) buscaEl.value = finState.busca;
   const sizeEl = document.getElementById('fin-page-size');
   if (sizeEl) sizeEl.value = String(finState.pageSize);
+  if (typeof atualizarBarraFiltrosRecolhiveis === 'function') atualizarBarraFiltrosRecolhiveis('financeiro');
 }
 window.renderFinanceiro = renderFinanceiro;
 
@@ -5179,6 +5341,7 @@ function renderMedicao() {
   const etapa = document.getElementById('med-filter-etapa')?.value || '';
   const aprovacao = document.getElementById('med-filter-aprovacao')?.value || '';
   const view = window._medView === 'financeiro' ? 'financeiro' : 'canteiro';
+  if (typeof atualizarBarraFiltrosRecolhiveis === 'function') atualizarBarraFiltrosRecolhiveis('medicao');
 
   const head = view === 'financeiro'
     ? '<tr><th>Serviço</th><th class="num">Valor medido</th><th class="num">Aprovado</th><th class="num">Pago</th><th class="num">A pagar</th><th>Pagamento</th><th>Fotos</th><th>Ações</th></tr>'
