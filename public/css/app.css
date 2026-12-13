@@ -553,7 +553,8 @@ textarea.form-control { height: auto; min-height: 76px; line-height: 1.5; resize
 .fin-card-val { font-size: 26px; font-weight: 700; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* TOAST */
-.toast-container { position: fixed; bottom: 32px; right: 32px; display: flex; flex-direction: column; gap: 12px; z-index: 9999; }
+/* Acima do botao flutuante de suporte (50px + 20px de margem), sem cobri-lo. */
+.toast-container { position: fixed; bottom: 82px; right: 20px; display: flex; flex-direction: column; gap: 12px; z-index: 9999; }
 .toast {
   background: var(--bg2); border: 1px solid var(--border); color: var(--text);
   padding: 12px 16px; border-radius: 8px; font-size: 14px; font-weight: 500;
@@ -2487,7 +2488,7 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .app-shell-ux .sidebar.open { left: 0; }
   /* O botão flutuante de suporte (e-mail) ocupa 70px no canto inferior direito em
      todas as telas; a folga extra evita que ele cubra o fim de qualquer
-     página (as telas com regra própria continuam somando o seu padding). */
+     página (regra única para todas as páginas; sem duplicatas por página). */
   .app-shell-ux .main { padding: 16px 12px 96px; }
   .app-shell-ux .ux-light-page { padding: 18px 14px 32px; }
 }
@@ -2876,7 +2877,6 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 @media (max-width: 768px) {
   /* O botão flutuante de suporte (50px + 20px de margem) cobre o último
      card; o espaço extra no fim da página mantém o conteúdo acessível. */
-  .app-shell-ux .ux-light-page.hoje-page { padding-bottom: 96px; }
   .hoje-page .table-wrap { overflow-x: visible; }
   .hoje-page .table-wrap table { min-width: 0; }
   .hoje-page .table-wrap td { text-align: right; }
@@ -3183,7 +3183,6 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
    filtros, em um banner de largura total. O padding extra no fim da página
    evita que o botão flutuante de suporte cubra a paginação e o menu de ações. */
 @media (max-width: 768px) {
-  .app-shell-ux .ux-light-page.financeiro-page { padding-bottom: 96px; }
   .financeiro-page .fin-table-card { overflow: visible; }
   .financeiro-page .fin-table-wrap {
     overflow: visible; border: 0; border-radius: 0; background: transparent;
@@ -3636,7 +3635,6 @@ body.rel-page-active .suporte-float { display: none !important; }
    e busca intactos, desktop inalterado. O padding inferior evita que o
    botao flutuante de e-mail cubra o ultimo card. */
 @media (max-width: 768px) {
-  .app-shell-ux .ux-light-page.almocos-page { padding-bottom: 96px; }
   .almocos-page .alm-table-wrap { overflow: visible; border: 0; background: transparent; }
   .almocos-page .alm-table-wrap table { min-width: 0; }
   .almocos-page .alm-table-wrap tbody tr.alm-row {

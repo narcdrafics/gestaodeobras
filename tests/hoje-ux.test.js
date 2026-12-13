@@ -88,7 +88,8 @@ describe('HOJE — shell do UX Pilot com escopo próprio', () => {
   });
 
   it('reserva espaço para o WhatsApp flutuante no celular', () => {
-    expect(css).toContain('.app-shell-ux .ux-light-page.hoje-page { padding-bottom: 96px; }');
+    // Sem duplicata por pagina: a folga e a regra global da .main (abaixo).
+    expect(css).not.toContain('.ux-light-page.hoje-page { padding-bottom: 96px; }');
     // O botão flutuante é global: todas as páginas ganham a folga inferior.
     expect(css).toContain('.app-shell-ux .main { padding: 16px 12px 96px; }');
     // Hoje já resolve largura/overflow dos cards na main; não regredir.
