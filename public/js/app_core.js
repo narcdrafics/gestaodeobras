@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213006';
+const HTML_CACHE_VERSION = '20261213007';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -2296,7 +2296,7 @@ async function fecharSemanaAlmocos() {
     return;
   }
   const valor = pendentes.reduce((s, a) => s + almocoDevido(a), 0);
-  if (!confirm(`Marcar ${pendentes.length} lançamento(s) como pago(s) (${fmt(valor)})?`)) return;
+  if (!await confirmarAcao({ titulo: 'Fechar semana', mensagem: `Marcar ${pendentes.length} lançamento(s) como pago(s) (${fmt(valor)})?`, rotuloConfirmar: 'Marcar como pago' })) return;
   pendentes.forEach(a => { a.pgtoStatus = 'Pago'; a.valpago = Number(a.vtotal) || 0; });
   await persistDB();
   renderAlmocos();
@@ -3556,7 +3556,10 @@ function renderKanban(tasks) {
 }
 
 // ==================== MODAL ENTRADA ====================
-function abrirModalEntrada() {
+// No sistema padrão de modais (openModal/closeModal): Esc, clique fora e
+// confirmação de descarte valem como nos outros formulários.
+async function abrirModalEntrada() {
+  await openModal('modal-entrada-estoque');
   const sel = document.getElementById('ent-item');
   if (sel) {
     sel.innerHTML = '<option value="">Selecione o item...</option>';
@@ -3565,16 +3568,10 @@ function abrirModalEntrada() {
       sel.innerHTML += `<option value="${e.cod}">${e.mat} (${e.unid}) — saldo: ${saldo}</option>`;
     });
   }
-  ['ent-quantidade', 'ent-vunit'].forEach(id => { const el = document.getElementById(id); if (el) el.value = id === 'ent-quantidade' ? '1' : ''; });
-  const motivo = document.getElementById('ent-motivo'); if (motivo) motivo.value = '';
-  const obs = document.getElementById('ent-obs'); if (obs) obs.value = '';
-  const el = document.getElementById('modal-entrada-estoque');
-  if (el) el.style.display = 'flex';
 }
 
 function closeModalEntrada() {
-  const el = document.getElementById('modal-entrada-estoque');
-  if (el) el.style.display = 'none';
+  if (_modalAbertoId === 'modal-entrada-estoque') return closeModal(_modalAbertoId);
 }
 
 async function confirmarEntrada() {
@@ -3596,7 +3593,7 @@ async function confirmarEntrada() {
         obs: obs ? `${motivo} — ${obs}` : motivo
       }
     }, `Entrada de ${qtd} — ${e?.mat || codMat}`);
-    if (desviado) { closeModalEntrada(); return; }
+    if (desviado) { fecharModalSalvo('modal-entrada-estoque'); return; }
   }
 
   if (e) e.entrada = (parseFloat(e.entrada) || 0) + qtd;
@@ -3604,7 +3601,7 @@ async function confirmarEntrada() {
     data: today, codMat, mat: e?.mat || codMat, obra: e?.obra || '',
     tipo: 'Entrada', qtd, motivo, obs: document.getElementById('ent-obs')?.value || ''
   });
-  closeModalEntrada();
+  fecharModalSalvo('modal-entrada-estoque');
   await persistDB();
   toast('Entrada registrada!');
   renderEstoque();
@@ -5651,7 +5648,7 @@ async function setMedicaoAprovacao(idx, status) {
   const historico = document.getElementById('med-historico');
   const atualizarHistorico = Boolean(historico && historico.style.display !== 'none');
   const chave = window.medicaoServiceKey ? window.medicaoServiceKey(m) : '';
-  if (status === 'Rejeitada' && !confirm('Rejeitar esta medição? Ela deixa de contar como custo e como avanço físico.')) return;
+  if (status === 'Rejeitada' && !await confirmarAcao({ titulo: 'Rejeitar medição', mensagem: 'Rejeitar esta medição? Ela deixa de contar como custo e como avanço físico.', rotuloConfirmar: 'Rejeitar', destrutivo: true })) return;
   let user = {};
   try { user = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}'); } catch (e) { }
   m.aprovacao = status;
@@ -6632,7 +6629,7 @@ function masterOpenCheckout() {
 
 async function masterResetUserPassword(uid, email) {
   if (!email) return toast('Este usuário não tem e-mail cadastrado.', 'error');
-  if (!confirm(`Gerar um link de redefinição de senha para ${email}?`)) return;
+  if (!await confirmarAcao({ titulo: 'Redefinir senha', mensagem: `Gerar um link de redefinição de senha para ${email}?`, rotuloConfirmar: 'Gerar link' })) return;
 
   try {
     const r = await adminApiRequest({ acao: 'reset_password', uid, email });
@@ -6680,7 +6677,7 @@ function masterSendResetEmail() {
 async function masterToggleUserBlock(uid, email, bloquear) {
   const alvo = email || uid;
   const verbo = bloquear ? 'Bloquear' : 'Desbloquear';
-  if (!confirm(`${verbo} o usuário ${alvo}?`)) return;
+  if (!await confirmarAcao({ titulo: `${verbo} usuário`, mensagem: `${verbo} o usuário ${alvo}?`, rotuloConfirmar: verbo })) return;
   try {
     await adminApiRequest({ acao: 'bloquear_usuario', uid, email, bloqueado: bloquear === true });
     toast(bloquear ? 'Usuário bloqueado e sessões revogadas.' : 'Usuário desbloqueado.');
@@ -6692,7 +6689,7 @@ async function masterToggleUserBlock(uid, email, bloquear) {
 
 async function masterDeleteUserApi(uid, email, tenantId) {
   const alvo = email || uid;
-  if (!confirm(`EXCLUIR totalmente a conta de ${alvo}?\nPerfil, credenciais e vínculos serão removidos.`)) return;
+  if (!await confirmarAcao({ titulo: 'Excluir conta', mensagem: `EXCLUIR totalmente a conta de ${alvo}?\nPerfil, credenciais e vínculos serão removidos.`, rotuloConfirmar: 'Excluir', destrutivo: true })) return;
   try {
     await adminApiRequest({ acao: 'excluir_usuario', uid, email, tenantId });
     toast('Conta excluída com sucesso.');
@@ -6704,7 +6701,7 @@ async function masterDeleteUserApi(uid, email, tenantId) {
 
 async function masterToggleTenantBlock(tenantId, bloquear) {
   const verbo = bloquear ? 'Bloquear' : 'Liberar';
-  if (!confirm(`${verbo} o acesso da empresa ${tenantId}?`)) return;
+  if (!await confirmarAcao({ titulo: `${verbo} empresa`, mensagem: `${verbo} o acesso da empresa ${tenantId}?`, rotuloConfirmar: verbo })) return;
   try {
     await adminApiRequest({ acao: 'bloquear_tenant', tenantId, bloqueado: bloquear === true });
     toast(bloquear ? 'Empresa bloqueada.' : 'Empresa liberada.');
@@ -6761,7 +6758,7 @@ async function renderMasterUsers() {
 
 async function sendMasterPasswordReset(email) {
   if (!email) return;
-  if (!confirm(`Enviar e-mail para criar ou redefinir a senha de ${email}?`)) return;
+  if (!await confirmarAcao({ titulo: 'Enviar e-mail de senha', mensagem: `Enviar e-mail para criar ou redefinir a senha de ${email}?`, rotuloConfirmar: 'Enviar e-mail' })) return;
 
   try {
     await firebase.auth().sendPasswordResetEmail(email);
@@ -6786,7 +6783,7 @@ async function addMasterUser() {
   if (!email) return toast('Informe o e-mail do novo Super Admin.', 'error');
   if (pass && pass.length < 6) return toast('A senha deve ter pelo menos 6 caracteres.', 'error');
 
-  if (!confirm(`Deseja realmente dar acesso TOTAL e GLOBAL para ${email}?`)) return;
+  if (!await confirmarAcao({ titulo: 'Dar acesso total', mensagem: `Deseja realmente dar acesso TOTAL e GLOBAL para ${email}?`, rotuloConfirmar: 'Dar acesso total' })) return;
 
   try {
     // 1. Credencial (quando informada) via app secundário isolado.
@@ -6835,7 +6832,7 @@ async function deleteMasterUser(email) {
   const sessionUser = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}');
   if (email === sessionUser.email) return toast('Você não pode remover seu próprio acesso master!', 'error');
 
-  if (!confirm(`Deseja REMOVER o acesso global de ${email}?`)) return;
+  if (!await confirmarAcao({ titulo: 'Remover acesso global', mensagem: `Deseja REMOVER o acesso global de ${email}?`, rotuloConfirmar: 'Remover', destrutivo: true })) return;
 
   try {
     await cargoApiRequest({ acao: 'definir_cargo', email, role: 'admin' });
@@ -7001,7 +6998,7 @@ async function saveMasterTenant() {
 }
 
 async function deleteTenant(tid) {
-  if (!confirm(`TEM CERTEZA? Isso deletará todos os dados da empresa ${tid}, PERFIS de usuários e CONVITES permanentemente!`)) return;
+  if (!await confirmarAcao({ titulo: 'Excluir empresa', mensagem: `TEM CERTEZA? Isso deletará todos os dados da empresa ${tid}, PERFIS de usuários e CONVITES permanentemente!`, rotuloConfirmar: 'Excluir empresa', destrutivo: true })) return;
 
   toast('Limpando dados da empresa...', 'success');
 
@@ -7061,7 +7058,7 @@ async function deleteGlobalUser(uid, email, tid) {
     return toast('Você não pode excluir sua própria conta enquanto estiver logado!', 'error');
   }
 
-  if (!confirm(`Deseja realmente EXCLUIR TOTALMENTE o acesso de ${targetEmail || targetUid}?\n(Isso removerá o Perfil e as Credenciais permanentemente)`)) return;
+  if (!await confirmarAcao({ titulo: 'Excluir acesso', mensagem: `Deseja realmente EXCLUIR TOTALMENTE o acesso de ${targetEmail || targetUid}?\n(Isso removerá o Perfil e as Credenciais permanentemente)`, rotuloConfirmar: 'Excluir', destrutivo: true })) return;
 
   try {
     // 1. Localiza UID faltante se só temos o e-mail
@@ -7248,7 +7245,8 @@ async function deleteUsuario(idx) {
     toast('Não é possível remover o único administrador restante!', 'error');
     return;
   }
-  if (confirm(`Remover usuário "${targetUser.name || targetUser.email}" desta empresa?`)) {
+  const confirmado = await confirmarAcao({ titulo: 'Remover usuário', mensagem: `Remover usuário "${targetUser.name || targetUser.email}" desta empresa?`, rotuloConfirmar: 'Remover', destrutivo: true });
+  if (confirmado) {
     const email = (targetUser.email || targetUser.username || '').trim().toLowerCase();
     const sessao = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}');
 
@@ -7325,6 +7323,68 @@ async function applySuperAdminTenant() {
   }
   toast('Empresa ' + nome + ' carregada! Agora você pode salvar.', 'success');
 }
+
+// ==================== DIÁLOGO DE CONFIRMAÇÃO PRÓPRIO ====================
+// Substitui o diálogo nativo do navegador (pacote 3 da auditoria de UX, 13/12/2026):
+// mesmo padrão visual dos modais, botão com o rótulo da ação, variante
+// destrutiva em vermelho e foco inicial no Cancelar nas ações destrutivas.
+// Esc e clique fora cancelam. Retorna Promise<boolean>: confirmar = true,
+// cancelar/fechar = false. Fica acima do modal de formulário (descartar
+// alterações pergunta por cima do modal aberto).
+let _confirmacaoAberta = null;
+
+function confirmarAcao(opcoes) {
+  const opts = typeof opcoes === 'string' ? { mensagem: opcoes } : (opcoes || {});
+  const destrutivo = !!opts.destrutivo;
+  return new Promise((resolve) => {
+    // Uma confirmação por vez: a anterior fecha como cancelada.
+    if (_confirmacaoAberta) _confirmacaoAberta(false);
+    const overlay = document.createElement('div');
+    overlay.className = 'confirmacao-overlay';
+    overlay.innerHTML = `
+      <div class="confirmacao-box" role="alertdialog" aria-modal="true"
+           aria-labelledby="confirmacao-titulo" aria-describedby="confirmacao-mensagem">
+        <div class="modal-header">
+          <span class="modal-title" id="confirmacao-titulo"></span>
+          <button type="button" class="modal-close" data-acao="cancelar" aria-label="Fechar"><span class="material-symbols-outlined md-18">close</span></button>
+        </div>
+        <p class="confirmacao-mensagem" id="confirmacao-mensagem"></p>
+        <div class="modal-footer confirmacao-footer">
+          <button type="button" class="btn btn-secondary" data-acao="cancelar">Cancelar</button>
+          <button type="button" class="btn ${destrutivo ? 'btn-danger-solid' : 'btn-primary'}" data-acao="confirmar">Confirmar</button>
+        </div>
+      </div>`;
+    // textContent (não innerHTML): título/mensagem carregam nomes e e-mails.
+    overlay.querySelector('#confirmacao-titulo').textContent = opts.titulo || 'Confirmar';
+    overlay.querySelector('#confirmacao-mensagem').textContent = opts.mensagem || '';
+    const btnCancelar = overlay.querySelector('.confirmacao-footer [data-acao="cancelar"]');
+    const btnConfirmar = overlay.querySelector('[data-acao="confirmar"]');
+    btnCancelar.textContent = opts.rotuloCancelar || 'Cancelar';
+    btnConfirmar.textContent = opts.rotuloConfirmar || 'Confirmar';
+    const focoAnterior = document.activeElement;
+    function fechar(resultado) {
+      document.removeEventListener('keydown', aoTeclar, true);
+      overlay.remove();
+      if (_confirmacaoAberta === fechar) _confirmacaoAberta = null;
+      if (focoAnterior && typeof focoAnterior.focus === 'function') focoAnterior.focus();
+      resolve(resultado);
+    }
+    function aoTeclar(e) {
+      // Captura + stopPropagation: o Esc cancela a confirmação sem fechar
+      // também o modal de formulário que estiver aberto atrás dela.
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(false); }
+    }
+    document.addEventListener('keydown', aoTeclar, true);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) fechar(false); });
+    overlay.querySelectorAll('[data-acao="cancelar"]').forEach(b =>
+      b.addEventListener('click', () => fechar(false)));
+    btnConfirmar.addEventListener('click', () => fechar(true));
+    _confirmacaoAberta = fechar;
+    document.body.appendChild(overlay);
+    (destrutivo ? btnCancelar : btnConfirmar).focus();
+  });
+}
+window.confirmarAcao = confirmarAcao;
 
 // ==================== CONFIRMAÇÃO DE DESCARTE DE MODAIS ====================
 // Se a pessoa altera um formulário e tenta fechar sem salvar (x, Cancelar,
@@ -7408,6 +7468,15 @@ function fecharModalSalvo(id) {
   closeModal(id);
 }
 window.fecharModalSalvo = fecharModalSalvo;
+
+// Quem preenche o formulário DEPOIS de abrir (ex.: editar movimentação)
+// renova o snapshot para os valores pré-preenchidos não contarem como
+// alteração da pessoa.
+function renovarSnapshotModal() {
+  const conteudo = document.getElementById('modal-content');
+  if (conteudo) capturarSnapshotModal(conteudo);
+}
+window.renovarSnapshotModal = renovarSnapshotModal;
 
 // Esc fecha o modal pelo mesmo caminho do ×/Cancelar (com a confirmação).
 document.addEventListener('keydown', (e) => {
@@ -7605,11 +7674,20 @@ async function openModal(id) {
   }, 0);
 }
 
-function closeModal(id) {
-  // Pergunta antes de fechar com alterações não salvas: "Cancelar" no
-  // confirm mantem o modal aberto com os dados digitados.
+async function closeModal(id) {
+  // Pergunta antes de fechar com alterações não salvas: "Continuar
+  // editando" mantém o modal aberto com os dados digitados. Sem
+  // alterações (ou após salvar), fecha na hora, como antes.
+  // Retorna true se fechou, false se a pessoa desistiu de fechar.
   if (id && modalEstaMudado()) {
-    if (!confirm('Descartar as alterações?\n\nOK = descartar\nCancelar = continuar editando')) return;
+    const descartar = await confirmarAcao({
+      titulo: 'Descartar alterações?',
+      mensagem: 'Você alterou este formulário e ainda não salvou.',
+      rotuloConfirmar: 'Descartar',
+      rotuloCancelar: 'Continuar editando',
+      destrutivo: true
+    });
+    if (!descartar) return false;
   }
   document.getElementById('modal-container').classList.remove('open');
   _modalAbertoId = null;
@@ -7649,6 +7727,7 @@ function closeModal(id) {
   }
   const trEditIdx = document.getElementById('tr-idx');
   if (id === 'modal-trabalhador' && trEditIdx) trEditIdx.value = '-1';
+  return true;
 }
 
 function filterTrabByObra() {
@@ -9745,7 +9824,7 @@ async function deleteItem(table, idx) {
       )
     );
     if (noCanteiro) {
-      if (!confirm(`"${item.mat}" ainda pode estar no canteiro sem retorno registrado. Excluir mesmo assim?`)) return;
+      if (!await confirmarAcao({ titulo: 'Excluir item', mensagem: `"${item.mat}" ainda pode estar no canteiro sem retorno registrado. Excluir mesmo assim?`, rotuloConfirmar: 'Excluir', destrutivo: true })) return;
     }
   }
 
@@ -9765,19 +9844,19 @@ async function deleteItem(table, idx) {
         m.obra === mov.obra
       );
       if (!temRetorno) {
-        if (!confirm(`"${mov.mat}" (${mov.tipo}) ainda não tem Retorno registrado. Deletar mesmo assim?`)) return;
+        if (!await confirmarAcao({ titulo: 'Remover movimentação', mensagem: `"${mov.mat}" (${mov.tipo}) ainda não tem Retorno registrado. Deletar mesmo assim?`, rotuloConfirmar: 'Remover', destrutivo: true })) return;
       } else {
-        if (!confirm(`Remover "${mov.tipo}" de "${mov.mat}"? O saldo no estoque não será ajustado.`)) return;
+        if (!await confirmarAcao({ titulo: 'Remover movimentação', mensagem: `Remover "${mov.tipo}" de "${mov.mat}"? O saldo no estoque não será ajustado.`, rotuloConfirmar: 'Remover', destrutivo: true })) return;
       }
     } else if (tipo === 'entrada' || tipo === 'retorno') {
-      if (!confirm(`Remover "${mov.tipo}" de "${mov.mat}"? O estoque perderá esta quantidade.`)) return;
+      if (!await confirmarAcao({ titulo: 'Remover movimentação', mensagem: `Remover "${mov.tipo}" de "${mov.mat}"? O estoque perderá esta quantidade.`, rotuloConfirmar: 'Remover', destrutivo: true })) return;
     } else if (tipo.includes('transferência') || tipo.includes('transferencia')) {
-      if (!confirm(`Remover "${mov.tipo}" de "${mov.mat}"? Os saldos não serão ajustados.`)) return;
+      if (!await confirmarAcao({ titulo: 'Remover movimentação', mensagem: `Remover "${mov.tipo}" de "${mov.mat}"? Os saldos não serão ajustados.`, rotuloConfirmar: 'Remover', destrutivo: true })) return;
     } else {
-      if (!confirm('Remover este registro?')) return;
+      if (!await confirmarAcao({ titulo: 'Remover movimentação', mensagem: 'Remover este registro?', rotuloConfirmar: 'Remover', destrutivo: true })) return;
     }
   } else {
-    if (!confirm('Remover este registro?')) return;
+    if (!await confirmarAcao({ titulo: 'Remover registro', mensagem: 'Remover este registro?', rotuloConfirmar: 'Remover', destrutivo: true })) return;
   }
 
   // Remoções sensíveis também passam por aprovação (ponto/tarefas/almocos

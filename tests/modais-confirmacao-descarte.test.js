@@ -16,7 +16,7 @@ const appSrc = read('public/js/app_core.js');
 function carregar(confirmar) {
   const iniBloco = appSrc.indexOf('// ==================== CONFIRMAÇÃO DE DESCARTE DE MODAIS');
   const fimBloco = appSrc.indexOf('\nasync function openModal(id) {');
-  const iniClose = appSrc.indexOf('\nfunction closeModal(id) {');
+  const iniClose = appSrc.indexOf('\nasync function closeModal(id) {');
   const fimClose = appSrc.indexOf('\nfunction filterTrabByObra() {');
   expect(iniBloco).toBeGreaterThan(-1);
   expect(fimBloco).toBeGreaterThan(iniBloco);
@@ -30,8 +30,10 @@ function carregar(confirmar) {
     addEventListener: (ev, fn) => { if (ev === 'keydown') handlers.push(fn); }
   };
   const win = {};
-  const confirmMock = vi.fn(() => confirmar);
-  const api = new Function('window', 'document', 'confirm', 'parseMoney',
+  // Diálogo próprio (pacote 3 da auditoria de UX): assíncrono, resolve
+  // true = descartar, false = continuar editando.
+  const confirmMock = vi.fn(async () => confirmar);
+  const api = new Function('window', 'document', 'confirmarAcao', 'parseMoney',
     codigo + '\nreturn { capturarSnapshotModal, modalEstaMudado, fecharModalSalvo, closeModal,' +
     ' abrir: (id) => { _modalAbertoId = id; capturarSnapshotModal(document.getElementById("modal-content")); } };'
   )(win, doc, confirmMock, parseMoney);
@@ -78,27 +80,32 @@ describe('confirmação de descarte de modais', () => {
     expect(aberto()).toBe(false);
   });
 
-  it('modal alterado pergunta; confirmar descarte fecha', () => {
+  it('modal alterado pergunta; confirmar descarte fecha', async () => {
     const m = carregar(true);
     m.abrir('modal-trabalhador');
     el('nome').value = 'Maria Souza';
-    m.closeModal('modal-trabalhador');
+    await m.closeModal('modal-trabalhador');
     expect(m.confirmMock).toHaveBeenCalledTimes(1);
-    expect(m.confirmMock.mock.calls[0][0]).toContain('Descartar as alterações?');
+    expect(m.confirmMock.mock.calls[0][0]).toMatchObject({
+      titulo: 'Descartar alterações?',
+      rotuloConfirmar: 'Descartar',
+      rotuloCancelar: 'Continuar editando',
+      destrutivo: true
+    });
     expect(aberto()).toBe(false);
   });
 
-  it('continuar editando mantém o modal aberto com os dados', () => {
+  it('continuar editando mantém o modal aberto com os dados', async () => {
     const m = carregar(false);
     m.abrir('modal-trabalhador');
     el('nome').value = 'Maria Souza';
-    m.closeModal('modal-trabalhador');
+    await m.closeModal('modal-trabalhador');
     expect(m.confirmMock).toHaveBeenCalledTimes(1);
     expect(aberto()).toBe(true);
     expect(el('nome').value).toBe('Maria Souza');
   });
 
-  it('formatação automática de dinheiro não dispara a pergunta', () => {
+  it('formatação automática de dinheiro não dispara a pergunta', async () => {
     const m = carregar(true);
     m.abrir('modal-trabalhador');
     el('diaria').value = '100'; // mesmo valor, outro texto (focusout formata)
@@ -107,7 +114,7 @@ describe('confirmação de descarte de modais', () => {
     expect(m.modalEstaMudado()).toBe(false);
     el('diaria').value = '150,00'; // valor de verdade mudou
     expect(m.modalEstaMudado()).toBe(true);
-    m.closeModal('modal-trabalhador');
+    await m.closeModal('modal-trabalhador');
     expect(m.confirmMock).toHaveBeenCalledTimes(1);
   });
 
@@ -166,20 +173,20 @@ describe('confirmação de descarte de modais', () => {
     expect(aberto()).toBe(false);
   });
 
-  it('Esc passa pela confirmação; sem modal aberto não faz nada', () => {
+  it('Esc passa pela confirmação; sem modal aberto não faz nada', async () => {
     const m = carregar(false);
     m.abrir('modal-tarefa');
     el('nome').value = 'Alterado';
     const esc = () => m.handlers.forEach(fn => fn({ key: 'Escape', preventDefault: () => {} }));
     esc();
-    expect(m.confirmMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(m.confirmMock).toHaveBeenCalledTimes(1));
     expect(aberto()).toBe(true); // continuar editando
 
     const m2 = carregar(true);
     m2.abrir('modal-tarefa');
     el('nome').value = 'Alterado de novo';
     m2.handlers.forEach(fn => fn({ key: 'Escape', preventDefault: () => {} }));
-    expect(aberto()).toBe(false); // descartou
+    await vi.waitFor(() => expect(aberto()).toBe(false)); // descartou
 
     const m3 = carregar(true);
     m3.handlers.forEach(fn => fn({ key: 'Escape', preventDefault: () => {} }));
@@ -188,7 +195,9 @@ describe('confirmação de descarte de modais', () => {
 
   it('fechamentos pós-salvar usam fecharModalSalvo; cancelar PIX não', () => {
     const fechamentos = appSrc.match(/fecharModalSalvo\('modal-[a-z-]+'\)/g) || [];
-    expect(fechamentos.length).toBe(20);
+    // 20 + 2 da entrada de estoque (desviado p/ aprovação e sucesso),
+    // que entrou no sistema padrão no pacote 3 da auditoria de UX.
+    expect(fechamentos.length).toBe(22);
     expect(appSrc).not.toMatch(/closeModal\('modal-[a-z-]+'\)/);
     // clique fora fecha pelo id aberto, passando pela confirmação
     expect(appSrc).toContain('closeModal(_modalAbertoId)');

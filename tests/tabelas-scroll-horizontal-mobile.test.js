@@ -137,7 +137,7 @@ function montarRenderTarefas() {
     uiEmptyState: () => 'vazio',
   };
   const tableSrc = slice(appCore, 'function renderTaskTable(tasks) {', 'function renderKanban(tasks) {');
-  const kanbanSrc = slice(appCore, 'function renderKanban(tasks) {', 'function abrirModalEntrada() {');
+  const kanbanSrc = slice(appCore, 'function renderKanban(tasks) {', 'async function abrirModalEntrada() {');
   const factory = new Function(
     ...Object.keys(stubs),
     `${tableSrc}\n${kanbanSrc}\nreturn { renderTaskTable, renderKanban };`

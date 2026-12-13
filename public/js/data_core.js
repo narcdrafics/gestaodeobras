@@ -1496,17 +1496,21 @@ function renderAcoesAssinatura() {
  * o caminho principal é o suporte fazer a troca com o cliente, e o checkout
  * do plano menor vem com o aviso explícito.
  */
-function abrirDowngradeAssinatura() {
+async function abrirDowngradeAssinatura() {
   const estado = _estadoAssinaturaAtual();
   const catalogo = (typeof window !== 'undefined' && window.OBRA_PLANOS) || {};
   const menor = estado.downgradePara ? catalogo[estado.downgradePara] : null;
   if (!menor) return;
   const venc = estado.vencimento ? ` Seu acesso atual vai até ${_fmtDataAssinatura(estado.vencimento)}.` : '';
   const msg = `Olá, quero descer do plano ${estado.planoNome} para o ${menor.nome} (${menor.preco}${menor.periodo}) do Obra Real, sem duplicar cobrança. Pode me ajudar com a troca?`;
-  if (typeof confirm === 'function' && !confirm(
-    `Descer para o plano ${menor.nome} (${menor.preco}${menor.periodo})?\n\n` +
-    `A Kiwify não troca o plano da assinatura vigente: é preciso cancelar a atual e assinar o plano menor.${venc} ` +
-    `Para não duplicar a cobrança, o suporte faz a troca com você por e-mail (contato@obrareal.com).\n\nOK = escrever para o suporte\nCancelar = ficar no plano atual`)) return;
+  if (typeof confirmarAcao === 'function' && !await confirmarAcao({
+    titulo: `Descer para o plano ${menor.nome}?`,
+    mensagem: `Descer para o plano ${menor.nome} (${menor.preco}${menor.periodo})?\n\n` +
+      `A Kiwify não troca o plano da assinatura vigente: é preciso cancelar a atual e assinar o plano menor.${venc} ` +
+      `Para não duplicar a cobrança, o suporte faz a troca com você por e-mail (contato@obrareal.com).`,
+    rotuloConfirmar: 'Escrever para o suporte',
+    rotuloCancelar: 'Ficar no plano atual'
+  })) return;
   if (typeof window.openEmailSuporte === 'function') window.openEmailSuporte('Downgrade de plano', msg);
 }
 

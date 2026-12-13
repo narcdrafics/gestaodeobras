@@ -150,19 +150,31 @@ let _movTipoAtual = null;
 let _movItemAtual = null;
 let _movCanteiroData = {};
 
-function abrirModalMovimentacao(itemIdPreSelecionado = null) {
+// No sistema padrão de modais (openModal/closeModal): Esc, clique fora e
+// confirmação de descarte valem como nos outros formulários.
+async function abrirModalMovimentacao(itemIdPreSelecionado = null) {
+  await openModal('modal-movimentacao-estoque');
   resetarModalMovimentacao();
   popularSelectItens(itemIdPreSelecionado);
   popularSelectObras();
-  document.getElementById('modal-movimentacao-estoque').style.display = 'flex';
 }
 window.abrirModalMovimentacao = abrirModalMovimentacao;
 
-function fecharModalMovimentacao() {
-  document.getElementById('modal-movimentacao-estoque').style.display = 'none';
-  resetarModalMovimentacao();
+async function fecharModalMovimentacao() {
+  // Só reseta o estado se o modal realmente fechou: se a pessoa desistiu
+  // do descarte, o formulário continua aberto e íntegro.
+  const fechou = await closeModal('modal-movimentacao-estoque');
+  if (fechou) resetarModalMovimentacao();
+  return fechou;
 }
 window.fecharModalMovimentacao = fecharModalMovimentacao;
+
+// Fecha depois de salvar/solicitar aprovação, sem perguntar descarte.
+function fecharModalMovimentacaoSalvo() {
+  if (typeof fecharModalSalvo === 'function') fecharModalSalvo('modal-movimentacao-estoque');
+  else closeModal('modal-movimentacao-estoque');
+  resetarModalMovimentacao();
+}
 
 function resetarModalMovimentacao() {
   _movTipoAtual = null; _movItemAtual = null; _movCanteiroData = {};
@@ -170,7 +182,8 @@ function resetarModalMovimentacao() {
   ['mov-item','mov-quantidade','mov-motivo'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
   const info = document.getElementById('mov-item-info'); if (info) info.style.display = 'none';
   const erros = document.getElementById('mov-erros-lista'); if (erros) { erros.style.display = 'none'; erros.innerHTML = ''; }
-  const btn = document.getElementById('mov-btn-confirmar'); if (btn) { btn.disabled = true; btn.textContent = 'Selecione um tipo'; }
+  const btn = document.getElementById('mov-btn-confirmar'); if (btn) btn.disabled = true;
+  const btnTexto = document.getElementById('mov-btn-texto'); if (btnTexto) btnTexto.textContent = 'Selecione um tipo';
   const editIdx = document.getElementById('mov-edit-idx'); if (editIdx) editIdx.value = '-1';
   const titulo = document.getElementById('mov-modal-titulo'); if (titulo) titulo.textContent = 'Movimentação de Estoque';
   const aviso = document.querySelector('.mov-aviso-entrada'); if (aviso) aviso.style.display = '';
@@ -191,7 +204,7 @@ function selecionarTipoMov(tipo) {
     else e.style.display = isAjuste ? 'block' : 'none';
   });
   const rotulos = { saida_canteiro: "<span class='material-symbols-outlined md-16' style='vertical-align:middle;margin-right:4px;'>upload</span>Registrar Saída", retorno: "<span class='material-symbols-outlined md-16' style='vertical-align:middle;margin-right:4px;'>download</span>Registrar Retorno", transferencia: "<span class='material-symbols-outlined md-16' style='vertical-align:middle;margin-right:4px;'>swap_horiz</span>Registrar Transferência", ajuste: "<span class='material-symbols-outlined md-16' style='vertical-align:middle;margin-right:4px;'>edit</span>Aplicar Ajuste" };
-  const btn = document.getElementById('mov-btn-texto'); if (btn) btn.textContent = rotulos[tipo] || 'Confirmar';
+  const btn = document.getElementById('mov-btn-texto'); if (btn) btn.innerHTML = rotulos[tipo] || 'Confirmar';
   const btnC = document.getElementById('mov-btn-confirmar'); if (btnC) btnC.disabled = false;
   if (_movItemAtual) onItemChange();
 }
@@ -315,7 +328,7 @@ async function confirmarMovimentacao() {
         `${tipoAprovacao} de ${movimentacao.qtd} — ${item.mat}`
       );
       if (desviado) {
-        fecharModalMovimentacao();
+        fecharModalMovimentacaoSalvo();
         setBotaoCarregando(false);
         return;
       }
@@ -333,7 +346,7 @@ async function confirmarMovimentacao() {
         obs: motivo || movAntigo.obs || '',
         obra: obraDestinoId || obraOrigemId || movAntigo.obra || '',
       };
-      fecharModalMovimentacao();
+      fecharModalMovimentacaoSalvo();
       await persistDB();
       mostrarToast('Movimentação atualizada!', 'success');
       if (typeof renderMovEstoque === 'function') renderMovEstoque();
@@ -369,7 +382,7 @@ async function confirmarMovimentacao() {
       DB.movEstoque.push({ data: dataHoje, codMat: itemId, mat: item.mat, obra: '', tipo: 'Ajuste', qtd: Math.abs(diff), obs: motivo });
     }
 
-    fecharModalMovimentacao();
+    fecharModalMovimentacaoSalvo();
     await persistDB();
     mostrarToast('Movimentação registrada!', 'success');
     recarregarEstoque();
@@ -381,7 +394,7 @@ async function confirmarMovimentacao() {
 window.confirmarMovimentacao = confirmarMovimentacao;
 
 // Abre o novo modal em modo edição, pré-populando os campos com o registro existente
-function editarMovimentacaoNovoModal(idx) {
+async function editarMovimentacaoNovoModal(idx) {
   const m = DB.movEstoque[idx];
   if (!m) return;
 
@@ -395,10 +408,10 @@ function editarMovimentacaoNovoModal(idx) {
   const tipoNovo = mapaLegadoParaNovo[(m.tipo || '').toLowerCase()];
 
   // Inicializa o modal (abre + reseta)
-  abrirModalMovimentacao(m.codMat);
+  await abrirModalMovimentacao(m.codMat);
 
-  // Aguarda o próximo tick para garantir que o DOM foi populado
-  setTimeout(() => {
+  // Preenche com o registro existente
+  {
     // Marca modo edição
     const editIdxEl = document.getElementById('mov-edit-idx');
     if (editIdxEl) editIdxEl.value = idx;
@@ -446,7 +459,10 @@ function editarMovimentacaoNovoModal(idx) {
     if (btnC) btnC.disabled = false;
     const btnTxt = document.getElementById('mov-btn-texto');
     if (btnTxt) btnTxt.textContent = 'Salvar Alterações';
-  }, 50);
+  }
+  // Valores pré-preenchidos não são alteração da pessoa: sem isto, fechar
+  // sem mexer em nada perguntaria se quer descartar.
+  if (typeof renovarSnapshotModal === 'function') renovarSnapshotModal();
 }
 window.editarMovimentacaoNovoModal = editarMovimentacaoNovoModal;
 
