@@ -718,6 +718,112 @@ function processCloudUpdate() {
   }
 }
 
+// ---- Tema interno definido pelo USUARIO do tenant (pacote 5 da auditoria
+// de UX, 13/12/2026; decisao do Tony). Antes so a empresa definia
+// (DB.config.tema, na Administracao) e ele so mudava casca/modais/toast:
+// as paginas claras continuavam claras. Agora cada usuario escolhe o seu
+// (claro/escuro/automatico), salvo no perfil (profiles/<uid>/temaPreferido,
+// acompanha a pessoa) com copia local por uid para aplicar sem flash.
+// Sem escolha: comportamento antigo (tema do tenant na casca, conteudo
+// claro) — migracao suave; o admin nao forca mais quem ja escolheu.
+const TEMAS_USUARIO = ['claro', 'escuro', 'automatico'];
+let _temaSistemaMql = null;
+
+function _sessaoTema() {
+  try { return JSON.parse(sessionStorage.getItem('gestaoUser') || '{}') || {}; }
+  catch (e) { return {}; }
+}
+function _chaveTemaLocal(uid) { return 'obrareal_tema_' + (uid || 'anon'); }
+
+// Preferencia salva do usuario logado: perfil (sessao) primeiro, copia
+// local depois. Retorna null quando a pessoa nunca escolheu.
+function temaPreferidoUsuario() {
+  const sessao = _sessaoTema();
+  if (TEMAS_USUARIO.includes(sessao.temaPreferido)) return sessao.temaPreferido;
+  try {
+    const local = localStorage.getItem(_chaveTemaLocal(sessao.uid));
+    if (TEMAS_USUARIO.includes(local)) return local;
+  } catch (e) { /* storage opcional */ }
+  return null;
+}
+
+// Resolve a preferencia para o visual efetivo. 'automatico' segue o
+// sistema operacional; sem preferencia, null = padrao antigo do tenant.
+function resolverTemaEfetivo(pref) {
+  if (pref === 'claro' || pref === 'escuro') return pref;
+  if (pref === 'automatico') {
+    const escuroSistema = typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return escuroSistema ? 'escuro' : 'claro';
+  }
+  return null;
+}
+
+function _sincronizarSeletorTema(pref) {
+  document.querySelectorAll('[data-tema-usuario]').forEach((btn) => {
+    const ativo = btn.getAttribute('data-tema-usuario') === pref;
+    btn.classList.toggle('is-active', ativo);
+    btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+  });
+}
+
+// Aplica o visual efetivo no body. efetivo null restaura o comportamento
+// antigo a partir do tema do tenant (cfgTema: 'light' | 'dark' | undefined).
+function aplicarTemaEfetivo(efetivo, cfgTema) {
+  const body = document.body;
+  if (!body) return;
+  body.classList.toggle('tema-claro', efetivo === 'claro');
+  body.classList.toggle('tema-escuro', efetivo === 'escuro');
+  if (efetivo === 'claro') body.classList.add('light-mode');
+  else if (efetivo === 'escuro') body.classList.remove('light-mode');
+  else body.classList.toggle('light-mode', cfgTema === 'light');
+  _sincronizarSeletorTema(temaPreferidoUsuario());
+}
+
+function _ouvirTemaSistema() {
+  if (_temaSistemaMql || typeof window.matchMedia !== 'function') return;
+  _temaSistemaMql = window.matchMedia('(prefers-color-scheme: dark)');
+  const aoMudar = () => {
+    if (temaPreferidoUsuario() === 'automatico') {
+      aplicarTemaEfetivo(resolverTemaEfetivo('automatico'));
+    }
+  };
+  if (typeof _temaSistemaMql.addEventListener === 'function') {
+    _temaSistemaMql.addEventListener('change', aoMudar);
+  } else if (typeof _temaSistemaMql.addListener === 'function') {
+    _temaSistemaMql.addListener(aoMudar);
+  }
+}
+
+// Escolha do usuario (seletor na sidebar): aplica na hora, guarda copia
+// local + sessao e persiste no perfil. Preferencia pessoal: nao exige
+// cargo nem modulo; a rule do RTDB so deixa escrever no proprio perfil
+// sem tocar role/tenantId/status.
+async function definirTemaUsuario(pref) {
+  if (!TEMAS_USUARIO.includes(pref)) return;
+  const sessao = _sessaoTema();
+  const uid = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser)
+    ? firebase.auth().currentUser.uid
+    : sessao.uid;
+  try { localStorage.setItem(_chaveTemaLocal(uid), pref); } catch (e) { /* storage opcional */ }
+  if (sessao && Object.keys(sessao).length) {
+    sessao.temaPreferido = pref;
+    try { sessionStorage.setItem('gestaoUser', JSON.stringify(sessao)); } catch (e) { /* idem */ }
+  }
+  _ouvirTemaSistema();
+  aplicarTemaEfetivo(resolverTemaEfetivo(pref));
+  if (uid && typeof firebase !== 'undefined' && firebase.database) {
+    try {
+      await firebase.database().ref(`profiles/${uid}`).update({ temaPreferido: pref });
+    } catch (err) {
+      console.warn('Nao foi possivel salvar o tema no perfil (fica neste navegador):', err);
+      if (typeof toast === 'function') toast('Tema aplicado, mas não foi possível salvar no seu perfil.', 'error');
+    }
+  }
+}
+window.definirTemaUsuario = definirTemaUsuario;
+window.temaPreferidoUsuario = temaPreferidoUsuario;
+
 function loadTheme(externalCfg) {
   const cfg = externalCfg || (DB && DB.config);
   if (cfg) {
@@ -730,12 +836,10 @@ function loadTheme(externalCfg) {
        root.setAttribute('data-theme', cfg.esquemaCores || 'emerald');
     }
 
-    // 2. Aplica Tema (Light/Dark)
-    if (cfg.tema === 'light') {
-      document.body.classList.add('light-mode');
-    } else {
-      document.body.classList.remove('light-mode');
-    }
+    // 2. Aplica Tema (Light/Dark): a escolha do usuario manda; sem
+    // escolha, vale o padrao da empresa (cfg.tema) como antes.
+    _ouvirTemaSistema();
+    aplicarTemaEfetivo(resolverTemaEfetivo(temaPreferidoUsuario()), cfg.tema);
 
     // 3. Aplica Nome da Empresa
     document.querySelectorAll('.app-brand-name').forEach(el => {

@@ -65,7 +65,7 @@ describe("ux pacote 4 parte 2 — aria-label em botao so-icone", () => {
 
 describe("ux pacote 4 parte 2 — contraste e fonte pequena", () => {
   it("thead e badge das paginas claras sobem de 10px para 11px", () => {
-    expect(css).toContain(".ux-light-page thead th { background: #F8FAFC; color: var(--ux-muted); font-size: 11px;");
+    expect(css).toContain(".ux-light-page thead th { background: var(--ux-surface-2); color: var(--ux-muted); font-size: 11px;");
     expect(css).toContain(".ux-light-page .badge { border-radius: 6px; font-size: 11px;");
   });
   it("cinzas secundarios legiveis nos dois temas", () => {

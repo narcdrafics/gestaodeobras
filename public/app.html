@@ -33,6 +33,25 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
 <body class="app-shell-ux">
+<script>
+// Tema do usuario sem flash (pacote 5 da auditoria de UX): aplica a
+// preferencia salva (perfil na sessao ou copia local por uid) antes de
+// pintar a casca. A logica completa vive em data_core.js
+// (definirTemaUsuario/loadTheme); aqui e so a leitura inicial.
+(function () {
+  try {
+    var sessao = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}') || {};
+    var pref = sessao.temaPreferido ||
+      localStorage.getItem('obrareal_tema_' + (sessao.uid || 'anon'));
+    var efetivo = pref === 'claro' || pref === 'escuro' ? pref
+      : pref === 'automatico'
+        ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro')
+        : null;
+    if (efetivo === 'claro') document.body.classList.add('tema-claro', 'light-mode');
+    if (efetivo === 'escuro') document.body.classList.add('tema-escuro');
+  } catch (e) { /* sem sessao/storage: padrao da empresa via loadTheme */ }
+})();
+</script>
 
 <!-- HEADER -->
 <header class="header">
@@ -103,6 +122,14 @@
   <div class="nav-item super-admin-only" style="display:none" onclick="showPage('super_admin')"><span class="material-symbols-outlined ico">shield_person</span> <span>Painel Master</span></div>
   
   <div class="nav-section">Acesso</div>
+  <div class="tema-usuario" role="group" aria-label="Tema do sistema">
+    <div class="tema-usuario-label"><span class="material-symbols-outlined ico">contrast</span> <span>Tema</span></div>
+    <div class="tema-usuario-opcoes">
+      <button type="button" data-tema-usuario="claro" aria-pressed="false" onclick="definirTemaUsuario('claro')">Claro</button>
+      <button type="button" data-tema-usuario="escuro" aria-pressed="false" onclick="definirTemaUsuario('escuro')">Escuro</button>
+      <button type="button" data-tema-usuario="automatico" aria-pressed="false" onclick="definirTemaUsuario('automatico')">Automático</button>
+    </div>
+  </div>
   <div class="nav-item" onclick="doLogout()"><span class="material-symbols-outlined ico">logout</span> <span>Sair do Sistema</span></div>
 </nav>
 
@@ -226,7 +253,7 @@ window.shareScreen = async function() {
 <script defer src="js/plans.js?v=5e310732"></script>
 <script defer src="js/pix_logic.js?v=f65f47e6"></script>
 <script defer src="js/pix_ui.js?v=3cecf042"></script>
-<script defer src="js/data_core.js?v=6994d903"></script>
+<script defer src="js/data_core.js?v=584111ef"></script>
 <script defer src="js/auth_core.js?v=44b99ccd"></script>
     <script defer src="js/app_core.js?v=750d9bd0"></script>
 <script defer src="js/whatsapp_admin.js?v=c1133dfa"></script>

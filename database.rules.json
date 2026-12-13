@@ -33,6 +33,9 @@
         },
         "acessoObras": {
           ".validate": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'expresiveuk@gmail.com' || (data.exists() ? newData.val() === data.val() : (newData.val() === root.child('invites/' + auth.token.email.toLowerCase().replace('.', ',') + '/acessoObras').val() || newData.val() === root.child('users/' + auth.token.email.toLowerCase().replace('.', ',') + '/acessoObras').val() || (newData.val() === 'todas' && root.child('invites/' + auth.token.email.toLowerCase().replace('.', ',') + '/acessoObras').val() !== 'especificas' && root.child('users/' + auth.token.email.toLowerCase().replace('.', ',') + '/acessoObras').val() !== 'especificas'))))"
+        },
+        "temaPreferido": {
+          ".validate": "newData.isString() && (newData.val() === 'claro' || newData.val() === 'escuro' || newData.val() === 'automatico')"
         }
       }
     },

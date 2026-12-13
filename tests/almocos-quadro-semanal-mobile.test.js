@@ -40,7 +40,7 @@ describe("quadro semanal de almocos — mobile", () => {
     const worker = bloco(".almocos-page .almoco-board th.worker-info, .almocos-page .almoco-board td.worker-info {");
     expect(worker).toMatch(/position:\s*sticky/);
     expect(worker).toMatch(/left:\s*0/);
-    expect(worker).toMatch(/background:\s*#fff/);
+    expect(worker).toMatch(/background:\s*var\(--ux-surface\)/);
     expect(worker).not.toMatch(/border-right:\s*2px solid var\(--ux-safety\)/);
   });
 

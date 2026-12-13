@@ -38,7 +38,7 @@ describe('cartões de obra no celular — contraste legível', () => {
   it('o card da tabela em tela clara é branco no mobile, não var(--bg2) escuro', () => {
     // O override vive dentro de um @media (max-width: 768px) e vence o
     // `.table-wrap tr { background: var(--bg2) }` genérico por especificidade.
-    expect(css).toMatch(/\.ux-light-page\s+\.table-wrap\s+tr\s*\{\s*background:\s*#fff/i);
+    expect(css).toMatch(/\.ux-light-page\s+\.table-wrap\s+tr\s*\{\s*background:\s*var\(--ux-surface\)/i);
   });
 
   it('o rótulo do card usa var(--ux-muted), não var(--text3) inexistente no tema escuro', () => {
@@ -46,7 +46,7 @@ describe('cartões de obra no celular — contraste legível', () => {
   });
 
   it('a última linha do card (Tarefas) também é clara no mobile', () => {
-    expect(css).toMatch(/\.ux-light-page\s+\.table-wrap\s+td:last-child:not\(\[data-label\]\):not\(\[colspan\]\)\s*\{\s*background:\s*#F8FAFC/i);
+    expect(css).toMatch(/\.ux-light-page\s+\.table-wrap\s+td:last-child:not\(\[data-label\]\):not\(\[colspan\]\)\s*\{\s*background:\s*var\(--ux-surface-2\)/i);
   });
 
   it('o card genérico escuro continua existindo para as telas escuras', () => {
