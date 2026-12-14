@@ -123,7 +123,8 @@ describe("ux pacote 3 — diálogo de confirmação próprio", () => {
       expect(read(rel), rel).not.toMatch(/(?<![a-zA-Z_.])confirm\s*\(/);
     }
     // os chamadores migraram para o diálogo próprio
-    expect((appCore.match(/await confirmarAcao\(/g) || []).length).toBe(20);
+    // (21 desde a branch 5 de adiantamentos: excluir medição compensada)
+    expect((appCore.match(/await confirmarAcao\(/g) || []).length).toBe(21);
     expect(dataCore).toContain("await confirmarAcao({");
   });
 
