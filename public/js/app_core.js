@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213017';
+const HTML_CACHE_VERSION = '20261213018';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3640,8 +3640,8 @@ function renderEstoqueKpis() {
   sumEl.innerHTML = `
     <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Itens cadastrados</p><span class="ux-kpi-icon" style="background:#1D2128;color:#fff;"><i class="fa-solid fa-boxes-stacked"></i></span></div><p class="ux-kpi-val">${itens}</p><p class="ux-kpi-sub">materiais no almoxarifado</p></div>
     <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Valor em estoque</p><span class="ux-kpi-icon" style="background:var(--brand-50);color:var(--brand);"><i class="fa-solid fa-sack-dollar"></i></span></div><p class="ux-kpi-val">${fmt(valor)}</p><p class="ux-kpi-sub">custo total calculado</p></div>
-    <div class="ux-kpi${alertas > 0 ? ' is-alert' : ''}"><div class="ux-kpi-head"><p class="ux-kpi-label">Abaixo do mínimo</p><span class="ux-kpi-icon" style="background:#FEF2F2;color:#DC2626;"><i class="fa-solid fa-triangle-exclamation"></i></span></div><p class="ux-kpi-val">${alertas}</p><p class="ux-kpi-sub">itens em alerta de ruptura</p></div>
-    <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Movimentações hoje</p><span class="ux-kpi-icon" style="background:#ECFDF5;color:#047857;"><i class="fa-solid fa-right-left"></i></span></div><p class="ux-kpi-val">${movsHoje}</p><p class="ux-kpi-sub">entradas e saídas</p></div>
+    <div class="ux-kpi${alertas > 0 ? ' is-alert' : ''}"><div class="ux-kpi-head"><p class="ux-kpi-label">Abaixo do mínimo</p><span class="ux-kpi-icon" style="background:var(--ux-tint-red);color:var(--ux-red);"><i class="fa-solid fa-triangle-exclamation"></i></span></div><p class="ux-kpi-val">${alertas}</p><p class="ux-kpi-sub">itens em alerta de ruptura</p></div>
+    <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Movimentações hoje</p><span class="ux-kpi-icon" style="background:var(--ux-tint-green);color:var(--ux-green);"><i class="fa-solid fa-right-left"></i></span></div><p class="ux-kpi-val">${movsHoje}</p><p class="ux-kpi-sub">entradas e saídas</p></div>
   `;
 }
 
