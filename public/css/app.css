@@ -1226,6 +1226,7 @@ body.light-mode .rel-filters input[type="date"] { color-scheme: light; }
 .orc-avulso td { font-size: 11.5px; color: var(--text3); font-style: italic; }
 .orc-excesso { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800; color: var(--red, #ef4444); }
 .orc-compensar { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800; color: var(--orange, #f59e0b); }
+.orc-contrato { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 400; color: var(--text3); white-space: normal; }
 
 /* ==================== MEDIÇÃO ==================== */
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1262,6 +1263,10 @@ body.light-mode .rel-filters input[type="date"] { color-scheme: light; }
   color: var(--orange); background: rgba(245,158,11,.12); border-radius: 999px; padding: 1px 7px;
 }
 .med-negative { color: var(--red); font-weight: 600; }
+.med-compensacao { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 400; color: var(--text3); white-space: normal; }
+.med-pendente-alerta { margin-top: 4px; white-space: normal; }
+.med-pendente-linha { margin: -4px 0 12px; }
+.medicao-page .med-compensacao { color: var(--ux-muted); }
 .med-progress { display: flex; align-items: center; gap: 8px; min-width: 130px; }
 .med-progress span { font-size: 12px; color: var(--text2); white-space: nowrap; }
 .med-progress-bar { flex: 1; height: 7px; background: var(--bg3); border-radius: 999px; overflow: hidden; }
@@ -3098,6 +3103,9 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 }
 .financeiro-page .fin-pagination .fin-page-buttons { display: flex; gap: 6px; align-items: center; }
 .financeiro-page .fin-tag { font-size: 10px; opacity: .8; margin-left: 4px; }
+.financeiro-page .fin-selo-compensacao { white-space: normal; }
+.financeiro-page .fin-compensacao-detalhe { display: block; margin-top: 2px; font-size: 10.5px; color: var(--ux-muted); }
+.financeiro-page .fin-liquido { color: var(--ux-muted); font-weight: 600; }
 
 @media (max-width: 1180px) {
   .fin-heading-actions { margin-left: 0; width: 100%; justify-content: flex-start; }

@@ -572,11 +572,12 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
   // compensa: adiantamento pendente continua obrigação própria no aPagar e
   // não reduz a medição até ser pago.
   const compensavelPorMedicao = new Map();
+  const contexto = {
+    financeiro: fin || [], medicao: med || [],
+    orcamento: options.orcamento || [], trabalhadores: options.trabalhadores || []
+  };
   {
-    const contexto = {
-      financeiro: fin || [], medicao: med || [],
-      orcamento: options.orcamento || [], trabalhadores: options.trabalhadores || []
-    };
+
     const porContrato = new Map();
     (med || []).forEach((m, i) => {
       if (!m || medicaoAprovacao(m) === 'Rejeitada') return;
@@ -608,6 +609,12 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     });
   }
 
+  // Estado de compensação de cada adiantamento (branch 4, só exibição):
+  // quanto já foi compensado, quanto resta a compensar e o selo do
+  // Financeiro. Calculado sobre os arrays inteiros, como o compensável
+  // acima: filtro de período não muda o estado do lançamento.
+  const compensacaoAdiantamentos = compensacaoPorAdiantamento(contexto);
+
   (fin || []).forEach((f, i) => {
     if (!f || !filterDate(f.data) || !filterObra(f.obra)) return;
     const isDesconto = normalizeText(f.tipo).includes('desconto');
@@ -629,6 +636,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     // Adiantamento fora do custo: soma só no caixa (jaPago/pendente). O
     // valor de face continua na linha; quem soma custo usa custo*.
     const isAdiantamento = categoria === 'adiantamento';
+    const compAdiant = isAdiantamento ? compensacaoAdiantamentos.get(i) : null;
 
     entries.push({
       source: 'fin', idx: i, manual: true, auto: false,
@@ -644,6 +652,11 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       valorRealizado, valorPrevisto,
       custo: isAdiantamento ? 0 : valor,
       custoRealizado: isAdiantamento ? 0 : valorRealizado,
+      ...(compAdiant ? {
+        adiantamentoCompensado: compAdiant.compensado,
+        adiantamentoACompensar: compAdiant.aCompensar,
+        adiantamentoEstado: compAdiant.estado
+      } : {}),
       status, jaPago, pendente,
       valpago: valpagoRaw,
       totalBruto: valor,
@@ -725,6 +738,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       status, jaPago, pendente,
       aprovacao: medicaoAprovacao(m),
       compensado, compensavel, liquido,
+      compensacaoGravada: temCompensacao,
       valpago: valpagoRaw,
       totalBruto: total,
       origem: 'Medição'
@@ -856,9 +870,10 @@ const summarizeFinance = (fin, pres, med, alm, yearOrOptions, month, viewType) =
  * medida ainda não paga/compensada e inclui pagamento direto acima do
  * medido, então os dois divergem até a compensação ser registrada na
  * medição (ex.: adiantamento 1.200 com 800 medidos e não pagos ->
- * aCompensar 400, pendente 1.200). O número exibido continua o
- * aCompensar; este é o pendente que a baixa da próxima medição aprovada
- * deve compensar por inteiro, até o valor dela, com o resto pendente.
+ * aCompensar 400, pendente 1.200). Desde a branch 4 o número exibido é
+ * este pendente real (é o que a baixa da próxima medição aprovada
+ * compensa por inteiro, até o valor dela, com o resto pendente); o
+ * aCompensar fica no board só por compatibilidade.
  */
 const centavosCompensacao = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
@@ -1017,6 +1032,90 @@ const poolAdiantamentosContrato = (db, obra, empreiteiro, excludeIdx) => {
   const pendente = Math.max(0, Math.min(restante, centavosCompensacao(adiantado - compensadoTotal)));
   return { lista, pendente: centavosCompensacao(pendente) };
 };
+
+/**
+ * Estado de compensação de CADA adiantamento, para exibição (branch 4):
+ * selo "a compensar" / "parcialmente compensado" / "compensado" do
+ * Financeiro. Só leitura, sem mudar cálculo algum.
+ *
+ * A atribuição segue as referências gravadas (`compensadoDe`, com as
+ * mesmas guardas de obra/forn/data do pool); compensação sem referência
+ * válida (dado antigo/manual) consome FIFO os adiantamentos pagos do
+ * contrato da medição, como no pool. O teto de cada lançamento é o valor
+ * já pago dele: adiantamento ainda não pago não compensa nada (continua
+ * obrigação própria) e fica com estado null, sem selo.
+ *
+ * Retorna Map índice do lançamento -> { valorPago, compensado,
+ * aCompensar, estado }, com estado 'a-compensar' | 'parcial' |
+ * 'compensado' | null.
+ */
+const compensacaoPorAdiantamento = (db) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const lista = [];
+  (safeDb.financeiro || []).forEach((f, idx) => {
+    if (!f || normalizeText(f.tipo) !== 'adiantamento') return;
+    lista.push({
+      idx, id: f.id ? String(f.id) : '', f,
+      valorPago: adiantamentoValorPago(f), compensado: 0
+    });
+  });
+  const porIdx = new Map(lista.map(x => [x.idx, x]));
+  const porId = new Map();
+  lista.forEach(x => { if (x.id && !porId.has(x.id)) porId.set(x.id, x); });
+  const obraCompativel = (item, m) =>
+    !item.f.obra || !m.obra || String(item.f.obra) === String(m.obra);
+  const consumir = (item, valor) => {
+    const uso = centavosCompensacao(
+      Math.min(Math.max(0, item.valorPago - item.compensado), Math.max(0, valor)));
+    item.compensado = centavosCompensacao(item.compensado + uso);
+    return uso;
+  };
+
+  const semReferencia = [];
+  (safeDb.medicao || []).forEach(m => {
+    if (!m) return;
+    const valor = Math.max(0, parseMoney(m.compensado));
+    if (!(valor > 0)) return;
+    if (medicaoAprovacao(m) === 'Rejeitada') return;
+    let coberto = 0;
+    (Array.isArray(m.compensadoDe) ? m.compensadoDe : []).forEach(ref => {
+      if (!ref) return;
+      const item = ref.id ? porId.get(String(ref.id)) : porIdx.get(ref.idx);
+      if (!item || !obraCompativel(item, m)) return;
+      if (ref.forn && normalizeText(ref.forn) !== normalizeText(item.f.forn)) return;
+      if (ref.data && String(ref.data) !== String(item.f.data || '')) return;
+      coberto = centavosCompensacao(coberto + consumir(item, parseMoney(ref.valor)));
+    });
+    const falta = centavosCompensacao(valor - coberto);
+    if (falta > 0) semReferencia.push({ m, falta });
+  });
+
+  const fifo = [...lista].sort((a, b) =>
+    dataOrdemAdiantamento(a.f).localeCompare(dataOrdemAdiantamento(b.f)) || a.idx - b.idx);
+  semReferencia.forEach(({ m, falta }) => {
+    const alvo = normalizeText(empreiteiroDaMedicao(safeDb, m));
+    if (!alvo) return;
+    let restante = falta;
+    fifo.forEach(item => {
+      if (!(restante > 0)) return;
+      if (!obraCompativel(item, m)) return;
+      if (!lancamentoDoContrato(safeDb, item.f, alvo)) return;
+      restante = centavosCompensacao(restante - consumir(item, restante));
+    });
+  });
+
+  return new Map(lista.map(item => {
+    const aCompensar = Math.max(0, centavosCompensacao(item.valorPago - item.compensado));
+    const estado = !(item.valorPago > 0) ? null
+      : item.compensado <= 0 ? 'a-compensar'
+        : aCompensar > 0 ? 'parcial' : 'compensado';
+    return [item.idx, {
+      valorPago: item.valorPago, compensado: item.compensado, aCompensar, estado
+    }];
+  }));
+};
+
+window.compensacaoPorAdiantamento = compensacaoPorAdiantamento;
 
 /**
  * Prévia da compensação na baixa de uma medição, sem mutar nada.
@@ -1261,8 +1360,15 @@ const buildOrcamentoBoard = (db, options = {}) => {
   porBenefResumo.forEach(agg => {
     agg.aCompensar = Math.max(0, agg.pago - agg.medido);
     agg.excessoOrcamento = Math.max(0, agg.pago - agg.orcado);
-    // Pendente real de compensação, ao lado do aCompensar: os dois divergem
-    // (ver adiantamentoPendente) e o número exibido continua o aCompensar.
+    // Contrato do empreiteiro para exibição (branch 4): contratado,
+    // medido acumulado e saldo a executar (contratado - medido, com sinal:
+    // negativo é produção acima do contratado). O pendente exibido é o
+    // real de compensação, não o aCompensar (pago - medido), que diverge
+    // dele enquanto há produção medida e não baixada — ver
+    // adiantamentoPendente. O aCompensar fica só por compatibilidade.
+    agg.contratado = centavosCompensacao(agg.orcado);
+    agg.medidoAcumulado = centavosCompensacao(agg.medido);
+    agg.saldoExecutar = centavosCompensacao(agg.orcado - agg.medido);
     agg.adiantamentoPendente = adiantamentoPendente(safeDb, obra, agg.empreiteiro);
   });
   const primeiraLinhaDoBenef = new Map();

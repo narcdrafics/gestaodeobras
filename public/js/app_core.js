@@ -3950,7 +3950,32 @@ function finValueHtml(entry) {
   } else if (entry.jaPago > 0) {
     sub = `<span style="color:var(--orange)">Pago ${fmt(entry.jaPago)} · falta ${fmt(entry.pendente)}</span>`;
   }
+  // Medição com compensação de adiantamento: o valor em destaque é o
+  // líquido (caixa pago/a pagar); o bruto e a parte compensada — gravada
+  // na baixa, ou compensável esperada antes dela — vão no detalhe.
+  if (entry.source === 'med' && Number(entry.compensavel) > 0) {
+    const rotulo = entry.compensacaoGravada ? 'compensado' : 'compensável';
+    return `<b style="color:${color}">${fmt(entry.liquido)}</b> <small class="fin-liquido">líquido</small>`
+      + `<br><small>bruto ${fmt(entry.valor)} − ${rotulo} ${fmt(entry.compensavel)}</small>`
+      + `<br><small>${sub}</small>`;
+  }
   return `<b style="color:${color}">${fmt(entry.valor)}</b><br><small>${sub}</small>`;
+}
+
+// Selo do adiantamento: a compensar enquanto o pendente dele não é
+// compensado nas medições, compensado (total ou parcial) depois.
+// Adiantamento ainda não pago não tem selo: é obrigação a pagar, e só
+// vira compensável depois de pago.
+function finAdiantamentoSeloHtml(entry) {
+  if (entry.categoria !== 'adiantamento' || !entry.adiantamentoEstado) return '';
+  if (entry.adiantamentoEstado === 'compensado') {
+    return `<span class="badge badge-green fin-tag fin-selo-compensacao" title="Adiantamento já compensado nas medições baixadas">Compensado ${fmt(entry.adiantamentoCompensado)}</span>`;
+  }
+  if (entry.adiantamentoEstado === 'parcial') {
+    return `<span class="badge badge-yellow fin-tag fin-selo-compensacao" title="Parte do adiantamento já compensada nas medições; o resto compensa nas próximas baixas">Parcialmente compensado</span>`
+      + `<small class="fin-compensacao-detalhe">compensado ${fmt(entry.adiantamentoCompensado)} · a compensar ${fmt(entry.adiantamentoACompensar)}</small>`;
+  }
+  return `<span class="badge badge-orange fin-tag fin-selo-compensacao" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas">A compensar ${fmt(entry.adiantamentoACompensar)}</span>`;
 }
 
 function renderFinKpis(summary) {
@@ -4097,7 +4122,7 @@ function finEntryRow(entry, options = {}) {
     <td data-label="Obra">${finText(finObraName(entry.obra))}</td>
     <td data-label="Descrição">
       <span class="badge ${catBadge} fin-tag">${finText(entry.tipo)}</span>
-      <b>${finText(entry.desc)}</b>${autoTag}
+      <b>${finText(entry.desc)}</b>${autoTag}${finAdiantamentoSeloHtml(entry)}
     </td>
     <td data-label="Beneficiário">${finText(entry.benef)}</td>
     <td data-label="Valor" style="text-align:right">${finValueHtml(entry)}</td>
@@ -4159,7 +4184,9 @@ function finGroupHeaderHtml(unit, unitIndex) {
         <button class="fin-group-toggle" onclick="toggleFinGroupCollapse(${unitIndex})" title="Recolher/expandir grupo">${collapsed ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">chevron_right</span>' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span>'}</button>
         <span>${unit.label}</span>
         <span class="badge badge-gray">${unit.entries.length}</span>
-        <span class="fin-group-total">Total ${fmt(unit.total)} · A pagar ${fmt(unit.aPagar)}</span>
+        <span class="fin-group-total">${unit.groupKey === 'tipo:adiantamento'
+          ? `Adiantado ${fmt(unit.adiantado)} · A compensar ${fmt(unit.aCompensar)}`
+          : `Total ${fmt(unit.total)} · A pagar ${fmt(unit.aPagar)}`}</span>
       </div>
     </td>
   </tr>`;
@@ -4194,10 +4221,12 @@ function finBuildUnits(entries) {
         ? `<span class="material-symbols-outlined md-16" style="vertical-align:middle;">construction</span> ${finText(finObraName(rawKey))}`
         : `<span class="material-symbols-outlined md-16" style="vertical-align:middle;">${finCategoryMeta(rawKey).icon}</span> ${finCategoryMeta(rawKey).label}`,
       entries: groupEntries,
-      // Total do grupo é custo: grupo Adiantamentos fecha 0 de custo com o
-      // caixa em "A pagar"/linhas (branch 4 detalha com selos/cartões).
+      // Total do grupo é custo; o grupo Adiantamentos (custo zero por
+      // desenho) mostra no cabeçalho o adiantado e o que resta a compensar.
       total: groupEntries.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0),
-      aPagar: groupEntries.reduce((a, e) => a + (Number(e.pendente) || 0), 0)
+      aPagar: groupEntries.reduce((a, e) => a + (Number(e.pendente) || 0), 0),
+      adiantado: groupEntries.reduce((a, e) => a + (e.categoria === 'adiantamento' ? (Number(e.valor) || 0) : 0), 0),
+      aCompensar: groupEntries.reduce((a, e) => a + (Number(e.adiantamentoACompensar) || 0), 0)
     });
 
     if (finState.collapsedGroups.has(groupKey)) return;
@@ -4652,16 +4681,26 @@ function renderOrcamento() {
       const linhas = g.servicos.map(o => {
         const busca = [o.etapa, o.subEtapa, o.desc, o.empreiteiro, o.tipo, o.unid, obName(o.obra)]
           .filter(Boolean).join(' ').toLowerCase();
+        // Contrato do empreiteiro (primeira linha dele): contratado, medido
+        // acumulado, saldo a executar e o adiantamento pendente real — o
+        // que a próxima baixa compensa, no lugar do antigo "A compensar"
+        // (pago - medido), que descontava produção ainda não baixada.
+        const resumo = o.resumoEmpreiteiro;
+        const contratoHtml = resumo ? `<small class="orc-contrato">Contratado ${fmt(resumo.contratado)} · Medido ${fmt(resumo.medidoAcumulado)}</small>`
+          + `<small class="orc-contrato">Saldo a executar ${fmt(resumo.saldoExecutar)}</small>`
+          + (resumo.adiantamentoPendente > 0
+            ? `<small class="orc-compensar" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas">Adiantamento pendente ${fmt(resumo.adiantamentoPendente)}</small>`
+            : '') : '';
         return `<tr class="orc-service" data-orc-group="${gk}" data-orc-search="${orcEsc(busca)}">
           <td data-label="Etapa / Subetapa">${obra ? orcEsc(g.subEtapa || '—') : `${orcEsc(obName(o.obra))}<br><span class="med-muted">${orcEsc(g.subEtapa || '—')}</span>`}</td>
           <td data-label="Serviço"><b>${orcEsc(o.desc || 'Serviço')}</b></td>
-          <td data-label="Empreiteiro">${orcEsc(o.empreiteiro || '—')}</td>
+          <td data-label="Empreiteiro">${orcEsc(o.empreiteiro || '—')}${contratoHtml}</td>
           <td data-label="Unid.">${orcEsc(o.unid || '—')}</td>
           <td data-label="Qtd. Prev." class="num">${o.qtd || 0}</td>
           <td data-label="Vl. Unit." class="num">${fmt(o.vunit)}</td>
           <td data-label="Previsto" class="num">${fmt(o.vtotal)}</td>
           <td data-label="Medido" class="num">${fmt(o.medidoValor)}<small class="orc-med-qtd">${o.medidoQtd || 0} ${orcEsc(o.unid || '')}</small></td>
-          <td data-label="Pago" class="num">${fmt(o.pago)}${o.adiantamento ? `<small class="orc-med-qtd">adiant. ${fmt(o.adiantamento)}</small>` : ''}${o.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(o.excesso)}</small>` : ''}${o.resumoEmpreiteiro && o.resumoEmpreiteiro.aCompensar > 0 ? `<small class="orc-compensar" title="Pago (com adiantamentos) acima da produção medida">A compensar ${fmt(o.resumoEmpreiteiro.aCompensar)}</small>` : ''}</td>
+          <td data-label="Pago" class="num">${fmt(o.pago)}${o.adiantamento ? `<small class="orc-med-qtd">adiant. ${fmt(o.adiantamento)}</small>` : ''}${o.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(o.excesso)}</small>` : ''}</td>
           <td data-label="A pagar" class="num">${fmt(o.aPagar)}</td>
           <td data-label="% exec.">${orcPct(o.pct)}</td>
           <td>
@@ -5381,6 +5420,53 @@ function medicaoFotosHtml(lista) {
   ).join('')}${fotos.length > 3 ? `<span class="med-photo-more">+${fotos.length - 3}</span>` : ''}</div>`;
 }
 
+// Compensação de adiantamento por medição (branch 4, só exibição): a mesma
+// fonte do Financeiro — compensado gravado na baixa ou compensável
+// esperado antes dela, alocado FIFO sem gravar nada. Mapa índice -> entrada.
+function medicaoCompensacaoPorIdx() {
+  const map = new Map();
+  if (!window.buildFinanceEntries) return map;
+  const fin = window.buildFinanceEntries(DB.financeiro || [], [], DB.medicao || [], [], {
+    orcamento: DB.orcamento || [], trabalhadores: DB.trabalhadores || []
+  });
+  (fin.all || []).forEach(e => { if (e.source === 'med') map.set(e.idx, e); });
+  return map;
+}
+
+// Quebra bruto/compensado/líquido de uma lista de medições do serviço.
+// `rotulo` distingue compensado já gravado de compensável esperado.
+function medicaoQuebraCompensacao(lista, compMap) {
+  let bruto = 0;
+  let compensavel = 0;
+  let gravada = false;
+  let esperada = false;
+  (lista || []).forEach(m => {
+    bruto += parseMoney(m.vtotal);
+    const entrada = compMap.get(m._idx);
+    if (entrada && Number(entrada.compensavel) > 0) {
+      compensavel += Number(entrada.compensavel);
+      if (entrada.compensacaoGravada) gravada = true; else esperada = true;
+    }
+  });
+  const rotulo = gravada && esperada ? 'Compensado/compensável'
+    : gravada ? 'Compensado' : 'Compensável';
+  return { bruto, compensavel, liquido: bruto - compensavel, rotulo };
+}
+
+function medicaoQuebraHtml(quebra) {
+  if (!quebra || !(quebra.compensavel > 0)) return '';
+  return `<small class="med-compensacao">${quebra.rotulo} ${fmt(quebra.compensavel)} · Líquido ${fmt(quebra.liquido)}</small>`;
+}
+
+// Alerta de adiantamento pendente do contrato (obra + empreiteiro): o valor
+// que a baixa das próximas medições aprovadas vai compensar.
+function medicaoPendenteAlertaHtml(obra, empreiteiro) {
+  const pendente = window.adiantamentoPendente
+    ? window.adiantamentoPendente(DB, obra, empreiteiro) : 0;
+  if (!(pendente > 0)) return '';
+  return `<span class="badge badge-orange med-pendente-alerta" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas deste contrato">Adiantamento pendente ${fmt(pendente)}</span>`;
+}
+
 function renderMedicao() {
   const obraSel = document.getElementById('med-filter-obra');
   if (obraSel) {
@@ -5427,6 +5513,7 @@ function renderMedicao() {
   const t = resumo.totais;
   const board = window.buildOrcamentoBoard ? window.buildOrcamentoBoard(DB, { obra }) : { linhas: [] };
   const financeiroPorChave = new Map(board.linhas.map(l => [l.key, l]));
+  const compMap = medicaoCompensacaoPorIdx();
 
   const porChave = new Map();
   (resumo.medicoes || []).forEach(m => {
@@ -5476,11 +5563,20 @@ function renderMedicao() {
       const tagRevisar = medicoes.some(m => m.serviceIdReview)
         ? ' <span class="med-tag" title="Há medições ligadas a este serviço por aproximação (mesmo nome em mais de uma frente). Abra o Histórico para confirmar.">vínculo a revisar</span>'
         : '';
+      const alertaPendente = medicaoPendenteAlertaHtml(obra, financeiro.empreiteiro || s.empreiteiro || '');
+      // A quebra acompanha o bruto exibido: com filtro de aprovação, as
+      // medições do filtro; sem filtro, o histórico acumulado do serviço.
+      const listaQuebra = aprovacao ? medicoes : (DB.medicao || [])
+        .map((m, i) => ({ ...m, _idx: i }))
+        .filter(m => m && m.obra === obra && window.medicaoServiceKey
+          && window.medicaoServiceKey(m) === s.key
+          && (window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada') !== 'Rejeitada');
+      const quebraHtml = medicaoQuebraHtml(medicaoQuebraCompensacao(listaQuebra, compMap));
 
       if (view === 'financeiro') {
         return `<tr class="med-row">
-          <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span></td>
-          <td class="num" data-label="Valor medido">${fmt(aprovacao ? valorFiltrado : s.valorAcum)}</td>
+          <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span>${alertaPendente ? `<br>${alertaPendente}` : ''}</td>
+          <td class="num" data-label="Valor medido">${fmt(aprovacao ? valorFiltrado : s.valorAcum)}${quebraHtml}</td>
           <td class="num" data-label="Aprovado">${fmt(aprovado)}</td>
           <td class="num" data-label="Pago">${fmt(pago)}</td>
           <td class="num" data-label="A pagar">${fmt(aPagar)}</td>
@@ -5491,7 +5587,7 @@ function renderMedicao() {
       }
       return `<tr class="med-row">
         <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${s.temOrcamento ? '' : ' <span class="med-tag">sem orçamento</span>'}${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span></td>
-        <td data-label="Subetapa / Equipe">${medicaoEsc(s.frente || '—')}<br><span class="med-muted">${medicaoEsc(s.empreiteiro || '—')}</span></td>
+        <td data-label="Subetapa / Equipe">${medicaoEsc(s.frente || '—')}<br><span class="med-muted">${medicaoEsc(s.empreiteiro || '—')}</span>${alertaPendente ? `<br>${alertaPendente}` : ''}</td>
         <td data-label="Unid.">${medicaoEsc(s.unid || '—')}</td>
         <td class="num" data-label="Previsto">${s.qprev || 0}</td>
         <td class="num ${s.saldo < 0 ? 'med-negative' : ''}" data-label="Acumulado">${s.qacum || 0}</td>
@@ -5526,6 +5622,9 @@ function openMedicaoHistorico(key) {
       : { texto: `${Math.min(100, Math.max(0, servico.pct)).toFixed(1)}%`, over: servico.pct > 100 })
     : null;
   const pct = pctEx ? pctEx.texto : 'sem orçamento';
+  const compMap = medicaoCompensacaoPorIdx();
+  const alertaPendente = medicaoPendenteAlertaHtml(
+    obra, servico?.empreiteiro || (lista[0] && lista[0].equipe) || '');
 
   panel.style.display = '';
   panel.innerHTML = `
@@ -5543,6 +5642,7 @@ function openMedicaoHistorico(key) {
       <div><span>Executado</span><b>${pct}${pctEx && pctEx.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : ''}</b></div>
       <div><span>Valor medido</span><b>${fmt(servico ? servico.valorAcum : 0)}</b></div>
     </div>
+    ${alertaPendente ? `<div class="med-pendente-linha">${alertaPendente}</div>` : ''}
     <div class="table-wrap med-history-wrap">
       <table class="med-history-table">
         <thead><tr><th>Data</th><th>Qtd. atual</th><th>Acum.</th><th>Valor</th><th>Equipe</th><th>Aprovação</th><th>Pagamento</th><th>Evidências</th><th>Obs.</th><th>Ações</th></tr></thead>
@@ -5553,7 +5653,7 @@ function openMedicaoHistorico(key) {
             <td data-label="Data">${medicaoEsc(fmtDate(m.semana || m.data))}${m.serviceIdReview ? '<br><span class="med-tag" title="Ligada a este serviço por aproximação">vínculo a revisar</span>' : ''}</td>
             <td class="num" data-label="Qtd. atual">${m.qreal || 0}</td>
             <td class="num" data-label="Acum.">${m.qacum || ((parseFloat(m.qant) || 0) + (parseFloat(m.qreal) || 0))}</td>
-            <td class="num" data-label="Valor">${fmt(m.vtotal || 0)}</td>
+            <td class="num" data-label="Valor">${fmt(m.vtotal || 0)}${medicaoQuebraHtml(medicaoQuebraCompensacao([m], compMap))}</td>
             <td data-label="Equipe">${medicaoEsc(m.equipe || '—')}</td>
             <td data-label="Aprovação">${medicaoEsc(window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada')}</td>
             <td data-label="Pagamento">${medicaoEsc(m.pgtoStatus || 'Pendente')}</td>
