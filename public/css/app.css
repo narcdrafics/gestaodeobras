@@ -1219,15 +1219,22 @@ body.light-mode .rel-filters input[type="date"] { color-scheme: light; }
 /* ==================== ORÇAMENTO ==================== */
 .orc-filter-obra { min-width: 180px; max-width: 240px; }
 #orc-tbody .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.orc-group td { background: var(--bg3); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--text2); padding: 8px 12px; }
+/* Grupo/subtotal na paleta ux da pagina (padrao Presenca/Almocos/
+   Financeiro). Nao usar --bg2/--bg3/--text2 da casca: sem escolha
+   de tema e com a empresa em dark, elas valem #111/#161616/#E5E5E5 da
+   casca generica, mas o texto da pagina clara e --ux-ink-800 — grupo e
+   subtotal viravam barras pretas ilegiveis (video 14/12/2026, celular;
+   no card mobile o fundo do td pintava sobre o --ux-surface do tr).
+   As variaveis --ux-* acompanham claro, escuro e o padrao sem escolha. */
+.orc-group td { background: var(--ux-surface-3); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--ux-ink-800); padding: 8px 12px; }
 .orc-subetapa { color: var(--accent); font-weight: 600; text-transform: none; letter-spacing: 0; }
-.orc-med-qtd { display: block; font-size: 10.5px; color: var(--text3); font-weight: 400; }
-.orc-subtotal td { background: var(--bg2); font-weight: 600; border-top: 1px solid var(--border); }
-.orc-avulso td { font-size: 11.5px; color: var(--text3); font-style: italic; }
+.orc-med-qtd { display: block; font-size: 10.5px; color: var(--ux-muted); font-weight: 400; }
+.orc-subtotal td { background: var(--ux-surface-2); color: var(--ux-ink); font-weight: 700; border-top: 2px solid var(--ux-line); }
+.orc-avulso td { font-size: 11.5px; color: var(--ux-muted); font-style: italic; }
 .orc-excesso { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800; color: var(--red, #ef4444); }
 .orc-compensar { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800; color: var(--orange, #f59e0b); }
 .orc-saldo-receber { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800; color: var(--red, #ef4444); white-space: normal; }
-.orc-contrato { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 400; color: var(--text3); white-space: normal; }
+.orc-contrato { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 400; color: var(--ux-muted); white-space: normal; }
 
 /* ==================== MEDIÇÃO ==================== */
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
