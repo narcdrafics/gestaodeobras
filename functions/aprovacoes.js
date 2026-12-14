@@ -395,6 +395,206 @@ function efeitosCompra(payload, estado, base, tenantId, aprovacao, agora) {
   };
 }
 
+// ==================== COMPENSAÇÃO DE ADIANTAMENTO (MEDIÇÃO) ====================
+// Espelho servidor de preview/aplicarCompensacaoMedicao
+// (public/js/utils.module.js): a solicitação pode ter sido preparada antes
+// de outro adiantamento/medição, então a compensação é recalculada aqui,
+// na aplicação, contra o estado atual do tenant. Manter as duas em sincronia:
+// sem teto percentual, compensa o pendente do contrato (obra + empreiteiro)
+// até o valor da medição, FIFO, líquido nunca negativo, resto pendente.
+
+function textoNormalizadoCompensacao(valor) {
+  return String(valor == null ? '' : valor)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function numeroCompensacao(valor) {
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : 0;
+  if (valor == null || valor === '') return 0;
+  let texto = String(valor).replace(/\s/g, '').replace(/^R\$/i, '');
+  if (texto.includes(',')) texto = texto.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(texto);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+function centavosServidor(valor) {
+  return Math.round((Number(valor) || 0) * 100) / 100;
+}
+
+function statusPagamentoServidor(status) {
+  const s = textoNormalizadoCompensacao(status);
+  if (s === 'pago' || s === 'quitado') return 'Pago';
+  if (s === 'parcial' || s === 'pago parcial') return 'Parcial';
+  if (s === 'atrasado') return 'Atrasado';
+  return 'Pendente';
+}
+
+function chaveServicoOrcamentoServidor(o) {
+  if (!o) return '';
+  if (o.id) return String(o.id);
+  return [o.obra, o.etapa, o.desc].map(textoNormalizadoCompensacao).join('|');
+}
+
+function chaveServicoMedicaoServidor(m) {
+  if (!m) return '';
+  if (m.serviceId) return String(m.serviceId);
+  if (m.orcKey) return String(m.orcKey);
+  return [m.obra, m.etapa, m.servico].map(textoNormalizadoCompensacao).join('|');
+}
+
+function aprovacaoMedicaoServidor(m) {
+  const bruto = m && (m.aprovacao || m.aprovado);
+  if (!bruto) return 'Aprovada';
+  const s = textoNormalizadoCompensacao(bruto);
+  if (s === 'aprovada' || s === 'aprovado') return 'Aprovada';
+  if (s === 'rejeitada' || s === 'rejeitado') return 'Rejeitada';
+  return 'Pendente';
+}
+
+function empreiteiroDaLinhaServidor(estado, m) {
+  const chave = chaveServicoMedicaoServidor(m);
+  if (!chave) return '';
+  const linha = comoArray(estado.orcamento)
+    .find(o => o && chaveServicoOrcamentoServidor(o) === chave);
+  return linha ? (linha.empreiteiro || linha.equipe || '') : '';
+}
+
+function lancamentoDoContratoServidor(estado, f, alvo) {
+  const nomeTrabalhador = (cod) => {
+    const t = comoArray(estado.trabalhadores)
+      .find(x => x && String(x.cod) === String(cod));
+    return t ? t.nome : '';
+  };
+  const destino = String(f.destino || '');
+  const candidatos = [f.forn];
+  if (f.trab) candidatos.push(nomeTrabalhador(f.trab));
+  if (destino.startsWith('emp:')) candidatos.push(destino.slice(4));
+  if (destino.startsWith('trab:')) candidatos.push(nomeTrabalhador(destino.slice(5)));
+  return candidatos.some(n => textoNormalizadoCompensacao(n) === alvo);
+}
+
+function medicaoDoContratoServidor(estado, m, alvo) {
+  const candidatos = [m.equipe, m.empreiteiro, empreiteiroDaLinhaServidor(estado, m)];
+  return candidatos.some(n => textoNormalizadoCompensacao(n) === alvo);
+}
+
+function adiantamentoValorPagoServidor(f) {
+  const status = statusPagamentoServidor(f.status || f.pgtoStatus);
+  if (status !== 'Pago' && status !== 'Parcial') return 0;
+  const realEfetivo = numeroCompensacao(f.real) > 0
+    ? numeroCompensacao(f.real) : numeroCompensacao(f.prev);
+  const valor = status === 'Parcial'
+    ? Math.min(numeroCompensacao(f.valpago), realEfetivo)
+    : realEfetivo;
+  return valor > 0 ? centavosServidor(valor) : 0;
+}
+
+function dataOrdemAdiantamentoServidor(f) {
+  const texto = String((f && f.data) || '').trim();
+  const br = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  const iso = texto.match(/^\d{4}-\d{2}-\d{2}/);
+  return iso ? iso[0] : '';
+}
+
+/**
+ * Registra a compensação em `item` (medição sendo aplicada como Pago):
+ * compensado/compensadoDe (FIFO)/liquido e valpago = líquido em caixa.
+ * `indiceExcluir` tira a versão anterior da própria medição da conta.
+ */
+function aplicarCompensacaoMedicaoServidor(estado, item, indiceExcluir, caixaAntes) {
+  const total = centavosServidor(numeroCompensacao(item.vtotal));
+  if (!(total > 0) || aprovacaoMedicaoServidor(item) === 'Rejeitada') return null;
+  const empreiteiro = empreiteiroDaLinhaServidor(estado, item)
+    || item.empreiteiro || item.equipe || '';
+  const alvo = textoNormalizadoCompensacao(empreiteiro);
+  const obraCod = item.obra ? String(item.obra) : '';
+  const caixa = centavosServidor(Math.max(0, numeroCompensacao(caixaAntes)));
+  const teto = Math.max(0, centavosServidor(total - caixa));
+
+  const lista = [];
+  if (alvo) {
+    comoArray(estado.financeiro).forEach((f, idx) => {
+      if (!f || textoNormalizadoCompensacao(f.tipo) !== 'adiantamento') return;
+      if (obraCod && f.obra && String(f.obra) !== obraCod) return;
+      if (!lancamentoDoContratoServidor(estado, f, alvo)) return;
+      const valor = adiantamentoValorPagoServidor(f);
+      if (!(valor > 0)) return;
+      lista.push({ idx, id: f.id ? String(f.id) : '', f, valor, restante: valor });
+    });
+    lista.sort((a, b) => dataOrdemAdiantamentoServidor(a.f)
+      .localeCompare(dataOrdemAdiantamentoServidor(b.f)) || a.idx - b.idx);
+  }
+
+  let compensadoTotal = 0;
+  let compensadoSemRef = 0;
+  if (alvo) {
+    comoArray(estado.medicao).forEach((m, i) => {
+      if (!m || i === indiceExcluir) return;
+      const valor = Math.max(0, numeroCompensacao(m.compensado));
+      if (!(valor > 0)) return;
+      if (obraCod && String(m.obra || '') !== obraCod) return;
+      if (aprovacaoMedicaoServidor(m) === 'Rejeitada') return;
+      if (!medicaoDoContratoServidor(estado, m, alvo)) return;
+      compensadoTotal += valor;
+      let coberto = 0;
+      (Array.isArray(m.compensadoDe) ? m.compensadoDe : []).forEach(ref => {
+        if (!ref) return;
+        const poolItem = ref.id
+          ? lista.find(x => x.id && x.id === String(ref.id))
+          : lista.find(x => x.idx === ref.idx);
+        if (!poolItem) return;
+        if (ref.forn
+          && textoNormalizadoCompensacao(ref.forn) !== textoNormalizadoCompensacao(poolItem.f.forn)) return;
+        if (ref.data && String(ref.data) !== String(poolItem.f.data || '')) return;
+        const uso = Math.min(poolItem.restante, Math.max(0, numeroCompensacao(ref.valor)));
+        poolItem.restante = centavosServidor(poolItem.restante - uso);
+        coberto = centavosServidor(coberto + uso);
+      });
+      compensadoSemRef = centavosServidor(
+        compensadoSemRef + Math.max(0, valor - coberto));
+    });
+  }
+
+  let faltaAnterior = compensadoSemRef;
+  lista.forEach(poolItem => {
+    if (!(faltaAnterior > 0)) return;
+    const uso = Math.min(poolItem.restante, faltaAnterior);
+    poolItem.restante = centavosServidor(poolItem.restante - uso);
+    faltaAnterior = centavosServidor(faltaAnterior - uso);
+  });
+
+  const adiantado = lista.reduce((a, x) => a + x.valor, 0);
+  const restante = lista.reduce((a, x) => a + x.restante, 0);
+  const pendente = Math.max(0, Math.min(
+    restante, centavosServidor(adiantado - compensadoTotal)));
+  const compensado = centavosServidor(Math.min(pendente, teto));
+
+  const compensadoDe = [];
+  let falta = compensado;
+  lista.forEach(poolItem => {
+    if (!(falta > 0) || !(poolItem.restante > 0)) return;
+    const uso = centavosServidor(Math.min(poolItem.restante, falta));
+    if (!(uso > 0)) return;
+    compensadoDe.push({
+      idx: poolItem.idx,
+      ...(poolItem.id ? { id: poolItem.id } : {}),
+      data: poolItem.f.data || '',
+      forn: poolItem.f.forn || '',
+      desc: poolItem.f.desc || '',
+      valor: uso
+    });
+    falta = centavosServidor(falta - uso);
+  });
+
+  item.compensado = compensado;
+  item.compensadoDe = compensadoDe;
+  item.liquido = centavosServidor(total - compensado);
+  item.valpago = centavosServidor(caixa + Math.max(0, item.liquido - caixa));
+  item.pgtoStatus = 'Pago';
+  return { compensado, liquido: item.liquido, valpago: item.valpago };
+}
+
 function efeitosMedicao(payload, estado, base, aprovacao, agora) {
   const indice = Number(payload.indice);
   const criando = payload.criar === true;
@@ -405,6 +605,21 @@ function efeitosMedicao(payload, estado, base, aprovacao, agora) {
   item.qreal = Number(item.qreal) || 0;
   item.vunit = Number(item.vunit) || 0;
   item.vtotal = item.qreal * item.vunit;
+  // Baixa como Pago compensa o adiantamento pendente e paga o líquido,
+  // recalculado contra o estado atual (a prévia do cliente pode estar
+  // velha). Medição antiga já paga sem o campo não é reescrita; sair de
+  // Pago estorna a compensação. O merge com `antes` ressuscitaria os
+  // campos apagados no cliente, por isso o delete explícito aqui.
+  if (item.pgtoStatus === 'Pago'
+    && (criando || !antes || antes.pgtoStatus !== 'Pago' || antes.compensado != null)) {
+    aplicarCompensacaoMedicaoServidor(
+      estado, item, criando ? -1 : indice,
+      antes && antes.pgtoStatus === 'Parcial' ? antes.valpago : 0);
+  } else {
+    delete item.compensado;
+    delete item.compensadoDe;
+    delete item.liquido;
+  }
   item.aprovacao = 'Aprovado';
   item.aprovadoPor = aprovacao.decididoPor;
   item.aprovadoEm = agora;
@@ -779,6 +994,7 @@ module.exports = {
   validarIntegridadeFinanceira,
   comoArray,
   construirEfeitos,
+  aplicarCompensacaoMedicaoServidor,
   aplicarAprovacaoPorId,
   aoEscreverAprovacao,
   processarAprovacoesJob
