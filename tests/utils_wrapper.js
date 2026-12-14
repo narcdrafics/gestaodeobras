@@ -56,6 +56,7 @@ export const newServiceId = window.newServiceId;
 export const migrateServiceIds = window.migrateServiceIds;
 export const buildOrcamentoBoard = window.buildOrcamentoBoard;
 export const adiantamentoPendente = window.adiantamentoPendente;
+export const saldoReceberEmpreiteiro = window.saldoReceberEmpreiteiro;
 export const compensacaoPorAdiantamento = window.compensacaoPorAdiantamento;
 export const previewCompensacaoMedicao = window.previewCompensacaoMedicao;
 export const aplicarCompensacaoMedicao = window.aplicarCompensacaoMedicao;

@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213020';
+const HTML_CACHE_VERSION = '20261213021';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3965,15 +3965,28 @@ function finValueHtml(entry) {
 // Selo do adiantamento: a compensar enquanto o pendente dele não é
 // compensado nas medições, compensado (total ou parcial) depois.
 // Adiantamento ainda não pago não tem selo: é obrigação a pagar, e só
-// vira compensável depois de pago.
+// vira compensável depois de pago. Contrato executado por completo (ou
+// obra concluída): a parte não compensada é saldo a receber do
+// empreiteiro — caixa antecipado a recuperar, não custo nem receita;
+// se uma medição nova surgir, ela compensa este saldo na baixa.
 function finAdiantamentoSeloHtml(entry) {
   if (entry.categoria !== 'adiantamento' || !entry.adiantamentoEstado) return '';
+  const saldoReceber = Number(entry.adiantamentoSaldoReceber) || 0;
   if (entry.adiantamentoEstado === 'compensado') {
     return `<span class="badge badge-green fin-tag fin-selo-compensacao" title="Adiantamento já compensado nas medições baixadas">Compensado ${fmt(entry.adiantamentoCompensado)}</span>`;
   }
   if (entry.adiantamentoEstado === 'parcial') {
-    return `<span class="badge badge-yellow fin-tag fin-selo-compensacao" title="Parte do adiantamento já compensada nas medições; o resto compensa nas próximas baixas">Parcialmente compensado</span>`
-      + `<small class="fin-compensacao-detalhe">compensado ${fmt(entry.adiantamentoCompensado)} · a compensar ${fmt(entry.adiantamentoACompensar)}</small>`;
+    const resto = saldoReceber > 0
+      ? `saldo a receber ${fmt(saldoReceber)}`
+      : `a compensar ${fmt(entry.adiantamentoACompensar)}`;
+    const titulo = saldoReceber > 0
+      ? 'Parte do adiantamento já compensada nas medições; o contrato está executado por completo e o resto é saldo a receber do empreiteiro'
+      : 'Parte do adiantamento já compensada nas medições; o resto compensa nas próximas baixas';
+    return `<span class="badge badge-yellow fin-tag fin-selo-compensacao" title="${titulo}">Parcialmente compensado</span>`
+      + `<small class="fin-compensacao-detalhe">compensado ${fmt(entry.adiantamentoCompensado)} · ${resto}</small>`;
+  }
+  if (saldoReceber > 0) {
+    return `<span class="badge badge-red fin-tag fin-selo-compensacao" title="Contrato executado por completo com adiantamento ainda não compensado: saldo a receber do empreiteiro. Se uma medição nova surgir, ela compensa este saldo na baixa">Saldo a receber ${fmt(saldoReceber)}</span>`;
   }
   return `<span class="badge badge-orange fin-tag fin-selo-compensacao" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas">A compensar ${fmt(entry.adiantamentoACompensar)}</span>`;
 }
@@ -4185,7 +4198,7 @@ function finGroupHeaderHtml(unit, unitIndex) {
         <span>${unit.label}</span>
         <span class="badge badge-gray">${unit.entries.length}</span>
         <span class="fin-group-total">${unit.groupKey === 'tipo:adiantamento'
-          ? `Adiantado ${fmt(unit.adiantado)} · A compensar ${fmt(unit.aCompensar)}`
+          ? `Adiantado ${fmt(unit.adiantado)} · A compensar ${fmt(unit.aCompensar)}${unit.saldoReceber > 0 ? ` · Saldo a receber ${fmt(unit.saldoReceber)}` : ''}`
           : `Total ${fmt(unit.total)} · A pagar ${fmt(unit.aPagar)}`}</span>
       </div>
     </td>
@@ -4226,7 +4239,12 @@ function finBuildUnits(entries) {
       total: groupEntries.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0),
       aPagar: groupEntries.reduce((a, e) => a + (Number(e.pendente) || 0), 0),
       adiantado: groupEntries.reduce((a, e) => a + (e.categoria === 'adiantamento' ? (Number(e.valor) || 0) : 0), 0),
-      aCompensar: groupEntries.reduce((a, e) => a + (Number(e.adiantamentoACompensar) || 0), 0)
+      // Saldo a receber (contrato fechado) sai do "a compensar" do grupo
+      // e aparece ao lado, sem duplicar o mesmo valor nos dois rótulos.
+      aCompensar: groupEntries.reduce((a, e) => a
+        + Math.max(0, (Number(e.adiantamentoACompensar) || 0)
+          - (Number(e.adiantamentoSaldoReceber) || 0)), 0),
+      saldoReceber: groupEntries.reduce((a, e) => a + (Number(e.adiantamentoSaldoReceber) || 0), 0)
     });
 
     if (finState.collapsedGroups.has(groupKey)) return;
@@ -4377,7 +4395,8 @@ function renderFinanceiro() {
   const summary = window.summarizeFinanceCosts
     ? window.summarizeFinanceCosts(DB.financeiro, DB.presenca, DB.medicao, DB.almocos, {
       ...options,
-      orcamento: DB.orcamento || [], trabalhadores: DB.trabalhadores || []
+      orcamento: DB.orcamento || [], trabalhadores: DB.trabalhadores || [],
+      obras: DB.obras || []
     })
     : { all: [], byCategory: {}, kpis: { total: 0, pago: 0, aPagar: 0, count: 0 } };
   window._finSummary = summary;
@@ -4688,9 +4707,11 @@ function renderOrcamento() {
         const resumo = o.resumoEmpreiteiro;
         const contratoHtml = resumo ? `<small class="orc-contrato">Contratado ${fmt(resumo.contratado)} · Medido ${fmt(resumo.medidoAcumulado)}</small>`
           + `<small class="orc-contrato">Saldo a executar ${fmt(resumo.saldoExecutar)}</small>`
-          + (resumo.adiantamentoPendente > 0
-            ? `<small class="orc-compensar" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas">Adiantamento pendente ${fmt(resumo.adiantamentoPendente)}</small>`
-            : '') : '';
+          + (resumo.saldoReceber > 0
+            ? `<small class="orc-saldo-receber" title="Contrato executado por completo (ou obra concluída) com adiantamento ainda não compensado: caixa antecipado a recuperar do empreiteiro, não é custo nem receita. Se uma medição nova surgir, ela compensa este saldo na baixa">Saldo a receber do empreiteiro: ${fmt(resumo.saldoReceber)}</small>`
+            : resumo.adiantamentoPendente > 0
+              ? `<small class="orc-compensar" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas">Adiantamento pendente ${fmt(resumo.adiantamentoPendente)}</small>`
+              : '') : '';
         return `<tr class="orc-service" data-orc-group="${gk}" data-orc-search="${orcEsc(busca)}">
           <td data-label="Etapa / Subetapa">${obra ? orcEsc(g.subEtapa || '—') : `${orcEsc(obName(o.obra))}<br><span class="med-muted">${orcEsc(g.subEtapa || '—')}</span>`}</td>
           <td data-label="Serviço"><b>${orcEsc(o.desc || 'Serviço')}</b></td>
@@ -5459,8 +5480,15 @@ function medicaoQuebraHtml(quebra) {
 }
 
 // Alerta de adiantamento pendente do contrato (obra + empreiteiro): o valor
-// que a baixa das próximas medições aprovadas vai compensar.
+// que a baixa das próximas medições aprovadas vai compensar. Contrato
+// executado por completo (ou obra concluída): o alerta vira saldo a
+// receber do empreiteiro, que uma medição nova ainda compensa na baixa.
 function medicaoPendenteAlertaHtml(obra, empreiteiro) {
+  const saldoReceber = window.saldoReceberEmpreiteiro
+    ? window.saldoReceberEmpreiteiro(DB, obra, empreiteiro) : 0;
+  if (saldoReceber > 0) {
+    return `<span class="badge badge-red med-pendente-alerta" title="Contrato executado por completo (ou obra concluída) com adiantamento ainda não compensado: caixa antecipado a recuperar do empreiteiro. Se uma medição nova surgir, ela compensa este saldo na baixa">Saldo a receber do empreiteiro: ${fmt(saldoReceber)}</span>`;
+  }
   const pendente = window.adiantamentoPendente
     ? window.adiantamentoPendente(DB, obra, empreiteiro) : 0;
   if (!(pendente > 0)) return '';
