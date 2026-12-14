@@ -115,6 +115,9 @@ window.calcWeeklyPendingPayments = calcWeeklyPendingPayments;
 const FIN_CATEGORIES = [
   { key: 'mao-de-obra', label: 'Mão de obra', icon: 'engineering' },
   { key: 'empreiteiro', label: 'Empreiteiros', icon: 'handyman' },
+  // Adiantamento é antecipação de caixa, não custo: categoria própria para
+  // não cair em "outros" nem dobrar com a medição que ele compensa.
+  { key: 'adiantamento', label: 'Adiantamentos', icon: 'payments' },
   { key: 'almoco', label: 'Almoços', icon: 'restaurant' },
   { key: 'material', label: 'Material', icon: 'build' },
   { key: 'outros', label: 'Outros', icon: 'push_pin' }
@@ -155,6 +158,9 @@ const normalizePgtoStatus = (status) => {
 const categorizeFinanceType = (tipo) => {
   const t = normalizeText(tipo);
   if (!t) return 'outros';
+  // Antes de empreiteiro/medição: "Adiantamento" (mesmo citando o
+  // empreiteiro) é caixa antecipado, nunca custo do grupo Empreiteiros.
+  if (t.includes('adiantamento')) return 'adiantamento';
   if (t.includes('almo')) return 'almoco';
   if (t.includes('empreit') || t.includes('medi')) return 'empreiteiro';
   if (t.includes('material') || t.includes('insumo') || t.includes('equipamento')) return 'material';
@@ -533,6 +539,19 @@ function buildFinanceDateFilter(options = {}) {
  * Fonte única de lançamentos financeiros do app.
  * Manuais + presença + medições + almoços, todos normalizados e com o valor
  * histórico efetivamente gravado em cada origem.
+ *
+ * Custo x caixa (branch 3 do plano de adiantamentos): o custo conta uma vez,
+ * na medição (bruto executado); adiantamento é só caixa. Cada entrada carrega
+ * `custo`/`custoRealizado` (o que soma nos KPIs de custo) separados do valor
+ * de face (`valor`/`valorRealizado`, exibido na linha) e do caixa
+ * (`jaPago`/`pendente`). Para adiantamento, custo é 0 e o caixa conta; para
+ * medição, custo é o bruto e o caixa é o líquido. KPI `total` é custo,
+ * `pago` é caixa pago e `aPagar` é caixa futuro (líquido esperado).
+ *
+ * `options.orcamento`/`options.trabalhadores` (opcionais) dão o contexto do
+ * contrato (empreiteiro da linha do orçamento, nome do trabalhador do
+ * adiantamento) para o aPagar pré-baixa; sem eles, o casamento usa
+ * equipe/forn/destino dos próprios lançamentos.
  */
 function buildFinanceEntries(fin, pres, med, alm, options = {}) {
   const entries = [];
@@ -540,6 +559,54 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
   const filterObra = options.obra
     ? (value) => (value || 'Geral') === options.obra
     : () => true;
+
+  // Compensável esperado de cada medição ainda não baixada, sem gravar nada:
+  // o pendente do contrato (adiantamentos pagos - compensações já
+  // registradas) é alocado FIFO entre as medições em aberto do mesmo
+  // contrato (data, depois índice), como as baixas sequenciais fariam —
+  // sem alocação, duas medições de 1.500 com pendente de 2.000 mostrariam
+  // aPagar 0 + 0 em vez de 0 + 1.000. Calculado sobre os arrays inteiros
+  // (antes dos filtros de período/obra): adiantamento de outro mês compensa
+  // a medição deste mês. Medição com `compensado` já gravado não recebe
+  // alocação nova (o pool já descontou esse valor). Só adiantamento JÁ PAGO
+  // compensa: adiantamento pendente continua obrigação própria no aPagar e
+  // não reduz a medição até ser pago.
+  const compensavelPorMedicao = new Map();
+  {
+    const contexto = {
+      financeiro: fin || [], medicao: med || [],
+      orcamento: options.orcamento || [], trabalhadores: options.trabalhadores || []
+    };
+    const porContrato = new Map();
+    (med || []).forEach((m, i) => {
+      if (!m || medicaoAprovacao(m) === 'Rejeitada') return;
+      if (m.compensado != null) return;
+      if (normalizePgtoStatus(m.pgtoStatus) === 'Pago') return;
+      if (!(parseMoney(m.vtotal) > 0)) return;
+      const empreiteiro = empreiteiroDaMedicao(contexto, m);
+      if (!empreiteiro) return;
+      const chave = `${m.obra || ''}|${normalizeText(empreiteiro)}`;
+      if (!porContrato.has(chave)) {
+        porContrato.set(chave, { obra: m.obra || '', empreiteiro, itens: [] });
+      }
+      porContrato.get(chave).itens.push({ m, i });
+    });
+    porContrato.forEach(({ obra, empreiteiro, itens }) => {
+      let restante = adiantamentoPendente(contexto, obra, empreiteiro);
+      itens
+        .sort((a, b) => String(a.m.semana || a.m.data || '')
+          .localeCompare(String(b.m.semana || b.m.data || '')) || a.i - b.i)
+        .forEach(({ m, i }) => {
+          const bruto = parseMoney(m.vtotal);
+          const caixaAntes = normalizePgtoStatus(m.pgtoStatus) === 'Parcial'
+            ? Math.min(Math.max(0, parseMoney(m.valpago)), bruto) : 0;
+          const compensavel = Math.round(
+            Math.min(restante, Math.max(0, bruto - caixaAntes)) * 100) / 100;
+          compensavelPorMedicao.set(i, compensavel);
+          restante = Math.round((restante - compensavel) * 100) / 100;
+        });
+    });
+  }
 
   (fin || []).forEach((f, i) => {
     if (!f || !filterDate(f.data) || !filterObra(f.obra)) return;
@@ -558,12 +625,16 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     const valpagoRaw = parseMoney(f.valpago);
     const jaPago = status === 'Pago' ? valor : (status === 'Parcial' ? Math.min(valpagoRaw, valor) : 0);
     const pendente = isDesconto ? 0 : (status === 'Pago' ? 0 : Math.max(0, valor - jaPago));
+    const categoria = categorizeFinanceType(f.tipo);
+    // Adiantamento fora do custo: soma só no caixa (jaPago/pendente). O
+    // valor de face continua na linha; quem soma custo usa custo*.
+    const isAdiantamento = categoria === 'adiantamento';
 
     entries.push({
       source: 'fin', idx: i, manual: true, auto: false,
       data: f.data || '', obra: f.obra || 'Geral',
       tipo: f.tipo || 'Geral',
-      categoria: categorizeFinanceType(f.tipo),
+      categoria,
       desc: f.desc || 'Lançamento manual',
       forn: f.forn || '', benef: f.forn || '',
       etapa: f.etapa || '', nf: f.nf || '', pgto: f.pgto || '',
@@ -571,6 +642,8 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       obs: f.obs || '',
       real: valor, prev, valor, hasPrev: prevRaw !== 0,
       valorRealizado, valorPrevisto,
+      custo: isAdiantamento ? 0 : valor,
+      custoRealizado: isAdiantamento ? 0 : valorRealizado,
       status, jaPago, pendente,
       valpago: valpagoRaw,
       totalBruto: valor,
@@ -599,6 +672,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       obs: p.justif || p.obs || '',
       real: total, prev: 0, valor: total, hasPrev: false,
       valorRealizado: total, valorPrevisto: 0,
+      custo: total, custoRealizado: total,
       status, jaPago, pendente,
       valpago: valpagoRaw,
       totalBruto: total,
@@ -616,15 +690,20 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     if (!(total > 0)) return;
     const status = normalizePgtoStatus(m.pgtoStatus);
     const valpagoRaw = parseMoney(m.valpago);
-    // Compensação de adiantamento (branch 2): `compensado` é a parte do valor
-    // da medição quitada com adiantamento já pago, e `valpago` é o caixa
-    // (líquido). jaPago é caixa, nunca o bruto, senão o board soma o
-    // adiantamento e a medição inteira (9.000 no exemplo canônico).
-    // Medição antiga sem o campo mantém a regra histórica (Pago = total),
-    // mesmo com valpago zerado/ausente: migração suave, sem reescrever dado.
+    // Compensação de adiantamento (branches 2-3): `compensado` é a parte do
+    // valor da medição quitada com adiantamento já pago, gravada na baixa, e
+    // `valpago` é o caixa (líquido). jaPago é caixa, nunca o bruto, senão o
+    // board soma o adiantamento e a medição inteira (9.000 no canônico).
+    // Pré-baixa, `compensavel` é o esperado (alocado acima, sem gravar) e o
+    // aPagar já reflete o líquido esperado. Medição antiga sem o campo
+    // mantém a regra histórica (Pago = total), mesmo com valpago
+    // zerado/ausente: migração suave, sem reescrever dado.
     const temCompensacao = m.compensado != null;
     const compensado = Math.min(total, Math.max(0, parseMoney(m.compensado)));
-    const liquido = Math.round((total - compensado) * 100) / 100;
+    const compensavel = temCompensacao
+      ? compensado
+      : Math.min(total, compensavelPorMedicao.get(i) || 0);
+    const liquido = Math.round((total - compensavel) * 100) / 100;
     const jaPago = status === 'Pago'
       ? (temCompensacao ? Math.min(Math.max(0, valpagoRaw), liquido) : total)
       : (status === 'Parcial' ? Math.min(Math.max(0, valpagoRaw), liquido) : 0);
@@ -642,9 +721,10 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       obs: m.obs || '',
       real: total, prev: 0, valor: total, hasPrev: false,
       valorRealizado: total, valorPrevisto: 0,
+      custo: total, custoRealizado: total,
       status, jaPago, pendente,
       aprovacao: medicaoAprovacao(m),
-      compensado, liquido,
+      compensado, compensavel, liquido,
       valpago: valpagoRaw,
       totalBruto: total,
       origem: 'Medição'
@@ -672,6 +752,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       obs: a.obs || '',
       real: total, prev: 0, valor: total, hasPrev: false,
       valorRealizado: total, valorPrevisto: 0,
+      custo: total, custoRealizado: total,
       status, jaPago, pendente,
       valpago: valpagoRaw,
       totalBruto: total,
@@ -684,38 +765,48 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
   const totalsByPeriod = {};
   const byCategory = {};
   FIN_CATEGORIES.forEach(c => {
-    byCategory[c.key] = { key: c.key, label: c.label, icon: c.icon, total: 0, pago: 0, aPagar: 0, count: 0 };
+    byCategory[c.key] = {
+      key: c.key, label: c.label, icon: c.icon,
+      total: 0, custo: 0, pago: 0, caixa: 0, aPagar: 0, count: 0
+    };
   });
   let total = 0;
   let pago = 0;
   let aPagar = 0;
 
   entries.forEach(f => {
+    // Totais de custo somam `custo`, nunca o valor de face: adiantamento
+    // (custo 0) entra só em pago/aPagar (caixa). O previsto dele também não
+    // é previsto de custo.
+    const custo = f.custo != null ? f.custo : f.valor;
     const cod = f.obra || 'Geral';
     if (!totalsByObra[cod]) totalsByObra[cod] = { prev: 0, real: 0, diff: 0 };
-    totalsByObra[cod].prev += f.prev;
-    totalsByObra[cod].real += f.valor;
+    totalsByObra[cod].prev += f.categoria === 'adiantamento' ? 0 : f.prev;
+    totalsByObra[cod].real += custo;
     totalsByObra[cod].diff = totalsByObra[cod].real - totalsByObra[cod].prev;
 
     const cat = byCategory[f.categoria] || byCategory.outros;
-    cat.total += f.valor;
+    cat.total += custo;
+    cat.custo += custo;
     cat.pago += f.jaPago;
+    cat.caixa += f.jaPago;
     cat.aPagar += f.pendente;
     cat.count++;
 
-    total += f.valor;
+    total += custo;
     pago += f.jaPago;
     aPagar += f.pendente;
 
     if (f.data) {
       const pId = getPeriodLabel(f.data, options.viewType || 'semanal');
       if (!totalsByPeriod[pId]) totalsByPeriod[pId] = { real: 0, items: 0 };
-      totalsByPeriod[pId].real += f.valor;
+      totalsByPeriod[pId].real += custo;
       totalsByPeriod[pId].items++;
     }
   });
 
-  const kpis = { total, pago, aPagar, count: entries.length };
+  // total = custo (sem dobrar adiantamento); pago = caixa pago.
+  const kpis = { total, custo: total, pago, caixa: pago, aPagar, count: entries.length };
   return { all: entries, entries, totalsByObra, totalsByPeriod, byCategory, kpis };
 }
 
@@ -724,7 +815,9 @@ function summarizeFinanceCosts(fin, pres, med, alm, options = {}) {
   return {
     ...summary,
     total: summary.kpis.total,
+    custo: summary.kpis.custo,
     pago: summary.kpis.pago,
+    caixa: summary.kpis.caixa,
     aPagar: summary.kpis.aPagar
   };
 }
@@ -1087,7 +1180,8 @@ const buildOrcamentoBoard = (db, options = {}) => {
 
   const financeiro = buildFinanceEntries(
     safeDb.financeiro || [], safeDb.presenca || [],
-    safeDb.medicao || [], safeDb.almocos || [], {}
+    safeDb.medicao || [], safeDb.almocos || [],
+    { orcamento: safeDb.orcamento || [], trabalhadores: safeDb.trabalhadores || [] }
   );
   const pagoPorServico = new Map();
   const aPagarPorServico = new Map();
@@ -1265,7 +1359,7 @@ const calcCustosDiarias = (presenca, options = {}) => {
   const pendente = all.filter(p => p.status !== 'Pago' && p.pendente > 0);
   return {
     registros: all.length,
-    custoTotal: all.reduce((a, p) => a + p.valor, 0),
+    custoTotal: all.reduce((a, p) => a + p.custo, 0),
     pendente,
     pendenteTotal: all.reduce((a, p) => a + p.pendente, 0),
     porObra: groupedByObra(all)
@@ -1273,29 +1367,35 @@ const calcCustosDiarias = (presenca, options = {}) => {
 };
 
 /**
- * Calcula custos de medições (empreitas) por período
+ * Calcula custos de medições (empreitas) por período.
+ * Custo é o bruto; o pendente é o líquido esperado quando o chamador passa
+ * `options.financeiro` (adiantamentos) e o contexto do contrato
+ * (`options.orcamento`/`options.trabalhadores`). Sem financeiro, não há
+ * adiantamento conhecido e o pendente segue o bruto menos o já pago.
  */
 const calcCustosMedicoes = (medicao, options = {}) => {
-  const { all } = buildFinanceEntries([], [], medicao, [], options);
-  const pendente = all.filter(m => m.status !== 'Pago' && m.pendente > 0);
+  const { all } = buildFinanceEntries(options.financeiro || [], [], medicao, [], options);
+  const medicoes = all.filter(e => e.source === 'med');
+  const pendente = medicoes.filter(m => m.status !== 'Pago' && m.pendente > 0);
   return {
-    registros: all.length,
-    custoTotal: all.reduce((a, m) => a + m.valor, 0),
+    registros: medicoes.length,
+    custoTotal: medicoes.reduce((a, m) => a + m.custo, 0),
     pendente,
-    pendenteTotal: all.reduce((a, m) => a + m.pendente, 0),
-    porObra: groupedByObra(all)
+    pendenteTotal: medicoes.reduce((a, m) => a + m.pendente, 0),
+    porObra: groupedByObra(medicoes)
   };
 };
 
 /**
- * Calcula custos financeiros (lançamentos manuais) por período
+ * Calcula custos financeiros (lançamentos manuais) por período.
+ * Adiantamento manual não entra no custo (só no caixa/pendente).
  */
 const calcCustosFinanceiro = (financeiro, options = {}) => {
   const { all } = buildFinanceEntries(financeiro, [], [], [], options);
   const pendente = all.filter(f => f.status !== 'Pago' && f.pendente > 0);
   return {
     registros: all.length,
-    custoTotal: all.reduce((a, f) => a + f.valor, 0),
+    custoTotal: all.reduce((a, f) => a + f.custo, 0),
     pendente,
     pendenteTotal: all.reduce((a, f) => a + f.pendente, 0),
     porObra: groupedByObra(all)
@@ -1393,26 +1493,31 @@ const calcCustoObra = (db, obraCod, options = {}) => {
     ? getPeriodoOptions(options)
     : { dataInicio: options.dataInicio || '', dataFim: options.dataFim || '' };
   // Mesma fonte única usada pelo Financeiro, Hoje e pelo relatório de vistoria.
+  // Custo realizado: medição pelo bruto, adiantamento fora (só caixa) —
+  // somar valorRealizado dobrava adiantamento + medição no Dashboard.
   const summary = buildFinanceEntries(
     db.financeiro, db.presenca, db.medicao, db.almocos,
-    { ...periodOptions, obra: obraCod }
+    {
+      ...periodOptions, obra: obraCod,
+      orcamento: db.orcamento || [], trabalhadores: db.trabalhadores || []
+    }
   );
   const entries = summary.all || [];
   const sumBy = (source) => entries
     .filter(e => e.source === source)
-    .reduce((a, e) => a + e.valorRealizado, 0);
+    .reduce((a, e) => a + e.custoRealizado, 0);
   const maoDeObra = sumBy('pre');
   const medicoes = sumBy('med');
   const financeiro = sumBy('fin');
   const almocos = sumBy('alm');
 
   return {
-    total: entries.reduce((a, e) => a + e.valorRealizado, 0),
+    total: entries.reduce((a, e) => a + e.custoRealizado, 0),
     maoDeObra,
     medicoes,
     financeiro,
     almocos,
-    diarias: entries.filter(e => e.source === 'pre' && e.valorRealizado > 0).length
+    diarias: entries.filter(e => e.source === 'pre' && e.custoRealizado > 0).length
   };
 };
 
@@ -1633,7 +1738,10 @@ const buildObraReport = (db, obraCod, options = {}) => {
 
   const finance = buildFinanceEntries(
     db.financeiro, db.presenca, db.medicao, db.almocos,
-    { dataInicio, dataFim, obra: obraCod }
+    {
+      dataInicio, dataFim, obra: obraCod,
+      orcamento: db.orcamento || [], trabalhadores: db.trabalhadores || []
+    }
   );
 
   const categorias = FIN_CATEGORIES.map(c => ({
@@ -1653,7 +1761,11 @@ const buildObraReport = (db, obraCod, options = {}) => {
   const medicoesCusto = (db.medicao || [])
     .filter(m => m && m.obra === obraCod && inPeriod(m.semana || m.data)
       && medicaoAprovacao(m) !== 'Rejeitada');
-  (finance.all || []).filter(e => e.valorRealizado !== 0).forEach(e => {
+  // Entra quem tem custo realizado; adiantamento (custo 0) entra pelo caixa
+  // para aparecer no extrato/categoria sem somar custo. Lançamento só
+  // previsto continua fora, como antes.
+  (finance.all || []).filter(e => e.custoRealizado !== 0
+    || (e.categoria === 'adiantamento' && (e.jaPago > 0 || e.valorRealizado !== 0))).forEach(e => {
     // Medição já representa o custo do empreiteiro daquele serviço. Se o usuário
     // também lançou "Empreiteiro" manualmente para o MESMO serviço, somar os dois
     // duplicaria o custo. O manual fica listado à parte, mas não entra no total.
@@ -1665,11 +1777,16 @@ const buildObraReport = (db, obraCod, options = {}) => {
   });
   entradas.forEach(e => {
     const cat = catMap[e.categoria] || catMap.outros;
-    const pago = e.status === 'Pago'
-      ? e.valorRealizado
-      : (e.status === 'Parcial' ? Math.min(e.jaPago, Math.max(0, e.valorRealizado)) : 0);
-    const aPagar = Math.max(0, e.valorRealizado - pago);
-    cat.realizado += e.valorRealizado;
+    // realizado = custo (medição bruta, adiantamento 0); pago/aPagar = caixa
+    // (adiantamento pago + líquido da medição). Por isso pago + aPagar pode
+    // diferir do realizado quando há adiantamento ainda não compensado:
+    // é caixa antecipado, não custo. O teto do parcial preserva a regra
+    // antiga de não pagar acima do realizado (desconto segue negativo).
+    const pago = (e.categoria === 'adiantamento' || e.custoRealizado < 0)
+      ? e.jaPago
+      : Math.min(e.jaPago, e.custoRealizado);
+    const aPagar = e.pendente;
+    cat.realizado += e.custoRealizado;
     cat.pago += pago;
     cat.aPagar += aPagar;
     cat.count++;
@@ -1739,7 +1856,7 @@ const buildObraReport = (db, obraCod, options = {}) => {
     }
     const item = equipeMap.get(key);
     item.dias++;
-    item.total += e.valorRealizado;
+    item.total += e.custoRealizado;
     item.pago += e.reportPago;
     item.aPagar += e.reportAPagar;
   });

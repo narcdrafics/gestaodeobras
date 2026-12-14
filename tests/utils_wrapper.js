@@ -78,3 +78,6 @@ export const registroDaObra = window.registroDaObra;
 export const registrosDaObra = window.registrosDaObra;
 export const trabalhadoresDaObra = window.trabalhadoresDaObra;
 
+export const categorizeFinanceType = window.categorizeFinanceType;
+export const financeCategoryLabel = window.financeCategoryLabel;
+export const FIN_CATEGORIES = window.FIN_CATEGORIES;
