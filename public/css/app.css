@@ -3124,6 +3124,39 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 .financeiro-page .fin-liquido { color: var(--ux-muted); font-weight: 600; }
 .financeiro-page .fin-adiantado-compensar { color: var(--ux-muted); font-weight: 600; }
 
+/* Financeiro desktop: barra de lançamentos compacta. O `.form-control`
+   global tem width: 100% e, sem override aqui, cada select da barra
+   (status, exibir, período) virava uma linha inteira — bloco gigante
+   com espaço vazio. No desktop os controles têm largura automática e
+   título + agrupar + busca + status + exibir ficam numa faixa enxuta
+   (quebra só se a largura não comportar). Mobile (<=768px) intocado:
+   busca + botão Filtros, demais seletores no painel recolhível. */
+@media (min-width: 769px) {
+  .financeiro-page .fin-table-card .ux-card-head {
+    align-items: center; padding: 10px 14px; gap: 8px 12px;
+  }
+  .financeiro-page .fin-table-card .ux-card-head h2 {
+    font-size: 14px; white-space: nowrap;
+  }
+  .financeiro-page .fin-table-card .ux-card-head p { display: none; }
+  .financeiro-page .fin-table-tools {
+    flex: 1 1 auto; min-width: 0; flex-wrap: wrap;
+    justify-content: flex-end; gap: 8px;
+  }
+  .financeiro-page .fin-table-tools .form-control { width: auto; }
+  .financeiro-page .fin-table-tools .search-input {
+    flex: 0 1 220px; width: 220px; min-width: 140px;
+  }
+  .financeiro-page .fin-table-tools #fin-status-filter {
+    flex: 0 1 auto; min-width: 150px;
+  }
+  .financeiro-page .fin-table-tools .fin-seg { flex: none; }
+  .financeiro-page .fin-table-tools .fin-seg button { white-space: nowrap; }
+  .financeiro-page .fin-table-tools .fin-page-size { flex: none; }
+  .financeiro-page .fin-table-tools .fin-page-size .form-control { min-width: 104px; }
+  .financeiro-page .fin-period-controls .form-control { width: auto; }
+}
+
 @media (max-width: 1180px) {
   .fin-heading-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
   .fin-table-tools { justify-content: flex-start; }

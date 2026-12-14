@@ -658,13 +658,22 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     const saldoReceberAdiant = compAdiant && compAdiant.aCompensar > 0
       && contratoComSaldoReceber(f) ? compAdiant.aCompensar : 0;
 
+    // Beneficiário exibido/buscável: adiantamento casa pelo destino
+    // explícito ou trabalhador vinculado mesmo com `forn` vazio ou
+    // divergente (é o mesmo casamento da compensação); nos demais
+    // manuais, `forn` manda e o destino só preenche o vazio. Sem isso a
+    // busca por beneficiário não encontrava o adiantamento.
+    const benef = (isAdiantamento ? empreiteiroDoLancamento(contexto, f) : '')
+      || f.forn || empreiteiroDoLancamento(contexto, f) || '';
+
     entries.push({
       source: 'fin', idx: i, manual: true, auto: false,
       data: f.data || '', obra: f.obra || 'Geral',
       tipo: f.tipo || 'Geral',
       categoria,
       desc: f.desc || 'Lançamento manual',
-      forn: f.forn || '', benef: f.forn || '',
+      forn: f.forn || '', benef,
+      destino: f.destino || '', trab: f.trab || '',
       etapa: f.etapa || '', nf: f.nf || '', pgto: f.pgto || '',
       serviceId: f.serviceId ? String(f.serviceId) : '',
       obs: f.obs || '',
