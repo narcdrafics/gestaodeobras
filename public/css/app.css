@@ -3171,6 +3171,12 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
   .financeiro-page .fin-table-wrap tfoot td:nth-child(2) small {
     font-size: 12px !important; font-weight: 700; white-space: nowrap;
   }
+  /* Linha explicativa do adiantado: frase longa, quebra dentro do banner
+     em vez de vazar a direita (o nowrap acima e so para "A pagar R$ X"). */
+  .financeiro-page .fin-table-wrap tfoot td:nth-child(2) small.fin-adiantado-compensar {
+    flex: 1 1 100%; min-width: 0; white-space: normal; overflow-wrap: break-word;
+  }
+  .financeiro-page .fin-kpi small { min-width: 0; overflow-wrap: break-word; }
   .financeiro-page .fin-table-wrap tfoot td:last-child { display: none; }
 
   /* Cada lançamento vira um card vertical. Data e Status ficam na primeira
