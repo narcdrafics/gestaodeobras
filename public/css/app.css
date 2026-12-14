@@ -1926,6 +1926,10 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 
 /* Medições */
 #med-kpis:empty { display: none; }
+/* Datas do filtro proporcionais ao conteudo: o .form-control generico
+   tem width:100%, o que fazia cada data ocupar a linha inteira no desktop. */
+.medicao-page .med-date-filter { display: inline-flex; align-items: center; gap: 6px; color: var(--ux-muted); font-size: 12px; font-weight: 600; }
+.medicao-page .med-date-input { width: 150px; flex: 0 0 150px; min-width: 0; font-variant-numeric: tabular-nums; }
 .medicao-page .med-muted { color: var(--ux-muted); font-size: 11px; }
 .medicao-page .med-tag { background: var(--ux-surface-3); color: var(--ux-muted); border-radius: 5px; padding: 3px 6px; font-size: 10px; font-weight: 700; }
 .medicao-page .med-progress { display: flex; align-items: center; gap: 8px; min-width: 140px; }
@@ -4013,6 +4017,8 @@ body.rel-page-active .suporte-float { display: none !important; }
   }
   /* Medicoes: obra visivel ao lado do botao Filtros. */
   .medicao-page .ux-tools #med-filter-obra { flex: 1 1 auto; width: auto; min-width: 0; }
+  .medicao-page .med-date-filter { width: 100%; min-width: 0; font-size: 11px; }
+  .medicao-page .med-date-input { width: auto; flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 6px; }
   /* Obras: busca + Filtros + alternar visualizacao na mesma linha. */
   .or-tools { flex: 1 1 100%; }
   .or-tools .or-input { flex: 1 1 auto; width: auto; min-width: 0; }
