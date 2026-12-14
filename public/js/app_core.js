@@ -5798,9 +5798,24 @@ async function setMedicaoAprovacao(idx, status) {
   const historico = document.getElementById('med-historico');
   const atualizarHistorico = Boolean(historico && historico.style.display !== 'none');
   const chave = window.medicaoServiceKey ? window.medicaoServiceKey(m) : '';
-  if (status === 'Rejeitada' && !await confirmarAcao({ titulo: 'Rejeitar medição', mensagem: 'Rejeitar esta medição? Ela deixa de contar como custo e como avanço físico.', rotuloConfirmar: 'Rejeitar', destrutivo: true })) return;
+  // Rejeitar medição já compensada reverte a compensação (branch 5): o
+  // pendente volta, o líquido em caixa é estornado e reaprovar depois não
+  // ressuscita o desconto velho — a próxima baixa compensa de novo contra
+  // o pendente atual. A confirmação diz os valores.
+  const compensadoRejeicao = status === 'Rejeitada' ? Math.max(0, parseMoney(m.compensado)) : 0;
+  const caixaRejeicao = compensadoRejeicao > 0 && (m.pgtoStatus === 'Pago' || m.pgtoStatus === 'Quitado')
+    ? Math.max(0, parseMoney(m.valpago)) : 0;
+  const mensagemRejeicao = compensadoRejeicao > 0
+    ? `Rejeitar esta medição? Ela deixa de contar como custo e como avanço físico, `
+      + `os ${fmt(compensadoRejeicao)} de adiantamento já compensados voltam a ficar pendentes`
+      + `${caixaRejeicao > 0 ? ` e o líquido pago em caixa (${fmt(caixaRejeicao)}) é estornado` : ''}.`
+    : 'Rejeitar esta medição? Ela deixa de contar como custo e como avanço físico.';
+  if (status === 'Rejeitada' && !await confirmarAcao({ titulo: 'Rejeitar medição', mensagem: mensagemRejeicao, rotuloConfirmar: 'Rejeitar', destrutivo: true })) return;
   let user = {};
   try { user = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}'); } catch (e) { }
+  if (status === 'Rejeitada' && typeof window.reverterCompensacaoMedicao === 'function') {
+    window.reverterCompensacaoMedicao(m);
+  }
   m.aprovacao = status;
   m.aprovadoPor = user.name || m.aprovadoPor || '';
   m.aprovadoEm = getTodayBR();
@@ -9439,6 +9454,27 @@ async function saveFinanceiro() {
 
   const editIdx = parseEditIdx(document.getElementById('fn-edit-idx').value);
 
+  // Guarda de adiantamento compensado (branch 5): editar tipo/obra/
+  // beneficiário ou reduzir o valor pago para baixo do já compensado
+  // deixaria medição com desconto sem adiantamento correspondente. No
+  // desvio para aprovação sem mudança de status o servidor reaplica o
+  // lançamento como Pendente, o que também estornaria o adiantamento —
+  // bloqueia aqui, com a mesma mensagem, em vez de virar erro depois.
+  if (editIdx >= 0 && typeof window.bloqueioExclusaoAdiantamento === 'function') {
+    const anteriorFin = DB.financeiro[editIdx] || {};
+    const bloqueioEdicao = typeof window.bloqueioEdicaoAdiantamento === 'function'
+      ? window.bloqueioEdicaoAdiantamento(DB, editIdx, data) : null;
+    const resetaNaAprovacao = !bloqueioEdicao
+      && typeof window.requerAprovacao === 'function' && window.requerAprovacao()
+      && anteriorFin.status === status
+      ? window.bloqueioExclusaoAdiantamento(DB, editIdx) : null;
+    const bloqueio = bloqueioEdicao || resetaNaAprovacao;
+    if (bloqueio) {
+      toast(mensagemAdiantamentoCompensado(bloqueio, 'Alterar este lançamento'), 'error');
+      return;
+    }
+  }
+
   // Engenheiro só prepara: o servidor aplica a alteração após decisão do admin.
   if (typeof window.desviarParaAprovacao === 'function') {
     const anterior = editIdx >= 0 ? DB.financeiro[editIdx] : null;
@@ -9693,10 +9729,17 @@ async function saveMedicao() {
   if (statusPgto === 'Pago'
     && (anterior.pgtoStatus !== 'Pago' || anterior.compensado != null)
     && typeof window.aplicarCompensacaoMedicao === 'function') {
-    window.aplicarCompensacaoMedicao(DB, data, {
+    const aplicada = window.aplicarCompensacaoMedicao(DB, data, {
       excludeIdx: editIdx,
       caixaAntes: anterior.pgtoStatus === 'Parcial' ? parseMoney(anterior.valpago) : 0
     });
+    // Baixa que não pôde compensar (valor zerado na edição, medição
+    // rejeitada): a compensação anterior é revertida em vez de ficar
+    // gravada maior que o novo valor ou descontando sem baixa (branch 5).
+    if (!aplicada && anterior.compensado != null
+      && typeof window.reverterCompensacaoMedicao === 'function') {
+      window.reverterCompensacaoMedicao(data);
+    }
   } else if (statusPgto !== 'Pago' || anterior.compensado == null) {
     delete data.compensado;
     delete data.compensadoDe;
@@ -9979,10 +10022,55 @@ async function saveUsuario() {
 }
 
 // ==================== DELETE ====================
+// Mensagem das guardas de adiantamento compensado (branch 5): quanto já
+// foi compensado e em qual(is) medição(ões), para a pessoa saber o que
+// excluir/rejeitar antes. `bloqueio` vem de bloqueioExclusaoAdiantamento.
+function mensagemAdiantamentoCompensado(bloqueio, acao) {
+  const lista = (bloqueio.medicoes || []).map(m =>
+    `"${m.servico}"${m.semana ? ` (${fmtDate(m.semana)})` : ''} — ${fmt(m.valor)}`
+  ).join('; ');
+  const estado = bloqueio.aCompensar > 0 ? 'parcialmente compensado' : 'totalmente compensado';
+  return `Este adiantamento já está ${estado}: ${fmt(bloqueio.compensado)} compensados nas medições ${lista}. `
+    + `${acao} deixaria essas medições com desconto sem adiantamento correspondente. `
+    + 'Exclua ou rejeite essas medições antes (a compensação é revertida e o pendente volta).';
+}
+
 async function deleteItem(table, idx) {
   if (idx < 0 || idx >= DB[table].length) {
     toast('Erro: Índice inválido. Recarregue a página.', 'error');
     return;
+  }
+
+  // Guarda de adiantamento compensado (branch 5): excluir apagaria o
+  // rastro e deixaria a medição com desconto sem adiantamento. Bloqueia
+  // antes de qualquer confirmação; adiantamento ainda não compensado
+  // exclui como antes.
+  if (table === 'financeiro' && typeof window.bloqueioExclusaoAdiantamento === 'function') {
+    const bloqueio = window.bloqueioExclusaoAdiantamento(DB, idx);
+    if (bloqueio) {
+      toast(mensagemAdiantamentoCompensado(bloqueio, 'Excluir'), 'error');
+      return;
+    }
+  }
+
+  // Excluir medição já compensada reverte a compensação: o pendente do
+  // contrato volta e o líquido em caixa sai junto. A confirmação diz os
+  // valores em vez do genérico "Remover este registro?".
+  let confirmouMedicaoCompensada = false;
+  if (table === 'medicao') {
+    const m = DB.medicao[idx] || {};
+    const compensado = Math.max(0, parseMoney(m.compensado));
+    if (compensado > 0 && (window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada') !== 'Rejeitada') {
+      const caixa = (m.pgtoStatus === 'Pago' || m.pgtoStatus === 'Quitado')
+        ? Math.max(0, parseMoney(m.valpago)) : 0;
+      if (!await confirmarAcao({
+        titulo: 'Excluir medição compensada',
+        mensagem: `Excluir a medição "${m.servico || 'Medição'}"? Ela já compensou ${fmt(compensado)} de adiantamento: `
+          + `esse valor volta a ficar pendente para as próximas medições${caixa > 0 ? ` e o líquido pago em caixa (${fmt(caixa)}) sai do financeiro` : ''}.`,
+        rotuloConfirmar: 'Excluir', destrutivo: true
+      })) return;
+      confirmouMedicaoCompensada = true;
+    }
   }
 
   // Proteção para estoque: não excluir se tem saldo ou está no canteiro
@@ -10033,7 +10121,7 @@ async function deleteItem(table, idx) {
     } else {
       if (!await confirmarAcao({ titulo: 'Remover movimentação', mensagem: 'Remover este registro?', rotuloConfirmar: 'Remover', destrutivo: true })) return;
     }
-  } else {
+  } else if (!confirmouMedicaoCompensada) {
     if (!await confirmarAcao({ titulo: 'Remover registro', mensagem: 'Remover este registro?', rotuloConfirmar: 'Remover', destrutivo: true })) return;
   }
 

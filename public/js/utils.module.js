@@ -1056,7 +1056,7 @@ const compensacaoPorAdiantamento = (db) => {
     if (!f || normalizeText(f.tipo) !== 'adiantamento') return;
     lista.push({
       idx, id: f.id ? String(f.id) : '', f,
-      valorPago: adiantamentoValorPago(f), compensado: 0
+      valorPago: adiantamentoValorPago(f), compensado: 0, medicoes: []
     });
   });
   const porIdx = new Map(lista.map(x => [x.idx, x]));
@@ -1064,15 +1064,25 @@ const compensacaoPorAdiantamento = (db) => {
   lista.forEach(x => { if (x.id && !porId.has(x.id)) porId.set(x.id, x); });
   const obraCompativel = (item, m) =>
     !item.f.obra || !m.obra || String(item.f.obra) === String(m.obra);
-  const consumir = (item, valor) => {
+  const consumir = (item, valor, m, medIdx) => {
     const uso = centavosCompensacao(
       Math.min(Math.max(0, item.valorPago - item.compensado), Math.max(0, valor)));
     item.compensado = centavosCompensacao(item.compensado + uso);
+    if (uso > 0 && m) {
+      // Detalhe por medição (branch 5): a guarda de exclusão precisa dizer
+      // em qual(is) medição(ões) o adiantamento já foi compensado.
+      const existente = item.medicoes.find(x => x.idx === medIdx);
+      if (existente) existente.valor = centavosCompensacao(existente.valor + uso);
+      else item.medicoes.push({
+        idx: medIdx, servico: m.servico || 'Medição',
+        semana: m.semana || m.data || '', obra: m.obra || '', valor: uso
+      });
+    }
     return uso;
   };
 
   const semReferencia = [];
-  (safeDb.medicao || []).forEach(m => {
+  (safeDb.medicao || []).forEach((m, medIdx) => {
     if (!m) return;
     const valor = Math.max(0, parseMoney(m.compensado));
     if (!(valor > 0)) return;
@@ -1084,15 +1094,15 @@ const compensacaoPorAdiantamento = (db) => {
       if (!item || !obraCompativel(item, m)) return;
       if (ref.forn && normalizeText(ref.forn) !== normalizeText(item.f.forn)) return;
       if (ref.data && String(ref.data) !== String(item.f.data || '')) return;
-      coberto = centavosCompensacao(coberto + consumir(item, parseMoney(ref.valor)));
+      coberto = centavosCompensacao(coberto + consumir(item, parseMoney(ref.valor), m, medIdx));
     });
     const falta = centavosCompensacao(valor - coberto);
-    if (falta > 0) semReferencia.push({ m, falta });
+    if (falta > 0) semReferencia.push({ m, falta, medIdx });
   });
 
   const fifo = [...lista].sort((a, b) =>
     dataOrdemAdiantamento(a.f).localeCompare(dataOrdemAdiantamento(b.f)) || a.idx - b.idx);
-  semReferencia.forEach(({ m, falta }) => {
+  semReferencia.forEach(({ m, falta, medIdx }) => {
     const alvo = normalizeText(empreiteiroDaMedicao(safeDb, m));
     if (!alvo) return;
     let restante = falta;
@@ -1100,7 +1110,7 @@ const compensacaoPorAdiantamento = (db) => {
       if (!(restante > 0)) return;
       if (!obraCompativel(item, m)) return;
       if (!lancamentoDoContrato(safeDb, item.f, alvo)) return;
-      restante = centavosCompensacao(restante - consumir(item, restante));
+      restante = centavosCompensacao(restante - consumir(item, restante, m, medIdx));
     });
   });
 
@@ -1110,7 +1120,8 @@ const compensacaoPorAdiantamento = (db) => {
       : item.compensado <= 0 ? 'a-compensar'
         : aCompensar > 0 ? 'parcial' : 'compensado';
     return [item.idx, {
-      valorPago: item.valorPago, compensado: item.compensado, aCompensar, estado
+      valorPago: item.valorPago, compensado: item.compensado, aCompensar, estado,
+      medicoes: item.medicoes
     }];
   }));
 };
@@ -1208,6 +1219,94 @@ const aplicarCompensacaoMedicao = (db, medicao, opcoes = {}) => {
 
 window.previewCompensacaoMedicao = previewCompensacaoMedicao;
 window.aplicarCompensacaoMedicao = aplicarCompensacaoMedicao;
+
+/**
+ * Guardas de exclusão/rejeição (branch 5 do plano de adiantamentos).
+ *
+ * Excluir adiantamento já compensado (total ou parcial) apagaria o rastro
+ * e deixaria a medição com desconto sem adiantamento correspondente:
+ * bloqueia, dizendo quanto já foi compensado e em qual(is) medição(ões).
+ * A atribuição é a mesma do selo (referências `compensadoDe`; o que não
+ * tem referência válida consome FIFO, como no pool). Compensação em
+ * medição rejeitada já foi revertida e não bloqueia. Retorna null quando
+ * a exclusão é livre (não é adiantamento ou nada foi compensado ainda).
+ */
+const bloqueioExclusaoAdiantamento = (db, idx) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const f = (safeDb.financeiro || [])[idx];
+  if (!f || normalizeText(f.tipo) !== 'adiantamento') return null;
+  const info = compensacaoPorAdiantamento(safeDb).get(idx);
+  if (!info || !(info.compensado > 0)) return null;
+  return info;
+};
+
+window.bloqueioExclusaoAdiantamento = bloqueioExclusaoAdiantamento;
+
+/** Nomes que identificam o beneficiário de um lançamento (contrato). */
+const nomesBeneficiarioCompensacao = (db, f) => {
+  const nomes = [f && f.forn];
+  if (f && f.trab) nomes.push(nomeTrabalhadorCompensacao(db, f.trab));
+  const destino = String((f && f.destino) || '');
+  if (destino.startsWith('emp:')) nomes.push(destino.slice(4));
+  if (destino.startsWith('trab:')) nomes.push(nomeTrabalhadorCompensacao(db, destino.slice(5)));
+  return new Set(nomes.map(normalizeText).filter(Boolean));
+};
+
+/**
+ * Editar adiantamento já compensado só pode seguir se o desconto das
+ * medições continuar tendo adiantamento correspondente: mudar o tipo,
+ * a obra ou o beneficiário, ou reduzir o valor já pago para baixo do
+ * compensado (inclusive sair de Pago/Parcial), deixaria desconto órfão —
+ * bloqueia com os motivos. Aumentar o valor, corrigir descrição/data/obs
+ * etc. segue livre. Retorna null quando a edição é livre.
+ */
+const bloqueioEdicaoAdiantamento = (db, idx, novo) => {
+  const bloqueio = bloqueioExclusaoAdiantamento(db, idx);
+  if (!bloqueio || !novo) return null;
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const atual = safeDb.financeiro[idx];
+  const motivos = [];
+  if (normalizeText(novo.tipo) !== 'adiantamento') motivos.push('tipo');
+  if (adiantamentoValorPago(novo) < bloqueio.compensado - 0.005) motivos.push('valor-pago');
+  if (String(novo.obra || '') !== String(atual.obra || '')) motivos.push('obra');
+  const antes = nomesBeneficiarioCompensacao(safeDb, atual);
+  const depois = nomesBeneficiarioCompensacao(safeDb, novo);
+  if (antes.size && ![...antes].some(n => depois.has(n))) motivos.push('beneficiario');
+  return motivos.length ? { ...bloqueio, motivos } : null;
+};
+
+window.bloqueioEdicaoAdiantamento = bloqueioEdicaoAdiantamento;
+
+/**
+ * Reverte a compensação registrada numa medição (excluir/rejeitar/sair da
+ * baixa): apaga `compensado`/`compensadoDe`/`liquido` — o pendente do
+ * contrato volta ao valor anterior por derivação — e estorna o líquido em
+ * caixa (Pago volta a Pendente com valpago 0), para reaprovar/rebaixar
+ * compensar de novo contra o pendente atual, sem ressuscitar desconto
+ * velho nem consumir o adiantamento duas vezes. Medição sem compensação
+ * registrada (inclusive antiga já paga sem o campo) fica intacta.
+ * Retorna { compensado, caixaEstornado } ou null se nada havia a reverter.
+ */
+const reverterCompensacaoMedicao = (medicao) => {
+  if (!medicao) return null;
+  const compensado = Math.max(0, parseMoney(medicao.compensado));
+  const temRegistro = medicao.compensado != null
+    || medicao.compensadoDe != null || medicao.liquido != null;
+  if (!temRegistro) return null;
+  const caixaEstornado = normalizePgtoStatus(medicao.pgtoStatus) === 'Pago'
+    ? centavosCompensacao(Math.max(0, parseMoney(medicao.valpago)))
+    : 0;
+  delete medicao.compensado;
+  delete medicao.compensadoDe;
+  delete medicao.liquido;
+  if (normalizePgtoStatus(medicao.pgtoStatus) === 'Pago') {
+    medicao.pgtoStatus = 'Pendente';
+    medicao.valpago = 0;
+  }
+  return { compensado, caixaEstornado };
+};
+
+window.reverterCompensacaoMedicao = reverterCompensacaoMedicao;
 
 /**
  * Board do Orçamento: uma linha por serviço, agrupada por etapa/sub-etapa.

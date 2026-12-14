@@ -321,6 +321,9 @@ function efeitosFinanceiroLancamento(payload, estado, base) {
   const novo = validarIntegridadeFinanceira({
     ...(anterior || {}), ...l, prev, real, status: 'Pendente', valpago: 0
   });
+  // Reaplicar como Pendente estornaria adiantamento já compensado e
+  // deixaria medição com desconto sem adiantamento (branch 5).
+  if (editando) garantirAdiantamentoNaoCompensado(estado, indice, novo);
   if (editando) financeiro[indice] = novo;
   else financeiro.push(novo);
   return {
@@ -337,6 +340,8 @@ function efeitosFinanceiroStatus(payload, estado, base) {
   financeiro[indice] = validarIntegridadeFinanceira({
     ...antes, status: payload.status, valpago: payload.valpago
   });
+  // Sair de Pago (ou parcial abaixo do compensado) idem: bloqueia.
+  garantirAdiantamentoNaoCompensado(estado, indice, financeiro[indice]);
   return {
     updates: { [`${base}/financeiro`]: financeiro },
     antes, depois: financeiro[indice],
@@ -595,6 +600,136 @@ function aplicarCompensacaoMedicaoServidor(estado, item, indiceExcluir, caixaAnt
   return { compensado, liquido: item.liquido, valpago: item.valpago };
 }
 
+/**
+ * Quanto de um adiantamento já foi compensado nas medições, com o detalhe
+ * por medição — espelho servidor de compensacaoPorAdiantamento
+ * (public/js/utils.module.js): referências `compensadoDe` primeiro, o que
+ * sobrar sem referência válida consome FIFO os adiantamentos pagos do
+ * contrato. Medição rejeitada não conta (compensação já revertida).
+ */
+function compensadoDoAdiantamentoServidor(estado, indice) {
+  const financeiro = comoArray(estado.financeiro);
+  const alvoLancamento = financeiro[indice];
+  if (!alvoLancamento
+    || textoNormalizadoCompensacao(alvoLancamento.tipo) !== 'adiantamento') return null;
+  const lista = [];
+  financeiro.forEach((f, idx) => {
+    if (!f || textoNormalizadoCompensacao(f.tipo) !== 'adiantamento') return;
+    lista.push({
+      idx, id: f.id ? String(f.id) : '', f,
+      valorPago: adiantamentoValorPagoServidor(f), compensado: 0, medicoes: []
+    });
+  });
+  const porIdx = new Map(lista.map(x => [x.idx, x]));
+  const porId = new Map();
+  lista.forEach(x => { if (x.id && !porId.has(x.id)) porId.set(x.id, x); });
+  const obraCompativel = (item, m) =>
+    !item.f.obra || !m.obra || String(item.f.obra) === String(m.obra);
+  const consumir = (item, valor, m, medIdx) => {
+    const uso = centavosServidor(
+      Math.min(Math.max(0, item.valorPago - item.compensado), Math.max(0, valor)));
+    item.compensado = centavosServidor(item.compensado + uso);
+    if (uso > 0 && m) {
+      const existente = item.medicoes.find(x => x.idx === medIdx);
+      if (existente) existente.valor = centavosServidor(existente.valor + uso);
+      else item.medicoes.push({
+        idx: medIdx, servico: m.servico || 'Medição',
+        semana: m.semana || m.data || '', obra: m.obra || '', valor: uso
+      });
+    }
+    return uso;
+  };
+
+  const semReferencia = [];
+  comoArray(estado.medicao).forEach((m, medIdx) => {
+    if (!m) return;
+    const valor = Math.max(0, numeroCompensacao(m.compensado));
+    if (!(valor > 0)) return;
+    if (aprovacaoMedicaoServidor(m) === 'Rejeitada') return;
+    let coberto = 0;
+    (Array.isArray(m.compensadoDe) ? m.compensadoDe : []).forEach(ref => {
+      if (!ref) return;
+      const item = ref.id ? porId.get(String(ref.id)) : porIdx.get(ref.idx);
+      if (!item || !obraCompativel(item, m)) return;
+      if (ref.forn
+        && textoNormalizadoCompensacao(ref.forn) !== textoNormalizadoCompensacao(item.f.forn)) return;
+      if (ref.data && String(ref.data) !== String(item.f.data || '')) return;
+      coberto = centavosServidor(coberto + consumir(item, numeroCompensacao(ref.valor), m, medIdx));
+    });
+    const falta = centavosServidor(valor - coberto);
+    if (falta > 0) semReferencia.push({ m, falta, medIdx });
+  });
+
+  const fifo = [...lista].sort((a, b) =>
+    dataOrdemAdiantamentoServidor(a.f).localeCompare(dataOrdemAdiantamentoServidor(b.f))
+    || a.idx - b.idx);
+  semReferencia.forEach(({ m, falta, medIdx }) => {
+    const empreiteiro = empreiteiroDaLinhaServidor(estado, m)
+      || m.empreiteiro || m.equipe || '';
+    const alvo = textoNormalizadoCompensacao(empreiteiro);
+    if (!alvo) return;
+    let restante = falta;
+    fifo.forEach(item => {
+      if (!(restante > 0)) return;
+      if (!obraCompativel(item, m)) return;
+      if (!lancamentoDoContratoServidor(estado, item.f, alvo)) return;
+      restante = centavosServidor(restante - consumir(item, restante, m, medIdx));
+    });
+  });
+
+  const info = porIdx.get(indice);
+  if (!info || !(info.compensado > 0)) return null;
+  return {
+    valorPago: info.valorPago,
+    compensado: info.compensado,
+    aCompensar: Math.max(0, centavosServidor(info.valorPago - info.compensado)),
+    medicoes: info.medicoes
+  };
+}
+
+function nomesBeneficiarioServidor(estado, f) {
+  const nomeTrabalhador = (cod) => {
+    const t = comoArray(estado.trabalhadores)
+      .find(x => x && String(x.cod) === String(cod));
+    return t ? t.nome : '';
+  };
+  const nomes = [f && f.forn];
+  if (f && f.trab) nomes.push(nomeTrabalhador(f.trab));
+  const destino = String((f && f.destino) || '');
+  if (destino.startsWith('emp:')) nomes.push(destino.slice(4));
+  if (destino.startsWith('trab:')) nomes.push(nomeTrabalhador(destino.slice(5)));
+  return new Set(nomes.map(textoNormalizadoCompensacao).filter(Boolean));
+}
+
+/**
+ * Guarda de exclusão/edição no servidor (branch 5, espelho de
+ * bloqueioEdicaoAdiantamento): aplicar a alteração não pode deixar
+ * medição com desconto sem adiantamento correspondente — mudar tipo,
+ * obra ou beneficiário, ou reduzir o valor pago para baixo do já
+ * compensado, lança erro e nada é aplicado. Não há tipo de aprovação
+ * que exclua lançamento/medição; a exclusão direta é guardada no cliente.
+ */
+function garantirAdiantamentoNaoCompensado(estado, indice, novo) {
+  const bloqueio = compensadoDoAdiantamentoServidor(estado, indice);
+  if (!bloqueio || !novo) return;
+  const atual = comoArray(estado.financeiro)[indice] || {};
+  const motivos = [];
+  if (textoNormalizadoCompensacao(novo.tipo) !== 'adiantamento') motivos.push('tipo');
+  if (adiantamentoValorPagoServidor(novo) < bloqueio.compensado - 0.005) motivos.push('valor-pago');
+  if (String(novo.obra || '') !== String(atual.obra || '')) motivos.push('obra');
+  const antes = nomesBeneficiarioServidor(estado, atual);
+  const depois = nomesBeneficiarioServidor(estado, novo);
+  if (antes.size && ![...antes].some(n => depois.has(n))) motivos.push('beneficiario');
+  if (!motivos.length) return;
+  const lista = bloqueio.medicoes.map(m =>
+    `"${m.servico}"${m.semana ? ` (${m.semana})` : ''} — R$ ${m.valor.toFixed(2)}`).join('; ');
+  throw new Error(
+    `Este adiantamento já foi compensado em R$ ${bloqueio.compensado.toFixed(2)} `
+    + `nas medições ${lista}. Alterar este lançamento deixaria essas medições `
+    + 'com desconto sem adiantamento correspondente. Exclua ou rejeite essas '
+    + 'medições antes (a compensação é revertida e o pendente volta).');
+}
+
 function efeitosMedicao(payload, estado, base, aprovacao, agora) {
   const indice = Number(payload.indice);
   const criando = payload.criar === true;
@@ -612,9 +747,20 @@ function efeitosMedicao(payload, estado, base, aprovacao, agora) {
   // campos apagados no cliente, por isso o delete explícito aqui.
   if (item.pgtoStatus === 'Pago'
     && (criando || !antes || antes.pgtoStatus !== 'Pago' || antes.compensado != null)) {
-    aplicarCompensacaoMedicaoServidor(
+    const aplicada = aplicarCompensacaoMedicaoServidor(
       estado, item, criando ? -1 : indice,
       antes && antes.pgtoStatus === 'Parcial' ? antes.valpago : 0);
+    // Baixa que não pôde compensar (valor zerado, medição rejeitada no
+    // payload): reverte a compensação anterior em vez de o merge com
+    // `antes` deixá-la gravada sem baixa correspondente (branch 5) —
+    // pendente volta e o líquido em caixa é estornado, como no cliente.
+    if (!aplicada && antes && antes.compensado != null) {
+      delete item.compensado;
+      delete item.compensadoDe;
+      delete item.liquido;
+      item.pgtoStatus = 'Pendente';
+      item.valpago = 0;
+    }
   } else {
     delete item.compensado;
     delete item.compensadoDe;
@@ -995,6 +1141,7 @@ module.exports = {
   comoArray,
   construirEfeitos,
   aplicarCompensacaoMedicaoServidor,
+  compensadoDoAdiantamentoServidor,
   aplicarAprovacaoPorId,
   aoEscreverAprovacao,
   processarAprovacoesJob
