@@ -966,6 +966,8 @@ let _ignoreNextEcho = false; // Previne reprocessar o eco do nosso próprio salv
 // As Firebase Rules também bloqueiam alterações feitas fora do app (DevTools/SDK).
 const PROTECTED_TENANT_FIELDS = new Set([
   'plano', 'planoVencimento', 'trialExpiracao', 'status', 'emailAdmin', 'webhookCriacao',
+  // Intenção de plano do cadastro (trial): imutável nas rules, nunca reenviada.
+  'planoPretendido',
   // Campos de cobrança pertencem ao servidor (webhook + job diário). Reenviá-los
   // no update do cliente faz o .validate falhar e derruba TODA a gravação.
   'billingState', 'billingStateMotivo', 'billingStateAtualizadoEm',
@@ -1485,10 +1487,17 @@ function montarEstadoAssinatura(db, papel, agora) {
   if (!planoBase) { // free_trial ou plano desconhecido: sem assinatura paga
     const expiracao = Number(t.trialExpiracao) || 0;
     const dias = expiracao ? Math.max(0, Math.ceil((expiracao - agoraMs) / 86400000)) : null;
+    // Intenção registrada no cadastro: é o plano oferecido no fim do trial.
+    const pretendidoBase = planoBaseAssinatura(t.planoPretendido);
+    const pretendido = pretendidoBase ? catalogo[pretendidoBase] : null;
+    const oferta = pretendido
+      ? `Plano escolhido no cadastro: ${pretendido.nome} — ${pretendido.preco}${pretendido.periodo} após o teste. No fim do teste, assine na Kiwify (renovação automática mensal, cancele sem multa) para continuar.`
+      : 'No fim do teste, assine um plano na Kiwify (renovação automática mensal, cancele sem multa) para continuar.';
     return { ...base, tipo: 'trial', titulo: 'Teste grátis em andamento',
+      planoPretendido: pretendidoBase,
       detalhe: expiracao
-        ? `Seu teste grátis ${dias > 0 ? `termina em ${dias} dia(s), em ${_fmtDataAssinatura(expiracao)}` : `terminou em ${_fmtDataAssinatura(expiracao)}`}. Não há assinatura paga para cancelar; assine um plano para continuar depois do teste.`
-        : 'Não há assinatura paga para cancelar; assine um plano para continuar depois do teste.' };
+        ? `Seu teste grátis ${dias > 0 ? `termina em ${dias} dia(s), em ${_fmtDataAssinatura(expiracao)}` : `terminou em ${_fmtDataAssinatura(expiracao)}`}. Não há assinatura paga para cancelar. ${oferta}`
+        : `Não há assinatura paga para cancelar. ${oferta}` };
   }
 
   const downgradePara = planoInferiorAssinatura(planoBase);

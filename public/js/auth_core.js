@@ -102,7 +102,7 @@ function fecharRecuperacaoSenha() {
   const subtitle = document.getElementById('form-subtitle');
   if (subtitle && typeof currentMode !== 'undefined') {
     subtitle.textContent = currentMode === 'signup'
-      ? 'Crie sua conta e comece a gerenciar suas obras.'
+      ? 'Crie sua conta e use grátis por 30 dias, sem cartão. No fim do teste, assine na Kiwify (renovação automática mensal, cancele sem multa) para continuar.'
       : 'Bem-vindo de volta! Faça login para continuar.';
   }
 }
@@ -436,8 +436,18 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
       }
 
       console.log('[AuthTrace] Novo usuário detectado no fluxo de cadastro. Solicitando o slug da empresa.');
-      const slugLanding = new URLSearchParams(window.location.search || '').get('slug') || '';
-      const onboarding = await window.promptSlugOnboarding({ uid, email, name: Name, slug: slugLanding });
+      const paramsCadastro = new URLSearchParams(window.location.search || '');
+      const slugLanding = paramsCadastro.get('slug') || '';
+      // Plano escolhido na landing ("Assinar Pro"): vira só intenção
+      // registrada no tenant. O cadastro (e-mail ou Google) nasce em trial
+      // de 30 dias, sem cartão e sem checkout; cobrar só depois do teste,
+      // quando a pessoa assinar na Kiwify dentro do app.
+      const planoLanding = (paramsCadastro.get('plano') || '').trim();
+      const infoPlano = planoLanding && typeof window.resolveCheckoutPlan === 'function'
+        ? window.resolveCheckoutPlan(planoLanding)
+        : null;
+      const planoPretendido = infoPlano ? infoPlano.planoBase : (planoLanding || null);
+      const onboarding = await window.promptSlugOnboarding({ uid, email, name: Name, slug: slugLanding, planoPretendido });
       if (!onboarding) {
         // Usuário cancelou a escolha do slug: encerra a sessão, nada foi criado.
         await firebase.auth().signOut();
@@ -528,53 +538,15 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
       return;
     }
 
-    // 4.0 Checkout pendente vindo da Landing Page (?plano=start|pro|ilimitado)
-    // Só redireciona para a Kiwify quando o usuário acabou de criar a empresa
-    // no fluxo de cadastro; quem faz login em conta existente entra direto no painel.
-    const paramsAuth = new URLSearchParams(window.location.search || '');
-    const planoCheckout = (paramsAuth.get('plano') || '').trim();
-    if (
-      window.isSignupProcess === true &&
-      newTenantSlug &&
-      planoCheckout &&
-      userProfile.tenantId &&
-      userProfile.tenantId !== 'MASTER_SYSTEM' &&
-      typeof window.buildKiwifyCheckoutUrl === 'function'
-    ) {
-      const checkout = window.buildKiwifyCheckoutUrl(planoCheckout, userProfile.tenantId);
-      if (checkout && !checkout.fallbackEmail && checkout.url) {
-        // Código de login automático (só faz sentido cross-origin, onde a
-        // sessão será encerrada abaixo). Sem ele, o loginUrl salvo leva ao
-        // login normal com o e-mail já preenchido, como antes.
-        let codigoAutoLogin = null;
-        if (newTenantSlug && window.ObraSlug && window.ObraSlug.isCrossOrigin(newTenantSlug, window.location)) {
-          codigoAutoLogin = await mintAutoLoginCode();
-        }
-        const destinoLogin = window.ObraSlug
-          ? window.ObraSlug.buildWelcomeUrl(userProfile.tenantId, email, window.location, codigoAutoLogin)
-          : 'login';
-        try {
-          localStorage.setItem('obra_last_checkout', JSON.stringify({
-            tenantId: userProfile.tenantId,
-            plano: checkout.planoBase,
-            nomePlano: checkout.dados.nome,
-            preco: checkout.dados.preco + checkout.dados.periodo,
-            email,
-            loginUrl: destinoLogin,
-            ts: Date.now()
-          }));
-        } catch (e) { /* storage opcional */ }
-
-        if (newTenantSlug && window.ObraSlug && window.ObraSlug.isCrossOrigin(newTenantSlug, window.location)) {
-          await firebase.auth().signOut();
-          sessionStorage.removeItem('gestaoUser');
-        } else {
-          sessionStorage.setItem('gestaoUser', JSON.stringify(userProfile));
-        }
-        window.location.href = checkout.url;
-        return;
-      }
-    }
+    // 4.0 Trial real de 30 dias antes de cobrar (decisão de 14/12/2026):
+    // quem clicou em "Assinar <plano>" ou "Testar grátis" acabou de criar a
+    // conta em free_trial (trialExpiracao = hoje + 30 dias, em slug.js) e
+    // entra direto no painel — sem cartão, sem checkout e sem cobrança hoje.
+    // O plano escolhido ficou gravado como planoPretendido no tenant para a
+    // tela de assinatura oferecer esse plano no fim do teste; a cobrança só
+    // começa quando a pessoa assinar na Kiwify dentro do app
+    // (Administração/billing). Fim do trial sem assinar mantém o
+    // comportamento de functions/billing.js (somente leitura, depois bloqueio).
 
     // 4.1 Empresa recém-criada em produção: o slug passa a ser o endereço (slug.obrareal.com).
     // Subdomínio é outra origem e a sessão do Firebase não acompanha, então o acesso continua

@@ -17,6 +17,21 @@
   const NAME_MAX_LEN = 80;
   const TRIAL_MS = 30 * 24 * 60 * 60 * 1000;
 
+  // Plano que a pessoa escolheu na landing (?plano=pro) ao criar a conta.
+  // É só intenção registrada: o cadastro nasce em trial de 30 dias, sem
+  // cartão e sem cobrança; a cobrança só começa se ela assinar na Kiwify
+  // depois do teste (Administração/billing dentro do app).
+  const PLANOS_PRETENDIDOS = {
+    start: 'start', start_anual: 'start',
+    pro: 'pro', pro_anual: 'pro', premium: 'pro',
+    ilimitado: 'ilimitado', ilimitado_anual: 'ilimitado', full: 'ilimitado', full_anual: 'ilimitado'
+  };
+
+  /** Normaliza a intenção de plano; valor desconhecido vira null (sem intenção). */
+  function normalizePlanoPretendido(value) {
+    return PLANOS_PRETENDIDOS[String(value == null ? '' : value).trim()] || null;
+  }
+
   // Endereços que não podem virar empresa: infraestrutura, páginas do sistema e marca.
   const RESERVED = new Set([
     'www', 'app', 'api', 'admin', 'administrador', 'login', 'signin', 'signup', 'cadastro',
@@ -129,6 +144,7 @@
     const email = String(p.email || '').trim().toLowerCase();
     const nomeEmpresa = cleanCompanyName(p.nomeEmpresa) || 'Minha Empresa';
     const sanitizedEmail = email.replace(/\./g, ',');
+    const planoPretendido = normalizePlanoPretendido(p.planoPretendido);
 
     const updates = {};
     updates[`tenants/${slug}`] = {
@@ -138,6 +154,7 @@
       emailAdmin: email,
       status: 'ativo',
       plano: 'free_trial',
+      ...(planoPretendido ? { planoPretendido } : {}),
       webhookCriacao: now,
       trialExpiracao: now + TRIAL_MS,
       origem: 'self_signup',
@@ -228,7 +245,7 @@
     BASE_DOMAIN, MIN_LEN, MAX_LEN, NAME_MAX_LEN, RESERVED,
     normalizeSlug, validateSlug, cleanCompanyName, suggestSlug,
     isProductionHost, isCrossOrigin, buildTenantUrl, buildWelcomeUrl, buildDemoLink,
-    buildAccountUpdates, isSlugTaken, createTenantAccount
+    buildAccountUpdates, isSlugTaken, createTenantAccount, normalizePlanoPretendido
   };
 
   root.ObraSlug = api;

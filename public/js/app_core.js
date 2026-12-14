@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261214004';
+const HTML_CACHE_VERSION = '20261214005';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -902,7 +902,7 @@ function renderPage(id) {
   if (r[id]) r[id]();
 }
 // Renderiza o banner de trial progressivo
-function renderTrialBanner(daysLeft) {
+function renderTrialBanner(daysLeft, planoPretendido) {
   let banner = document.getElementById('trial-banner');
   if (!banner) {
     banner = document.createElement('div');
@@ -911,10 +911,14 @@ function renderTrialBanner(daysLeft) {
     document.body.prepend(banner);
   }
   const msg = daysLeft <= 1 ? 'últimas 24 horas' : `${daysLeft} dias restantes`;
+  // Oferece o plano escolhido no cadastro (planoPretendido); sem intenção
+  // registrada, mantém o Pro como oferta padrão do fim do trial.
+  const plano = ['start', 'pro', 'ilimitado'].includes(planoPretendido) ? planoPretendido : 'pro';
+  const nomePlano = { start: 'Start', pro: 'Pro', ilimitado: 'Ilimitado' }[plano];
   banner.innerHTML = `
-    <span>⏳ <b>${msg}</b> no seu teste grátis. Assine agora e nunca perca seus dados.</span>
+    <span>⏳ <b>${msg}</b> no seu teste grátis. No fim do teste, assine na Kiwify (renovação automática mensal, cancele sem multa) para continuar sem perder seus dados.</span>
     <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <button type="button" class="btn-pay" onclick="if(typeof startKiwifyCheckout==='function'){startKiwifyCheckout('pro')}else{showPage('admin')}">Assinar Pro <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></button>
+      <button type="button" class="btn-pay" onclick="if(typeof startKiwifyCheckout==='function'){startKiwifyCheckout('${plano}')}else{showPage('admin')}">Assinar ${nomePlano} <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">arrow_forward</span></button>
       <button type="button" onclick="openModal('modal-upgrade')" style="background:transparent;border:1px solid currentColor;color:inherit;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">Ver planos</button>
     </div>
   `;
@@ -950,7 +954,7 @@ window.addEventListener('firebaseSync', e => {
 
   // 1. Atualiza Banner de Trial
   if (data.plano === 'free_trial' && data.daysLeftTrial !== undefined && data.daysLeftTrial <= 14 && data.daysLeftTrial > 0) {
-    renderTrialBanner(data.daysLeftTrial);
+    renderTrialBanner(data.daysLeftTrial, data.planoPretendido);
   } else {
     const existing = document.getElementById('trial-banner');
     if (existing) existing.remove();

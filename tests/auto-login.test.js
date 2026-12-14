@@ -19,7 +19,7 @@ const slug = read('public/js/slug.js');
 const auth = read('public/js/auth_core.js');
 const obrigado = read('public/obrigado.html');
 
-const bloco40 = auth.slice(auth.indexOf('// 4.0 Checkout pendente'), auth.indexOf('// 4.1 Empresa recém-criada'));
+const bloco40 = auth.slice(auth.indexOf('// 4.0 Trial real'), auth.indexOf('// 4.1 Empresa recém-criada'));
 const bloco41 = auth.slice(auth.indexOf('// 4.1 Empresa recém-criada'), auth.indexOf('// 5. Inicializa o Banco'));
 
 describe('login automático — backend', () => {
@@ -124,11 +124,13 @@ describe('login automático — cliente', () => {
     expect(helper).toContain('return null;');
   });
 
-  it('4.0 (checkout) minta antes de salvar o loginUrl e antes do signOut', () => {
-    expect(bloco40).toContain('await mintAutoLoginCode()');
-    expect(bloco40).toContain('buildWelcomeUrl(userProfile.tenantId, email, window.location, codigoAutoLogin)');
-    expect(bloco40).toContain('loginUrl: destinoLogin');
-    expect(bloco40.indexOf('mintAutoLoginCode()')).toBeLessThan(bloco40.indexOf('signOut()'));
+  it('4.0 (trial) não redireciona ao checkout: cadastro entra direto no painel', () => {
+    // Trial real de 30 dias antes de cobrar (14/12/2026): sem checkout no
+    // cadastro, o código de login automático é só o do bloco 4.1.
+    expect(bloco40).not.toContain('buildKiwifyCheckoutUrl');
+    expect(bloco40).not.toContain('obra_last_checkout');
+    expect(bloco40).not.toContain('checkout.url');
+    expect(auth).not.toContain('buildKiwifyCheckoutUrl');
   });
 
   it('4.1 (sem plano) minta antes do signOut e passa o código na URL', () => {

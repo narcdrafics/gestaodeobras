@@ -133,8 +133,9 @@
    * Abre o checkout do plano escolhido, passando o tenantId como
    * external_reference para o webhook identificar a conta.
    * Quando não há conta/tenant autenticado (ex.: clique na landing), direciona
-   * primeiro para o cadastro/login preservando o plano escolhido, evitando
-   * pagamentos sem tenant (`pending_tenant`).
+   * para o cadastro preservando o plano escolhido como intenção
+   * (planoPretendido): a conta nasce em trial de 30 dias, sem cobrança.
+   * Com tenant autenticado (dentro do app), abre o checkout da Kiwify.
    *
    * @param {string} plano - start | pro | ilimitado (aceita aliases anuais/legados)
    * @param {string} [tenantId] - conta de destino (o painel master informa explicitamente)
