@@ -55,6 +55,7 @@ export const normalizeServiceKey = window.normalizeServiceKey;
 export const newServiceId = window.newServiceId;
 export const migrateServiceIds = window.migrateServiceIds;
 export const buildOrcamentoBoard = window.buildOrcamentoBoard;
+export const adiantamentoPendente = window.adiantamentoPendente;
 export const buildMedicaoResumo = window.buildMedicaoResumo;
 export const medicaoPctExibicao = window.medicaoPctExibicao;
 export const medicaoQuantidadeAnterior = window.medicaoQuantidadeAnterior;
