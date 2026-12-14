@@ -3867,6 +3867,11 @@ window.applyFinCustomPeriod = function () {
 
 // ==================== FINANCEIRO (fonte única) ====================
 const FIN_MAIN_CATEGORIES = ['mao-de-obra', 'empreiteiro', 'almoco', 'material'];
+// Abas/KPIs incluem Adiantamentos (caixa antecipado, categoria própria):
+// sem aba nem card, o adiantamento era invisível como grupo filtrável e
+// só aparecia misturado no "Todos". Fica logo depois de Empreiteiros,
+// que é o contrato que ele compensa.
+const FIN_TAB_CATEGORIES = ['mao-de-obra', 'empreiteiro', 'adiantamento', 'almoco', 'material'];
 
 const finState = {
   categoria: 'todos',
@@ -3968,11 +3973,15 @@ function finStatusMatches(entry, status) {
 
 function finBuscaMatches(entry) {
   if (!finState.busca) return true;
+  const norm = (v) => String(v || '').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const hay = [
     entry.data, fmtDate(entry.data), entry.obra, finObraName(entry.obra),
-    entry.tipo, entry.desc, entry.benef, entry.etapa, entry.nf, entry.pgto, entry.obs
-  ].join(' ').toLowerCase();
-  return hay.includes(finState.busca.toLowerCase());
+    entry.tipo, entry.desc, entry.benef, entry.forn, entry.destino,
+    finCategoryMeta(entry.categoria).label,
+    entry.etapa, entry.nf, entry.pgto, entry.obs
+  ].join(' ');
+  return norm(hay).includes(norm(finState.busca));
 }
 
 function finValueHtml(entry) {
@@ -4047,10 +4056,25 @@ function renderFinKpis(summary) {
       ? `Saldo em aberto · Já adiantado, a compensar na próxima medição: ${fmt(adiantadoACompensar)}`
       : 'Saldo em aberto');
 
-  FIN_MAIN_CATEGORIES.forEach(key => {
+  FIN_TAB_CATEGORIES.forEach(key => {
     const cat = summary.byCategory[key];
     if (!cat) return;
-    html += card(`<span class="material-symbols-outlined md-18" style="vertical-align:middle;">${cat.icon}</span>${cat.label}`, fmt(cat.total), '', finState.categoria === key, `setFinCategory('${key}')`, `${cat.count} lançamentos · ${fmt(cat.aPagar)} a pagar`);
+    if (key === 'adiantamento') {
+      if (!cat.count) return;
+      // Valor de face adiantado no período (caixa pago + a pagar); o
+      // custo dele é zero por desenho, então o card explica que não é
+      // custo e quanto ainda resta a compensar no recorte.
+      html += card(`<span class="material-symbols-outlined md-18" style="vertical-align:middle;">${cat.icon}</span>${cat.label}`,
+        fmt(cat.pago + cat.aPagar), '', finState.categoria === key, `setFinCategory('${key}')`,
+        `${cat.count} lançamentos · caixa antecipado, não é custo · ${fmt(adiantadoACompensar)} a compensar`);
+      return;
+    }
+    // A aba Empreiteiros também mostra os adiantamentos (grupo próprio):
+    // contagem e a pagar do card acompanham o que a aba exibe.
+    const adiant = key === 'empreiteiro' ? summary.byCategory.adiantamento : null;
+    const count = cat.count + (adiant ? adiant.count : 0);
+    const aPagar = cat.aPagar + (adiant ? adiant.aPagar : 0);
+    html += card(`<span class="material-symbols-outlined md-18" style="vertical-align:middle;">${cat.icon}</span>${cat.label}`, fmt(cat.total), '', finState.categoria === key, `setFinCategory('${key}')`, `${count} lançamentos · ${fmt(aPagar)} a pagar`);
   });
 
   const outros = summary.byCategory.outros;
@@ -4066,9 +4090,15 @@ function renderFinTabs(summary) {
   if (!el) return;
 
   const tabs = [{ key: 'todos', label: 'Todos', icon: 'list_alt', count: summary.all.length }];
-  FIN_MAIN_CATEGORIES.forEach(key => {
+  FIN_TAB_CATEGORIES.forEach(key => {
     const cat = summary.byCategory[key];
-    if (cat) tabs.push({ key, label: cat.label, icon: cat.icon, count: cat.count });
+    if (!cat) return;
+    if (key === 'adiantamento' && !cat.count) return;
+    const adiant = key === 'empreiteiro' ? summary.byCategory.adiantamento : null;
+    tabs.push({
+      key, label: cat.label, icon: cat.icon,
+      count: cat.count + (adiant ? adiant.count : 0)
+    });
   });
   if (summary.byCategory.outros && summary.byCategory.outros.count > 0) {
     tabs.push({ key: 'outros', label: summary.byCategory.outros.label, icon: summary.byCategory.outros.icon, count: summary.byCategory.outros.count });
@@ -4342,7 +4372,14 @@ function renderFinTable(summary) {
   const tfoot = document.getElementById('fin-tfoot');
 
   const filtered = (summary.all || []).filter(e => {
-    if (finState.categoria !== 'todos' && e.categoria !== finState.categoria) return false;
+    // Empreiteiros é o contrato inteiro: medições (custo) + adiantamentos
+    // (caixa antecipado, grupo próprio "Adiantamentos" no agrupamento
+    // por tipo, selo a compensar/compensado na linha). Sem isso, buscar
+    // o empreiteiro nessa aba escondia o adiantamento dele. O total do
+    // filtro continua custo: adiantamento entra com custo zero.
+    if (finState.categoria === 'empreiteiro') {
+      if (!['empreiteiro', 'adiantamento'].includes(e.categoria)) return false;
+    } else if (finState.categoria !== 'todos' && e.categoria !== finState.categoria) return false;
     if (!finStatusMatches(e, finState.status)) return false;
     if (!finBuscaMatches(e)) return false;
     return true;
@@ -4447,6 +4484,13 @@ function renderFinanceiro() {
   [...finState.selected].forEach(k => { if (!validKeys.has(k)) finState.selected.delete(k); });
 
   if (finState.categoria !== 'todos' && !summary.byCategory[finState.categoria]) {
+    finState.categoria = 'todos';
+  }
+  // Aba que some no período (Adiantamentos/Outros sem lançamento) não
+  // pode deixar o filtro preso numa lista vazia sem aba para desfazer.
+  if (['adiantamento', 'outros'].includes(finState.categoria)
+    && !(summary.byCategory[finState.categoria]
+      && summary.byCategory[finState.categoria].count > 0)) {
     finState.categoria = 'todos';
   }
 
