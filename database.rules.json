@@ -282,6 +282,14 @@
       ".read": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'expresiveuk@gmail.com')",
       ".write": false
     },
+    "kiwify_assinaturas": {
+      ".read": false,
+      ".write": false
+    },
+    "kiwify_pedidos": {
+      ".read": false,
+      ".write": false
+    },
     "super_admins": {
       ".read": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'expresiveuk@gmail.com')",
       ".write": false,

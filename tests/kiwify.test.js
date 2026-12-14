@@ -51,7 +51,7 @@ describe('Kiwify Webhook - Identificação de Tenant', () => {
       'tenants/tenant_beta': { config: { nomeEmpresa: 'Beta Engenharia' }, emailAdmin: 'dono@beta.com' },
       'tenants_public/meuslug/tenantId': 'tenant_alpha',
       'profiles': {
-        'uid_1': { email: 'engenheiro@beta.com', tenantId: 'tenant_beta' },
+        'uid_1': { email: 'engenheiro@beta.com', tenantId: 'tenant_beta', role: 'admin' },
         'uid_master': { email: 'master@obra.com', tenantId: 'MASTER_SYSTEM' }
       },
       'invites/convidado@beta,com/tenantId': 'tenant_beta'
@@ -68,19 +68,19 @@ describe('Kiwify Webhook - Identificação de Tenant', () => {
   });
 
   it('identifica tenant via external_reference direta no body', async () => {
-    const body = { external_reference: 'tenant_alpha' };
+    const body = { external_reference: 'tenant_alpha', Customer: { email: 'alpha@obra.com' } };
     const tid = await identifyTenant(body, {}, mockDb);
     expect(tid).toBe('tenant_alpha');
   });
 
   it('identifica tenant via trackingParameters (src ou sck)', async () => {
-    const body = { trackingParameters: { src: 'tenant_beta' } };
+    const body = { trackingParameters: { src: 'tenant_beta' }, Customer: { email: 'dono@beta.com' } };
     const tid = await identifyTenant(body, {}, mockDb);
     expect(tid).toBe('tenant_beta');
   });
 
   it('identifica tenant via slug em tenants_public', async () => {
-    const body = { external_reference: 'meuslug' };
+    const body = { external_reference: 'meuslug', Customer: { email: 'alpha@obra.com' } };
     const tid = await identifyTenant(body, {}, mockDb);
     expect(tid).toBe('tenant_alpha');
   });
@@ -155,14 +155,16 @@ describe('Kiwify Webhook - Processamento de Requisições (handleKiwifyWebhook)'
       'tenants': {
         'tenant_100': {
           emailAdmin: 'cliente@teste.com',
-          plano: 'free_trial',
-          status: 'ativo'
+          plano: 'pro',
+          status: 'ativo',
+          origemAtivacao: 'kiwify'
         }
       },
       'tenants/tenant_100': {
         emailAdmin: 'cliente@teste.com',
-        plano: 'free_trial',
-        status: 'ativo'
+        plano: 'pro',
+        status: 'ativo',
+        origemAtivacao: 'kiwify'
       }
     };
 
@@ -275,7 +277,9 @@ describe('Kiwify Webhook - Processamento de Requisições (handleKiwifyWebhook)'
       webhook_event_type: 'order_approved',
       order_status: 'paid',
       external_reference: 'tenant_100',
-      Product: { product_name: 'Plano Pro' }
+      Product: { product_name: 'Plano Pro' },
+      Commissions: { charge_amount: 10590 },
+      Customer: { email: 'cliente@teste.com' }
     };
 
     const { req: req1, res: res1 } = createMockReqRes({ body: payload });
@@ -311,7 +315,8 @@ describe('Kiwify Webhook - Processamento de Requisições (handleKiwifyWebhook)'
       order_id: 'order_cb_001',
       webhook_event_type: 'chargeback',
       order_status: 'chargedback',
-      external_reference: 'tenant_100'
+      external_reference: 'tenant_100',
+      Customer: { email: 'cliente@teste.com' }
     };
 
     const { req, res } = createMockReqRes({ body: payload });
@@ -327,7 +332,8 @@ describe('Kiwify Webhook - Processamento de Requisições (handleKiwifyWebhook)'
       order_id: 'order_late_001',
       webhook_event_type: 'subscription_late',
       order_status: 'waiting_payment',
-      external_reference: 'tenant_100'
+      external_reference: 'tenant_100',
+      Customer: { email: 'cliente@teste.com' }
     };
 
     const { req, res } = createMockReqRes({ body: payload });
@@ -344,6 +350,8 @@ describe('Kiwify Webhook - Processamento de Requisições (handleKiwifyWebhook)'
       webhook_event_type: 'order_approved',
       order_status: 'paid',
       external_reference: 'tenant_100',
+      Product: { product_name: 'Plano Pro' },
+      Commissions: { charge_amount: 10590 },
       Customer: { email: 'cliente@teste.com' }
     };
 
