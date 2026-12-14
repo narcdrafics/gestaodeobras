@@ -574,7 +574,8 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
   const compensavelPorMedicao = new Map();
   const contexto = {
     financeiro: fin || [], medicao: med || [],
-    orcamento: options.orcamento || [], trabalhadores: options.trabalhadores || []
+    orcamento: options.orcamento || [], trabalhadores: options.trabalhadores || [],
+    obras: options.obras || []
   };
   {
 
@@ -615,6 +616,23 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
   // acima: filtro de período não muda o estado do lançamento.
   const compensacaoAdiantamentos = compensacaoPorAdiantamento(contexto);
 
+  // Fechamento do contrato (branch 6): quando o contrato do adiantamento
+  // está executado por completo (ou a obra concluída), a parte ainda não
+  // compensada dele não é mais "a compensar" — é saldo a receber do
+  // empreiteiro. Só exibição: custo/caixa das entradas não mudam, e sem
+  // options.orcamento não há contrato a declarar completo (selo antigo).
+  const saldoReceberPorContrato = new Map();
+  const contratoComSaldoReceber = (f) => {
+    const empreiteiro = empreiteiroDoLancamento(contexto, f);
+    if (!empreiteiro) return false;
+    const chave = `${f.obra || ''}|${normalizeText(empreiteiro)}`;
+    if (!saldoReceberPorContrato.has(chave)) {
+      saldoReceberPorContrato.set(chave,
+        saldoReceberEmpreiteiro(contexto, f.obra || '', empreiteiro) > 0);
+    }
+    return saldoReceberPorContrato.get(chave);
+  };
+
   (fin || []).forEach((f, i) => {
     if (!f || !filterDate(f.data) || !filterObra(f.obra)) return;
     const isDesconto = normalizeText(f.tipo).includes('desconto');
@@ -637,6 +655,8 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     // valor de face continua na linha; quem soma custo usa custo*.
     const isAdiantamento = categoria === 'adiantamento';
     const compAdiant = isAdiantamento ? compensacaoAdiantamentos.get(i) : null;
+    const saldoReceberAdiant = compAdiant && compAdiant.aCompensar > 0
+      && contratoComSaldoReceber(f) ? compAdiant.aCompensar : 0;
 
     entries.push({
       source: 'fin', idx: i, manual: true, auto: false,
@@ -655,6 +675,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       ...(compAdiant ? {
         adiantamentoCompensado: compAdiant.compensado,
         adiantamentoACompensar: compAdiant.aCompensar,
+        adiantamentoSaldoReceber: saldoReceberAdiant,
         adiantamentoEstado: compAdiant.estado
       } : {}),
       status, jaPago, pendente,
@@ -954,6 +975,91 @@ const adiantamentoPendente = (db, obra, empreiteiro) => {
 };
 
 window.adiantamentoPendente = adiantamentoPendente;
+
+/**
+ * Saldo a receber do empreiteiro no fechamento do contrato (branch 6):
+ * o adiantamento pendente quando não resta saldo a executar contra o
+ * qual compensar. Não há fechamento explícito de contrato no app (a
+ * linha do orçamento não tem status nem fluxo de encerramento); o que
+ * existe é o status da obra e o medido x contratado do bloco do
+ * contrato. Então o contrato está encerrado quando o medido acumulado
+ * alcança o contratado (saldo a executar <= 0) ou quando a(s) obra(s)
+ * das linhas dele estão 'Concluída'. Sem linha de orçamento do
+ * empreiteiro não há contrato a declarar completo: retorna 0 e o valor
+ * segue como adiantamento pendente.
+ *
+ * Derivado, sem gravar estado: medição nova depois do saldo a receber
+ * compensa o pendente normalmente na baixa (e o saldo cai pelo
+ * compensado); aditivo que reabre o saldo a executar volta a exibir
+ * adiantamento pendente. Não é custo nem receita — é caixa antecipado a
+ * recuperar; quem soma custo/caixa continua usando custo/jaPago/
+ * pendente das entradas, sem este valor. Sem teto continua valendo:
+ * adiantar acima do saldo a executar é permitido e o excedente é
+ * exatamente o que vira saldo a receber se nada mais for medido.
+ */
+const saldoReceberEmpreiteiro = (db, obra, empreiteiro) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const alvo = normalizeText(empreiteiro);
+  if (!alvo) return 0;
+  const pendente = adiantamentoPendente(safeDb, obra, empreiteiro);
+  if (!(pendente > 0)) return 0;
+
+  const obraCod = obra ? String(obra) : '';
+  const linhas = (safeDb.orcamento || []).filter(o => o
+    && normalizeText(o.empreiteiro) === alvo
+    && (!obraCod || String(o.obra || '') === obraCod));
+  if (!linhas.length) return 0;
+
+  const contratado = centavosCompensacao(
+    linhas.reduce((a, o) => a + parseMoney(o.vtotal), 0));
+
+  // Medido acumulado das linhas do contrato (mesma fonte do bloco do
+  // orçamento: buildMedicaoResumo, rejeitadas fora), chave única por
+  // obra para linha duplicada não dobrar a produção.
+  const chavesPorObra = new Map();
+  linhas.forEach(o => {
+    const cod = String(o.obra || '');
+    if (!chavesPorObra.has(cod)) chavesPorObra.set(cod, new Set());
+    chavesPorObra.get(cod).add(budgetServiceKey(o));
+  });
+  let medido = 0;
+  chavesPorObra.forEach((chaves, cod) => {
+    buildMedicaoResumo(safeDb, cod).servicos.forEach(servico => {
+      if (chaves.has(servico.key)) medido += parseMoney(servico.valorAcum);
+    });
+  });
+  medido = centavosCompensacao(medido);
+
+  const executadoPorCompleto = contratado > 0 && medido >= contratado;
+  const obraConcluida = [...chavesPorObra.keys()].every(cod => {
+    const ob = (safeDb.obras || []).find(o => o && String(o.cod) === cod);
+    return !!ob && normalizeText(ob.status) === 'concluida';
+  });
+  return (executadoPorCompleto || obraConcluida) ? pendente : 0;
+};
+
+window.saldoReceberEmpreiteiro = saldoReceberEmpreiteiro;
+
+/**
+ * Empreiteiro do contrato de um lançamento de adiantamento: prefere o
+ * candidato (destino explícito, trabalhador vinculado, beneficiário)
+ * que existe como empreiteiro no orçamento; sem nenhum, o beneficiário.
+ */
+const empreiteiroDoLancamento = (db, f) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const destino = String((f && f.destino) || '');
+  const candidatos = [];
+  if (destino.startsWith('emp:')) candidatos.push(destino.slice(4));
+  if (f && f.trab) candidatos.push(nomeTrabalhadorCompensacao(safeDb, f.trab));
+  if (destino.startsWith('trab:')) {
+    candidatos.push(nomeTrabalhadorCompensacao(safeDb, destino.slice(5)));
+  }
+  candidatos.push((f && f.forn) || '');
+  const noOrcamento = new Set((safeDb.orcamento || [])
+    .map(o => normalizeText(o && o.empreiteiro)).filter(Boolean));
+  return candidatos.find(n => n && noOrcamento.has(normalizeText(n)))
+    || candidatos.find(Boolean) || '';
+};
 
 /** Chave de ordenação FIFO: data ISO (ou dd/mm/aaaa legado); sem data, o mais antigo. */
 const dataOrdemAdiantamento = (f) => {
@@ -1469,6 +1575,10 @@ const buildOrcamentoBoard = (db, options = {}) => {
     agg.medidoAcumulado = centavosCompensacao(agg.medido);
     agg.saldoExecutar = centavosCompensacao(agg.orcado - agg.medido);
     agg.adiantamentoPendente = adiantamentoPendente(safeDb, obra, agg.empreiteiro);
+    // Fechamento (branch 6): contrato executado por completo (saldo a
+    // executar <= 0) ou obra concluída -> o pendente é saldo a receber
+    // do empreiteiro, exibido no lugar do adiantamento pendente.
+    agg.saldoReceber = saldoReceberEmpreiteiro(safeDb, obra, agg.empreiteiro);
   });
   const primeiraLinhaDoBenef = new Map();
   linhas.forEach(l => {

@@ -1226,6 +1226,7 @@ body.light-mode .rel-filters input[type="date"] { color-scheme: light; }
 .orc-avulso td { font-size: 11.5px; color: var(--text3); font-style: italic; }
 .orc-excesso { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800; color: var(--red, #ef4444); }
 .orc-compensar { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800; color: var(--orange, #f59e0b); }
+.orc-saldo-receber { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800; color: var(--red, #ef4444); white-space: normal; }
 .orc-contrato { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 400; color: var(--text3); white-space: normal; }
 
 /* ==================== MEDIÇÃO ==================== */
