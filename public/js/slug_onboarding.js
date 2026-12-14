@@ -35,7 +35,7 @@
     #slug-onboarding button.so-primary{background:var(--lp-safety,#F26B1D);border-color:var(--lp-safety,#F26B1D);color:#fff}
     #slug-onboarding button.so-primary:hover{background:var(--lp-safety-dark,#D9560C)}
     #slug-onboarding button:disabled{opacity:.45;cursor:not-allowed}
-    .so-welcome{background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;padding:14px;border-radius:8px;font-size:13px;margin-bottom:20px;line-height:1.5}
+    .so-welcome{background:var(--ux-tint-green,#ECFDF5);color:var(--ux-green,#047857);border:1px solid var(--ux-tint-green-line,#A7F3D0);padding:14px;border-radius:8px;font-size:13px;margin-bottom:20px;line-height:1.5}
   `;
 
   function injectStyle() {
