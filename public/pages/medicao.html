@@ -33,8 +33,8 @@
         <option value="Aprovada">Aprovada</option>
         <option value="Rejeitada">Rejeitada</option>
       </select>
-      <input type="date" class="form-control" id="med-filter-ini" onchange="renderMedicao()" aria-label="Data inicial">
-      <input type="date" class="form-control" id="med-filter-fim" onchange="renderMedicao()" aria-label="Data final">
+      <label class="med-date-filter" for="med-filter-ini"><span>De</span><input type="date" class="form-control med-date-input" id="med-filter-ini" onchange="renderMedicao()" aria-label="Data inicial"></label>
+      <label class="med-date-filter" for="med-filter-fim"><span>Até</span><input type="date" class="form-control med-date-input" id="med-filter-fim" onchange="renderMedicao()" aria-label="Data final"></label>
       </div>
       <div class="ux-filtros-ativos" id="med-filtros-ativos"></div>
     </div>
