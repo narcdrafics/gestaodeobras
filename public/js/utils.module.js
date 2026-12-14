@@ -2422,7 +2422,7 @@ const statusBadge = function(s) {
     'Aguardando': 'badge-orange', 'Pendente': 'badge-orange', 'Planejada': 'badge-orange', 'A fazer': 'badge-orange', 'Pedido Feito': 'badge-orange',
     'Alta': 'badge-red', 'Média': 'badge-orange', 'Baixa': 'badge-blue',
     'NORMAL': 'badge-green', 'BAIXO': 'badge-orange', 'SEM ESTOQUE': 'badge-red',
-    'Pausada': 'badge-gray', 'Inativo': 'badge-gray', 'Parcial': 'badge-yellow', 'Divergência': 'badge-yellow', 'Meio período': 'badge-yellow',
+    'Quitado': 'badge-green', 'Pausada': 'badge-gray', 'Inativo': 'badge-gray', 'Parcial': 'badge-yellow', 'Divergência': 'badge-yellow', 'Meio período': 'badge-yellow',
   };
   const cls = map[s] || 'badge-gray';
   return `<span class="badge ${cls}">${s || '—'}</span>`;

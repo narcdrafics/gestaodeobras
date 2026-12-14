@@ -3114,6 +3114,7 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 .financeiro-page .fin-selo-compensacao { white-space: normal; }
 .financeiro-page .fin-compensacao-detalhe { display: block; margin-top: 2px; font-size: 10.5px; color: var(--ux-muted); }
 .financeiro-page .fin-liquido { color: var(--ux-muted); font-weight: 600; }
+.financeiro-page .fin-adiantado-compensar { color: var(--ux-muted); font-weight: 600; }
 
 @media (max-width: 1180px) {
   .fin-heading-actions { margin-left: 0; width: 100%; justify-content: flex-start; }

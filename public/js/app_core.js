@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261214001';
+const HTML_CACHE_VERSION = '20261214002';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3916,9 +3916,38 @@ function finWeekLabel(dateStr) {
   return 'Semana';
 }
 
+// Medição quitada com compensação: líquido pago + compensado cobre o
+// bruto e não falta nada — o selo é QUITADO, não PARCIAL, mesmo com o
+// pgtoStatus gravado como Parcial (só exibição; status gravado intacto).
+// Compensável apenas esperado, sem caixa pago nem baixa gravada, ainda
+// não quitou: continua Pendente até a baixa registrar a compensação.
+function finMedicaoQuitada(entry) {
+  if (!entry || entry.source !== 'med') return false;
+  if (Number(entry.pendente) > 0.005) return false;
+  if (!entry.compensacaoGravada && !(Number(entry.jaPago) > 0)) return false;
+  const coberto = (Number(entry.jaPago) || 0) + (Number(entry.compensavel) || 0);
+  return coberto >= (Number(entry.valor) || 0) - 0.005;
+}
+
+function finStatusExibicao(entry) {
+  if (finMedicaoQuitada(entry) && Number(entry.compensavel) > 0) return 'Quitado';
+  if (finMedicaoQuitada(entry)) return 'Pago';
+  return entry.status;
+}
+
+// Adiantamento já pago e ainda a compensar dentro do recorte exibido
+// (saldo a receber de contrato fechado sai: não compensa próxima medição).
+function finAdiantamentoPendenteRecorte(entries) {
+  return (entries || []).reduce((a, e) => a
+    + Math.max(0, (Number(e.adiantamentoACompensar) || 0)
+      - (Number(e.adiantamentoSaldoReceber) || 0)), 0);
+}
+
 function finDerivedStatus(entries) {
   if (!entries.length) return 'Pendente';
   if (entries.every(e => e.status === 'Pago')) return 'Pago';
+  if (entries.every(e => !(Number(e.pendente) > 0.005))
+    && entries.some(e => e.jaPago > 0)) return 'Pago';
   if (entries.some(e => e.jaPago > 0)) return 'Parcial';
   if (entries.some(e => e.status === 'Atrasado')) return 'Atrasado';
   return 'Pendente';
@@ -3926,9 +3955,9 @@ function finDerivedStatus(entries) {
 
 function finStatusMatches(entry, status) {
   if (!status) return true;
-  if (status === 'pago') return entry.status === 'Pago';
+  if (status === 'pago') return entry.status === 'Pago' || finMedicaoQuitada(entry);
   if (status === 'a-pagar') return entry.status !== 'Pago' && entry.pendente > 0;
-  if (status === 'parcial') return entry.status === 'Parcial';
+  if (status === 'parcial') return entry.status === 'Parcial' && !finMedicaoQuitada(entry);
   if (status === 'atrasado') return entry.status === 'Atrasado';
   return true;
 }
@@ -3945,7 +3974,9 @@ function finBuscaMatches(entry) {
 function finValueHtml(entry) {
   const color = entry.valor < 0 ? 'var(--red)' : 'var(--text)';
   let sub = '<span style="color:var(--orange)">A pagar</span>';
-  if (entry.status === 'Pago') {
+  if (finMedicaoQuitada(entry)) {
+    sub = '<span style="color:var(--green)">Quitado</span>';
+  } else if (entry.status === 'Pago') {
     sub = '<span style="color:var(--green)">Pago</span>';
   } else if (entry.jaPago > 0) {
     sub = `<span style="color:var(--orange)">Pago ${fmt(entry.jaPago)} · falta ${fmt(entry.pendente)}</span>`;
@@ -4006,7 +4037,11 @@ function renderFinKpis(summary) {
   const totalLabel = isCustom ? 'Total do período' : 'Total do mês';
   let html = card(totalLabel, fmt(summary.kpis.total), '', finState.categoria === 'todos' && !finState.status, 'clearFinFilters()', `${finState.periodLabel} · ${summary.kpis.count} lançamentos`);
   html += card('Pago', fmt(summary.kpis.pago), 'fin-kpi-success', finState.status === 'pago', "setFinStatus('pago')", 'Baixas confirmadas');
-  html += card('A pagar', fmt(summary.kpis.aPagar), 'fin-kpi-danger', finState.status === 'a-pagar', "setFinStatus('a-pagar')", 'Saldo em aberto');
+  const adiantadoACompensar = finAdiantamentoPendenteRecorte(summary.all);
+  html += card('A pagar', fmt(summary.kpis.aPagar), 'fin-kpi-danger', finState.status === 'a-pagar', "setFinStatus('a-pagar')",
+    adiantadoACompensar > 0.005
+      ? `Saldo em aberto · Já adiantado, a compensar na próxima medição: ${fmt(adiantadoACompensar)}`
+      : 'Saldo em aberto');
 
   FIN_MAIN_CATEGORIES.forEach(key => {
     const cat = summary.byCategory[key];
@@ -4139,7 +4174,7 @@ function finEntryRow(entry, options = {}) {
     </td>
     <td data-label="Beneficiário">${finText(entry.benef)}</td>
     <td data-label="Valor" style="text-align:right">${finValueHtml(entry)}</td>
-    <td data-label="Status">${statusBadge(entry.status)}</td>
+    <td data-label="Status">${statusBadge(finStatusExibicao(entry))}</td>
     <td data-label="Ações" style="text-align:center">${finEntryActions(entry)}</td>
   </tr>`;
 
@@ -4316,12 +4351,13 @@ function renderFinTable(summary) {
 
   const total = filtered.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0);
   const totalAPagar = filtered.reduce((a, e) => a + (Number(e.pendente) || 0), 0);
+  const adiantadoACompensar = finAdiantamentoPendenteRecorte(filtered);
 
   if (tfoot) {
     tfoot.innerHTML = filtered.length
       ? `<tr style="font-weight:700;background:var(--bg1);border-top:2px solid var(--accent)">
           <td colspan="4" style="text-align:right">Total do filtro (${filtered.length})</td>
-          <td style="text-align:right">${fmt(total)}<br><small style="color:var(--orange)">A pagar ${fmt(totalAPagar)}</small></td>
+          <td style="text-align:right">${fmt(total)}<br><small style="color:var(--orange)">A pagar ${fmt(totalAPagar)}</small>${adiantadoACompensar > 0.005 ? `<br><small class="fin-adiantado-compensar">Já adiantado, a compensar na próxima medição: ${fmt(adiantadoACompensar)}</small>` : ''}</td>
           <td colspan="2"></td>
         </tr>`
       : '';
@@ -5474,6 +5510,14 @@ function medicaoQuebraCompensacao(lista, compMap) {
   return { bruto, compensavel, liquido: bruto - compensavel, rotulo };
 }
 
+// Rótulo de pagamento da medição alinhado ao Financeiro: falta zero com
+// compensação é QUITADO, não PARCIAL (só exibição).
+function medicaoPgtoExibicao(m, entrada) {
+  if (entrada && typeof finMedicaoQuitada === 'function' && finMedicaoQuitada(entrada)
+    && Number(entrada.compensavel) > 0) return 'Quitado';
+  return (m && m.pgtoStatus) || 'Pendente';
+}
+
 function medicaoQuebraHtml(quebra) {
   if (!quebra || !(quebra.compensavel > 0)) return '';
   return `<small class="med-compensacao">${quebra.rotulo} ${fmt(quebra.compensavel)} · Líquido ${fmt(quebra.liquido)}</small>`;
@@ -5577,7 +5621,16 @@ function renderMedicao() {
         .reduce((a, m) => a + parseMoney(m.vtotal), 0);
       const pago = parseMoney(financeiro.pago);
       const aPagar = parseMoney(financeiro.aPagar);
-      const pgtoTxt = pago > 0 && aPagar > 0 ? 'Parcial' : aPagar <= 0 && pago > 0 ? 'Pago' : 'Pendente';
+      const listaQuebraPgto = aprovacao ? medicoes : (DB.medicao || [])
+        .map((m, i) => ({ ...m, _idx: i }))
+        .filter(m => m && m.obra === obra && window.medicaoServiceKey
+          && window.medicaoServiceKey(m) === s.key
+          && (window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada') !== 'Rejeitada');
+      const quebraPgto = medicaoQuebraCompensacao(listaQuebraPgto, compMap);
+      const pgtoTxt = pago > 0 && aPagar > 0 ? 'Parcial'
+        : aPagar <= 0 && medicoes.length && (pago > 0 || quebraPgto.compensavel > 0)
+          ? (quebraPgto.compensavel > 0 ? 'Quitado' : 'Pago')
+          : 'Pendente';
       const aprovLista = medicoes.map(m => window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada');
       const aprov = aprovLista.includes('Rejeitada') ? 'Rejeitada'
         : aprovLista.includes('Pendente') ? 'Pendente'
@@ -5684,7 +5737,7 @@ function openMedicaoHistorico(key) {
             <td class="num" data-label="Valor">${fmt(m.vtotal || 0)}${medicaoQuebraHtml(medicaoQuebraCompensacao([m], compMap))}</td>
             <td data-label="Equipe">${medicaoEsc(m.equipe || '—')}</td>
             <td data-label="Aprovação">${medicaoEsc(window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada')}</td>
-            <td data-label="Pagamento">${medicaoEsc(m.pgtoStatus || 'Pendente')}</td>
+            <td data-label="Pagamento">${medicaoEsc(medicaoPgtoExibicao(m, compMap.get(m._idx)))}</td>
             <td data-label="Evidências">${photos.length
         ? `<div class="med-history-photos">
             ${photos.slice(0, 3).map((u, i) => {
