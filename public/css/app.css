@@ -52,6 +52,8 @@
 }
 
 body.light-mode {
+  /* Popup de select/scrollbar/controles nativos acompanham o tema. */
+  color-scheme: light;
   --bg: #F5F5F5;
   --bg2: #FFFFFF;
   --bg3: #EBEBEB;
@@ -1702,6 +1704,20 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 }
 .est-tab:hover { color: var(--est-ink); }
 .est-tab.is-active { background: var(--est-ink); color: #fff; font-weight: 700; }
+/* Zerados = urgencia (pedido do Tony 13/12/2026): vermelho nos dois
+   temas. Inativa: tinta vermelha; com itens zerados, contagem em pilula
+   solida; ativa: fundo vermelho solido, sem perder o estado ativo. */
+.est-tab.is-urgente { color: var(--ux-red); background: var(--ux-tint-red); }
+.est-tab.is-urgente:hover { color: var(--ux-red); }
+.est-tab.is-urgente .est-tab-count { display: none; }
+.est-tab.is-urgente.tem-zerados .est-tab-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px;
+  border-radius: 999px; background: #DC2626; color: #fff;
+  font-size: 11px; font-weight: 800; vertical-align: middle;
+}
+.est-tab.is-urgente.is-active { background: #DC2626; color: #fff; }
+.est-tab.is-urgente.is-active .est-tab-count { background: rgba(255,255,255,.28); }
 
 .est-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .est-input, .est-select {
@@ -4075,6 +4091,7 @@ table, .ux-kpi-val, .kpi-val, .fin-card-val { font-variant-numeric: tabular-nums
      casca, conteudo claro) — migracao suave, ninguem muda de visual
      sem escolher. */
 body.tema-escuro {
+  color-scheme: dark;
   --brand-50: rgba(242,107,29,.14);
   --brand-pale: rgba(242,107,29,.38);
   --ux-tint-green: rgba(52,211,153,.14); --ux-tint-green-line: rgba(52,211,153,.35);
@@ -4095,6 +4112,14 @@ body.tema-escuro .ux-light-page {
   --ux-red: #F87171;
   --ux-amber: #FBBF24;
   --ux-blue: #60A5FA;
+  /* Tintas remapeadas AQUI tambem: o hex claro vive em .ux-light-page e
+     vence o valor herdado de body.tema-escuro (definicao no elemento >
+     heranca). Sem isto, quem usa var(--ux-tint-*) sem override explicito
+     (caixas da Equipe na Obra-detalhe, od-tag, or-badge) fica claro. */
+  --ux-tint-green: rgba(52,211,153,.14); --ux-tint-green-line: rgba(52,211,153,.35);
+  --ux-tint-blue: rgba(96,165,250,.14);  --ux-tint-blue-line: rgba(96,165,250,.35);
+  --ux-tint-amber: rgba(251,191,36,.12); --ux-tint-amber-line: rgba(251,191,36,.35);
+  --ux-tint-red: rgba(248,113,113,.12);  --ux-tint-red-line: rgba(248,113,113,.35);
   color-scheme: dark;
 }
 /* Tintas semanticas claras (badges/notas/icones) viram tintas translucidas
@@ -4128,6 +4153,7 @@ body.tema-escuro .db-block-btn {
   background: var(--ux-surface-3); color: var(--ux-ink); border-color: var(--ux-line);
 }
 body.tema-escuro .financeiro-page .fin-tab.active .count { background: var(--ux-surface); color: var(--ux-muted); }
+body.tema-escuro .est-tab.is-urgente.is-active { background: #DC2626; color: #fff; border-color: transparent; }
 body.tema-escuro .db-block-btn:hover { background: var(--ux-line); }
 body.tema-escuro .od-avatar, body.tema-escuro .db-feed-avatar { background: var(--ux-surface-3); color: var(--ux-ink); }
 /* Badges de status dos cards de Obras: tinta clara fixa vira translucida,

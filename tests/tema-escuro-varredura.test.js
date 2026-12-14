@@ -59,4 +59,31 @@ describe("tema escuro — varredura de fundos claros fixos", () => {
     expect(read("public/admin-login.html")).toContain("background:#fff");
     expect(css).toContain(".audit-report {\n  background: #fff;");
   });
+
+  // Screenshot 13/12 22:14: caixas da Equipe (Obra-detalhe) claras no
+  // escuro. Causa: o hex claro das tintas e definido em .ux-light-page e
+  // definicao no proprio elemento vence o valor herdado de
+  // body.tema-escuro — o remapeamento precisa existir TAMBEM no escopo
+  // body.tema-escuro .ux-light-page, nao so no body.
+  it("tintas remapeadas no escopo da pagina clara, nao so no body", () => {
+    const bloco = css.match(/body\.tema-escuro \.ux-light-page \{[^}]*\}/);
+    expect(bloco).not.toBeNull();
+    for (const v of ["green", "blue", "amber", "red"]) {
+      expect(bloco[0]).toMatch(new RegExp(`--ux-tint-${v}: rgba\\(`));
+      expect(bloco[0]).toMatch(new RegExp(`--ux-tint-${v}-line: rgba\\(`));
+    }
+    // caso indice: caixas da Equipe consomem as variaveis (sem hex fixo)
+    expect(css).toContain(".od-equipe-numeros > div { background: var(--ux-tint-green);");
+    expect(css).toContain(".od-equipe-numeros > div.is-alert { background: var(--ux-tint-red);");
+  });
+
+  // Screenshot 13/12 22:14: popup nativo do select (Estoque) claro no
+  // escuro — color-scheme precisa estar no body, nao so na pagina.
+  it("color-scheme segue o tema no body (select/scrollbar nativos)", () => {
+    expect(css).toMatch(/body\.tema-escuro \{[^}]*color-scheme: dark;/);
+    expect(css).toMatch(/body\.light-mode \{[^}]*color-scheme: light;/);
+    // input de data dos relatorios continua coerente nos dois temas
+    expect(css).toContain('.rel-filters input[type="date"] { min-width: 0; font-variant-numeric: tabular-nums; color-scheme: dark; }');
+    expect(css).toContain('body.light-mode .rel-filters input[type="date"] { color-scheme: light; }');
+  });
 });

@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261213018';
+const HTML_CACHE_VERSION = '20261213019';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3608,7 +3608,18 @@ async function confirmarEntrada() {
 }
 
 // ==================== ESTOQUE ====================
+// Aba Zerados urgente: contagem so aparece com itens zerados (> 0);
+// sem zerados, fica so o vermelho discreto da tinta.
+function atualizarAbaZeradosEstoque() {
+  const btn = document.getElementById('est-tab-zerado');
+  const countEl = document.getElementById('est-tab-zerado-count');
+  if (!btn || !countEl) return;
+  const zerados = (DB.estoque || []).filter(e => window.calcSaldo(e) <= 0).length;
+  countEl.textContent = zerados > 0 ? String(zerados) : '';
+  btn.classList.toggle('tem-zerados', zerados > 0);
+}
 function renderEstoque() {
+  atualizarAbaZeradosEstoque();
   safeSetInner('est-tbody', DB.estoque.length
     ? DB.estoque.map((e, i) => {
       const saldo = window.calcSaldo(e);
@@ -3630,6 +3641,7 @@ function renderEstoque() {
 
 // ==================== ESTOQUE KPIs + FILTROS ====================
 function renderEstoqueKpis() {
+  atualizarAbaZeradosEstoque();
   const sumEl = document.getElementById('est-summary');
   if (!sumEl) return;
   const today = new Date().toISOString().slice(0, 10);
