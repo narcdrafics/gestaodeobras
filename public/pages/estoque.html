@@ -26,8 +26,8 @@
   <section class="est-filters">
     <div class="est-tabs">
       <button type="button" class="est-tab is-active" id="est-tab-todos" onclick="setEstoqueFiltroStatus('')">Todos os Materiais</button>
-      <button type="button" class="est-tab" id="est-tab-alerta" onclick="setEstoqueFiltroStatus('alerta')">Abaixo do Mínimo</button>
-      <button type="button" class="est-tab is-urgente" id="est-tab-zerado" onclick="setEstoqueFiltroStatus('zerado')">Zerados <span class="est-tab-count" id="est-tab-zerado-count"></span></button>
+      <button type="button" class="est-tab" id="est-tab-alerta" onclick="irParaLinhasEstoque('alerta')">Abaixo do Mínimo</button>
+      <button type="button" class="est-tab is-urgente" id="est-tab-zerado" onclick="irParaLinhasEstoque('zerado')">Zerados <span class="est-tab-count" id="est-tab-zerado-count"></span></button>
     </div>
     <div class="est-tools">
       <input type="text" class="est-input" id="est-filtro-busca" placeholder="Buscar por código ou material..." oninput="filtrarTabelaEstoque()" aria-label="Buscar materiais">
@@ -38,7 +38,7 @@
   </section>
 
   <!-- Tabela de Materiais -->
-  <section class="est-table-card">
+  <section class="est-table-card" id="est-table-card">
     <div class="table-wrap">
       <div class="table-toolbar">
         <h3>Materiais em Estoque</h3>
