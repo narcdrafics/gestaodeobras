@@ -77,7 +77,9 @@ describe('contato somente por e-mail', () => {
     expect(plans).toContain('fallbackEmail: true');
     expect(plans).toContain('function abrirEmailSuporte(assunto, mensagem)');
     expect(plans).not.toContain('fallbackWhatsapp');
-    expect(read('public/js/auth_core.js')).toContain('!checkout.fallbackEmail');
+    // Cadastro não vai ao checkout (trial de 30 dias antes de cobrar);
+    // o fallback por e-mail vale para o checkout dentro do app.
+    expect(read('public/js/auth_core.js')).not.toContain('buildKiwifyCheckoutUrl');
   });
 
   it('app, landing e legal publicam contato@obrareal.com como canal', () => {

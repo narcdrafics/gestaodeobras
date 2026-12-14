@@ -232,7 +232,7 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
     expect(opened[0].url).toBe('https://pay.kiwify.com.br/d0Gfv34?s1=pro&external_reference=silvaeng');
   });
 
-  it('login.html, auth_core.js e obrigado.html sustentam o checkout guiado sem prender quem já tem login', () => {
+  it('login.html, auth_core.js e obrigado.html sustentam o trial com plano escolhido sem prender quem já tem login', () => {
     const loginHtml = read('public/login.html');
     const authCore = read('public/js/auth_core.js');
     const obrigadoHtml = read('public/obrigado.html');
@@ -244,10 +244,11 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
     expect(loginHtml).toContain("url.searchParams.delete('plano')");
     expect(loginHtml).toContain("url.searchParams.delete('mode')");
     expect(loginHtml).toContain("url.searchParams.delete('slug')");
-    expect(authCore).toContain('window.isSignupProcess === true');
+    expect(authCore).toContain('planoPretendido');
     expect(authCore).toContain('newTenantSlug');
-    expect(authCore).toContain('buildKiwifyCheckoutUrl');
-    expect(authCore).toContain('obra_last_checkout');
+    // Trial real de 30 dias: cadastro com plano não redireciona ao checkout.
+    expect(authCore).not.toContain('buildKiwifyCheckoutUrl');
+    expect(authCore).not.toContain('obra_last_checkout');
     expect(authCore).toContain('slug: slugLanding');
     expect(obrigadoHtml).toContain('obra_last_checkout');
     expect(obrigadoHtml).toContain('mesmo e-mail da compra');
@@ -259,7 +260,9 @@ describe('Landing & Login — funil de checkout sem pagamento órfão', () => {
       appCore.indexOf('function renderTrialBanner('),
       appCore.indexOf('function renderSlugTrialBanner(')
     );
-    expect(trialBannerFn).toContain("startKiwifyCheckout('pro')");
+    // Banner do fim do trial oferece o plano pretendido (fallback Pro).
+    expect(trialBannerFn).toContain("startKiwifyCheckout('${plano}')");
+    expect(trialBannerFn).toContain('planoPretendido');
     expect(trialBannerFn).toContain("openModal('modal-upgrade')");
     expect(trialBannerFn).not.toContain('openWhatsApp');
   });

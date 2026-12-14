@@ -56,6 +56,9 @@
         "trialExpiracao": {
           ".validate": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || (data.exists() ? newData.val() === data.val() : (newData.isNumber() && newData.val() <= now + 2764800000)))"
         },
+        "planoPretendido": {
+          ".validate": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || (data.exists() ? newData.val() === data.val() : (newData.val() === 'start' || newData.val() === 'pro' || newData.val() === 'ilimitado')))"
+        },
         "status": {
           ".validate": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || (data.exists() ? newData.val() === data.val() : newData.val() === 'ativo'))"
         },

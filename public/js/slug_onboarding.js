@@ -6,7 +6,9 @@
  * tempo real se está livre e, ao confirmar, cria a conta (tenant) via ObraSlug.createTenantAccount.
  * É essa escrita que faz a empresa aparecer no painel do Master.
  *
- *   window.promptSlugOnboarding({ uid, email, name }) -> Promise<{slug, nomeEmpresa} | null>
+ *   window.promptSlugOnboarding({ uid, email, name, planoPretendido }) -> Promise<{slug, nomeEmpresa} | null>
+ *   planoPretendido (opcional) é só a intenção vinda da landing: a conta
+ *   nasce em trial de 30 dias, sem cobrança no cadastro.
  *   (null = usuário cancelou)
  */
 (function () {
@@ -187,7 +189,8 @@
             nomeEmpresa: nomeEl.value,
             email: ctx.email,
             uid: ctx.uid,
-            nome: ctx.name
+            nome: ctx.name,
+            planoPretendido: ctx.planoPretendido
           });
           close(created);
           return;
