@@ -3624,7 +3624,7 @@ function renderEstoque() {
     ? DB.estoque.map((e, i) => {
       const saldo = window.calcSaldo(e);
       const s = window.estoqueStatus(e);
-      return `<tr>
+      return `<tr data-idx="${i}">
           <td><span class="cod">${e.cod || '—'}</span></td><td>${e.mat}</td><td>${e.unid}</td>
           <td>${obName(e.obra)}</td><td>${e.min}</td><td>${e.entrada}</td><td>${e.saida}</td>
           <td><b style="color:${saldo <= e.min ? 'var(--red)' : saldo <= e.min * 1.5 ? 'var(--orange)' : 'var(--green)'}">${saldo}</b></td>
@@ -3652,7 +3652,7 @@ function renderEstoqueKpis() {
   sumEl.innerHTML = `
     <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Itens cadastrados</p><span class="ux-kpi-icon" style="background:#1D2128;color:#fff;"><i class="fa-solid fa-boxes-stacked"></i></span></div><p class="ux-kpi-val">${itens}</p><p class="ux-kpi-sub">materiais no almoxarifado</p></div>
     <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Valor em estoque</p><span class="ux-kpi-icon" style="background:var(--brand-50);color:var(--brand);"><i class="fa-solid fa-sack-dollar"></i></span></div><p class="ux-kpi-val">${fmt(valor)}</p><p class="ux-kpi-sub">custo total calculado</p></div>
-    <div class="ux-kpi${alertas > 0 ? ' is-alert' : ''}"><div class="ux-kpi-head"><p class="ux-kpi-label">Abaixo do mínimo</p><span class="ux-kpi-icon" style="background:var(--ux-tint-red);color:var(--ux-red);"><i class="fa-solid fa-triangle-exclamation"></i></span></div><p class="ux-kpi-val">${alertas}</p><p class="ux-kpi-sub">itens em alerta de ruptura</p></div>
+    <button type="button" class="ux-kpi is-clickable${alertas > 0 ? ' is-alert' : ''}" onclick="irParaLinhasEstoque('alerta')" aria-label="Ver itens abaixo do mínimo"><div class="ux-kpi-head"><p class="ux-kpi-label">Abaixo do mínimo</p><span class="ux-kpi-icon" style="background:var(--ux-tint-red);color:var(--ux-red);"><i class="fa-solid fa-triangle-exclamation"></i></span></div><p class="ux-kpi-val">${alertas}</p><p class="ux-kpi-sub">itens em alerta de ruptura — clique para ver</p></button>
     <div class="ux-kpi"><div class="ux-kpi-head"><p class="ux-kpi-label">Movimentações hoje</p><span class="ux-kpi-icon" style="background:var(--ux-tint-green);color:var(--ux-green);"><i class="fa-solid fa-right-left"></i></span></div><p class="ux-kpi-val">${movsHoje}</p><p class="ux-kpi-sub">entradas e saídas</p></div>
   `;
 }
@@ -3675,6 +3675,18 @@ function setEstoqueFiltroStatus(status) {
   filtrarTabelaEstoque();
 }
 window.setEstoqueFiltroStatus = setEstoqueFiltroStatus;
+
+// Clique no indicador (KPI abaixo do minimo / abas Abaixo do Minimo e
+// Zerados) leva direto as linhas daqueles materiais: ativa o mesmo
+// filtro da aba e rola ate a tabela.
+function irParaLinhasEstoque(status) {
+  setEstoqueFiltroStatus(status);
+  const alvo = document.getElementById('est-table-card');
+  if (alvo && typeof alvo.scrollIntoView === 'function') {
+    alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+window.irParaLinhasEstoque = irParaLinhasEstoque;
 
 function filtrarTabelaEstoque() {
   const busca = (document.getElementById('est-filtro-busca')?.value || '').toLowerCase();

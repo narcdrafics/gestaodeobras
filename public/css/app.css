@@ -1822,6 +1822,8 @@ tr.tarefa-hoje td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .ux-kpi-label { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ux-muted); }
 .ux-kpi-val { font-size: 25px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; margin-top: 5px; }
 .ux-kpi.is-alert .ux-kpi-val { color: var(--ux-red); }
+button.ux-kpi.is-clickable { cursor: pointer; font: inherit; text-align: left; color: inherit; width: 100%; }
+button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: translateY(-1px); }
 .ux-kpi small { font-size: 11px; color: var(--ux-muted); }
 .ux-kpi-bar { height: 5px; border-radius: 999px; background: var(--ux-surface-3); margin-top: 8px; overflow: hidden; }
 .ux-kpi-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--ux-safety); }
