@@ -995,7 +995,10 @@ function renderHoje(targetDate) {
   const custosDiariasHoje = window.calcCustosDiarias(DB.presenca, { dataInicio: hoje, dataFim: hoje });
   // Fonte única de custos/pendências da semana (diárias + medições + manuais + almoços)
   const resumoSemana = window.summarizeFinanceCosts
-    ? window.summarizeFinanceCosts(DB.financeiro, DB.presenca, DB.medicao, DB.almocos, { tipo: 'semana', baseDate: hoje })
+    ? window.summarizeFinanceCosts(DB.financeiro, DB.presenca, DB.medicao, DB.almocos, {
+      tipo: 'semana', baseDate: hoje,
+      orcamento: DB.orcamento || [], trabalhadores: DB.trabalhadores || []
+    })
     : { all: [] };
   const pendentesSemana = (resumoSemana.all || []).filter(e => e.status !== 'Pago' && e.pendente > 0);
 
@@ -1108,15 +1111,31 @@ function renderHoje(targetDate) {
     setCount('hj-count-obras', `${obras.length} obra(s)`);
   }
 
-  // Medições Pendentes - busca TODAS as medições pendentes (sem filtro de data)
+  // Medições Pendentes - busca TODAS as medições pendentes (sem filtro de data).
+  // Valor é o líquido esperado da fonte única (bruto - adiantamento
+  // compensável - caixa já pago), não o bruto: mostrar o bruto aqui
+  // dobrava com o adiantamento já pago. Rejeitada/sem valor não entra na
+  // fonte e mantém o cálculo antigo de exibição.
   const medicoesTbody = document.getElementById('hoje-medicoes-tbody');
   if (medicoesTbody) {
-    const todasMedicoes = (DB.medicao || []).filter(m => m.pgtoStatus !== 'Pago' && m.pgtoStatus !== 'Quitado');
+    const pendentePorMedicao = new Map();
+    if (window.summarizeFinanceCosts) {
+      const resumoMedicoes = window.summarizeFinanceCosts(
+        DB.financeiro, [], DB.medicao, [],
+        { orcamento: DB.orcamento || [], trabalhadores: DB.trabalhadores || [] });
+      (resumoMedicoes.all || [])
+        .filter(e => e.source === 'med')
+        .forEach(e => pendentePorMedicao.set(e.idx, e.pendente));
+    }
     const medicoes = [];
-    todasMedicoes.forEach(m => {
+    (DB.medicao || []).forEach((m, idx) => {
+      if (m.pgtoStatus === 'Pago' || m.pgtoStatus === 'Quitado') return;
       const total = parseMoney(m.vtotal);
       const pago = m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0;
-      medicoes.push({ tipo: 'Medição', desc: m.servico, obra: m.obra, valor: Math.max(0, total - pago), status: m.pgtoStatus || 'Pendente' });
+      const valor = pendentePorMedicao.has(idx)
+        ? pendentePorMedicao.get(idx)
+        : Math.max(0, total - pago);
+      medicoes.push({ tipo: 'Medição', desc: m.servico, obra: m.obra, valor, status: m.pgtoStatus || 'Pendente' });
     });
     medicoesTbody.innerHTML = medicoes.length
       ? medicoes.map(m => `<tr>
@@ -1311,7 +1330,9 @@ function financeiroObra(o) {
     return { real, previsto, pct: Math.round(pct * 10) / 10 };
   }
   const real = (DB.financeiro || [])
-    .filter(f => f && String(f.obra) === cod)
+    .filter(f => f && String(f.obra) === cod
+      && String(f.tipo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().trim() !== 'adiantamento')
     .reduce((acc, f) => acc + (Number(f.real) || 0), 0);
   const pct = previsto > 0 ? (real / previsto) * 100 : 0;
   return { real, previsto, pct: Math.round(pct * 10) / 10 };
@@ -3855,6 +3876,7 @@ function finCategoryBadgeClass(key) {
   return {
     'mao-de-obra': 'badge-blue',
     'empreiteiro': 'badge-orange',
+    'adiantamento': 'badge-orange',
     'almoco': 'badge-yellow',
     'material': 'badge-gray',
     'outros': 'badge-gray'
@@ -3986,7 +4008,8 @@ function renderFinBulkBar() {
   }
 
   const pendentes = entries.filter(e => e.status !== 'Pago' && e.pendente > 0);
-  const total = entries.reduce((a, e) => a + (Number(e.valor) || 0), 0);
+  // Total é custo (adiantamento fora); o caixa a pagar vai ao lado.
+  const total = entries.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0);
   const totalPendente = pendentes.reduce((a, e) => a + (Number(e.pendente) || 0), 0);
 
   bar.style.display = 'flex';
@@ -4141,7 +4164,7 @@ function finBuildUnits(entries) {
   let keys = [...groups.keys()];
   if (finState.groupBy === 'tipo') {
     keys.sort((a, b) => {
-      const order = [...FIN_MAIN_CATEGORIES, 'outros'];
+      const order = [...FIN_MAIN_CATEGORIES, 'adiantamento', 'outros'];
       return order.indexOf(a) - order.indexOf(b);
     });
   } else {
@@ -4159,7 +4182,9 @@ function finBuildUnits(entries) {
         ? `<span class="material-symbols-outlined md-16" style="vertical-align:middle;">construction</span> ${finText(finObraName(rawKey))}`
         : `<span class="material-symbols-outlined md-16" style="vertical-align:middle;">${finCategoryMeta(rawKey).icon}</span> ${finCategoryMeta(rawKey).label}`,
       entries: groupEntries,
-      total: groupEntries.reduce((a, e) => a + (Number(e.valor) || 0), 0),
+      // Total do grupo é custo: grupo Adiantamentos fecha 0 de custo com o
+      // caixa em "A pagar"/linhas (branch 4 detalha com selos/cartões).
+      total: groupEntries.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0),
       aPagar: groupEntries.reduce((a, e) => a + (Number(e.pendente) || 0), 0)
     });
 
@@ -4230,7 +4255,7 @@ function renderFinTable(summary) {
   const units = finBuildUnits(filtered);
   window._finUnits = units;
 
-  const total = filtered.reduce((a, e) => a + (Number(e.valor) || 0), 0);
+  const total = filtered.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0);
   const totalAPagar = filtered.reduce((a, e) => a + (Number(e.pendente) || 0), 0);
 
   if (tfoot) {
@@ -4309,7 +4334,10 @@ function renderFinanceiro() {
   finState.periodLabel = periodLabel;
 
   const summary = window.summarizeFinanceCosts
-    ? window.summarizeFinanceCosts(DB.financeiro, DB.presenca, DB.medicao, DB.almocos, options)
+    ? window.summarizeFinanceCosts(DB.financeiro, DB.presenca, DB.medicao, DB.almocos, {
+      ...options,
+      orcamento: DB.orcamento || [], trabalhadores: DB.trabalhadores || []
+    })
     : { all: [], byCategory: {}, kpis: { total: 0, pago: 0, aPagar: 0, count: 0 } };
   window._finSummary = summary;
   window._allFinRows = summary.all || [];
@@ -4904,7 +4932,7 @@ function generateAuditReport() {
         <td>${esc(e.desc || '—')}</td>
         <td>${esc(cat)}</td>
         <td>${esc(e.status || '—')}</td>
-        <td class="num">${fmt(e.valorRealizado)}</td>
+        <td class="num">${fmt(e.custoRealizado != null ? e.custoRealizado : e.valorRealizado)}</td>
         <td class="num">${fmt(e.reportPago)}</td>
         <td class="num">${fmt(e.reportAPagar)}</td>
       </tr>`;

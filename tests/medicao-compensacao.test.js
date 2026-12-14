@@ -60,13 +60,13 @@ describe('compensação na baixa — exemplo canônico ponta a ponta', () => {
     ]);
     expect(adiantamentoPendente(db, 'OB1', 'Edmilson')).toBe(0);
 
-    // Financeiro reconhece o líquido: pago (caixa) 7.000, nada a pagar.
-    // O total ainda soma adiantamento + medições (9.000): tirar o custo
-    // dobrado de KPI/categoria é a branch 3, fora do escopo daqui.
+    // Financeiro reconhece o líquido: pago (caixa) 7.000, nada a pagar, e o
+    // total (custo) também fecha 7.000 — a branch 3 tirou o adiantamento
+    // do custo (antes o total somava 9.000).
     const fin = buildFinanceEntries(db.financeiro, [], db.medicao, []);
     expect(fin.kpis.pago).toBe(7000);
     expect(fin.kpis.aPagar).toBe(0);
-    expect(fin.kpis.total).toBe(9000);
+    expect(fin.kpis.total).toBe(7000);
     const entryMed2 = fin.all.find(e => e.source === 'med' && e.idx === 1);
     expect(entryMed2).toMatchObject({ valor: 4000, compensado: 2000, liquido: 2000, jaPago: 2000, pendente: 0 });
 
