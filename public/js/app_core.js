@@ -4455,6 +4455,17 @@ function finApplyPaid(entry) {
   if (entry.source === 'med') {
     const m = DB.medicao[entry.idx];
     if (!m) return false;
+    // Baixa da medição compensa o adiantamento pendente do contrato e paga
+    // só o líquido (valpago = caixa). Vale para baixa individual, de grupo
+    // e em lote, que passam todas por aqui; em lote, cada medição já enxerga
+    // a compensação da anterior. Líquido zero quita sem caixa.
+    if (typeof window.aplicarCompensacaoMedicao === 'function'
+      && window.aplicarCompensacaoMedicao(DB, m, {
+        excludeIdx: entry.idx,
+        caixaAntes: m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0
+      })) {
+      return true;
+    }
     m.pgtoStatus = 'Pago';
     m.valpago = entry.valor;
     return true;
@@ -9542,6 +9553,27 @@ async function saveMedicao() {
   if (!data.serviceId) delete data.serviceId;
   // O usuário decidiu o vínculo neste formulário (trocou o serviço ou deixou avulso): sai da lista de revisão.
   if (!data.serviceId || data.serviceId !== anterior.serviceId) delete data.serviceIdReview;
+
+  // Compensação de adiantamento: salvar como Pago é a baixa, então registra
+  // compensado/compensadoDe/liquido e valpago vira o líquido (caixa).
+  // Medição antiga já paga sem o campo NÃO é reescrita ao editar (migração
+  // suave, compensação só daqui pra frente); já compensada, recalcula
+  // excluindo a si mesma. Sair de Pago estorna a compensação (o pendente
+  // volta) para a próxima baixa compensar de novo, sem consumir duas vezes.
+  // No desvio para aprovação o servidor recalcula na aplicação (efeitosMedicao),
+  // então o valor daqui é só a prévia do que foi solicitado.
+  if (statusPgto === 'Pago'
+    && (anterior.pgtoStatus !== 'Pago' || anterior.compensado != null)
+    && typeof window.aplicarCompensacaoMedicao === 'function') {
+    window.aplicarCompensacaoMedicao(DB, data, {
+      excludeIdx: editIdx,
+      caixaAntes: anterior.pgtoStatus === 'Parcial' ? parseMoney(anterior.valpago) : 0
+    });
+  } else if (statusPgto !== 'Pago' || anterior.compensado == null) {
+    delete data.compensado;
+    delete data.compensadoDe;
+    delete data.liquido;
+  }
 
   // Medição com valor só entra no DB após aprovação. Fotos base64 ficam de fora
   // da solicitação (o envio para o Storage é feito pelo fluxo normal da página).

@@ -616,8 +616,19 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     if (!(total > 0)) return;
     const status = normalizePgtoStatus(m.pgtoStatus);
     const valpagoRaw = parseMoney(m.valpago);
-    const jaPago = status === 'Pago' ? total : (status === 'Parcial' ? Math.min(valpagoRaw, total) : 0);
-    const pendente = status === 'Pago' ? 0 : Math.max(0, total - jaPago);
+    // Compensação de adiantamento (branch 2): `compensado` é a parte do valor
+    // da medição quitada com adiantamento já pago, e `valpago` é o caixa
+    // (líquido). jaPago é caixa, nunca o bruto, senão o board soma o
+    // adiantamento e a medição inteira (9.000 no exemplo canônico).
+    // Medição antiga sem o campo mantém a regra histórica (Pago = total),
+    // mesmo com valpago zerado/ausente: migração suave, sem reescrever dado.
+    const temCompensacao = m.compensado != null;
+    const compensado = Math.min(total, Math.max(0, parseMoney(m.compensado)));
+    const liquido = Math.round((total - compensado) * 100) / 100;
+    const jaPago = status === 'Pago'
+      ? (temCompensacao ? Math.min(Math.max(0, valpagoRaw), liquido) : total)
+      : (status === 'Parcial' ? Math.min(Math.max(0, valpagoRaw), liquido) : 0);
+    const pendente = status === 'Pago' ? 0 : Math.max(0, Math.round((liquido - jaPago) * 100) / 100);
     const equipe = m.equipe || 'Equipe';
 
     entries.push({
@@ -633,6 +644,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       valorRealizado: total, valorPrevisto: 0,
       status, jaPago, pendente,
       aprovacao: medicaoAprovacao(m),
+      compensado, liquido,
       valpago: valpagoRaw,
       totalBruto: total,
       origem: 'Medição'
@@ -755,44 +767,69 @@ const summarizeFinance = (fin, pres, med, alm, yearOrOptions, month, viewType) =
  * aCompensar; este é o pendente que a baixa da próxima medição aprovada
  * deve compensar por inteiro, até o valor dela, com o resto pendente.
  */
+const centavosCompensacao = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
+const nomeTrabalhadorCompensacao = (db, cod) => {
+  const t = ((db && db.trabalhadores) || [])
+    .find(x => x && String(x.cod) === String(cod));
+  return t ? t.nome : '';
+};
+
+const lancamentoDoContrato = (db, f, alvo) => {
+  const destino = String(f.destino || '');
+  const candidatos = [f.forn];
+  if (f.trab) candidatos.push(nomeTrabalhadorCompensacao(db, f.trab));
+  if (destino.startsWith('emp:')) candidatos.push(destino.slice(4));
+  if (destino.startsWith('trab:')) candidatos.push(nomeTrabalhadorCompensacao(db, destino.slice(5)));
+  return candidatos.some(n => normalizeText(n) === alvo);
+};
+
+/** Valor de um adiantamento que o financeiro/board reconhecem como já pago. */
+const adiantamentoValorPago = (f) => {
+  const status = normalizePgtoStatus(f.status || f.pgtoStatus);
+  if (status !== 'Pago' && status !== 'Parcial') return 0;
+  const realEfetivo = parseMoney(f.real) > 0 ? parseMoney(f.real) : parseMoney(f.prev);
+  const valor = status === 'Parcial'
+    ? Math.min(parseMoney(f.valpago), realEfetivo)
+    : realEfetivo;
+  return valor > 0 ? centavosCompensacao(valor) : 0;
+};
+
+const empreiteiroDaLinhaCompensacao = (db, m) => {
+  const chave = medicaoServiceKey(m);
+  if (!chave) return '';
+  const linha = ((db && db.orcamento) || [])
+    .find(o => o && budgetServiceKey(o) === chave);
+  return linha ? (linha.empreiteiro || linha.equipe || '') : '';
+};
+
+const medicaoDoContrato = (db, m, alvo) => {
+  const candidatos = [m.equipe, m.empreiteiro, empreiteiroDaLinhaCompensacao(db, m)];
+  return candidatos.some(n => normalizeText(n) === alvo);
+};
+
+/**
+ * Empreiteiro do contrato de uma medição: a linha do orçamento manda
+ * (é o nome que o board usa), depois o campo da própria medição.
+ * Medição avulsa sem equipe não tem contrato identificável: sem compensação.
+ */
+const empreiteiroDaMedicao = (db, m) => {
+  if (!m) return '';
+  return empreiteiroDaLinhaCompensacao(db, m) || m.empreiteiro || m.equipe || '';
+};
+
 const adiantamentoPendente = (db, obra, empreiteiro) => {
   const safeDb = db && typeof db === 'object' ? db : {};
   const alvo = normalizeText(empreiteiro);
   if (!alvo) return 0;
   const obraCod = obra ? String(obra) : '';
 
-  const nomeTrabalhador = (cod) => {
-    const t = (safeDb.trabalhadores || [])
-      .find(x => x && String(x.cod) === String(cod));
-    return t ? t.nome : '';
-  };
-  const lancamentoDoContrato = (f) => {
-    const destino = String(f.destino || '');
-    const candidatos = [f.forn];
-    if (f.trab) candidatos.push(nomeTrabalhador(f.trab));
-    if (destino.startsWith('emp:')) candidatos.push(destino.slice(4));
-    if (destino.startsWith('trab:')) candidatos.push(nomeTrabalhador(destino.slice(5)));
-    return candidatos.some(n => normalizeText(n) === alvo);
-  };
-
   let adiantado = 0;
   (safeDb.financeiro || []).forEach(f => {
     if (!f || normalizeText(f.tipo) !== 'adiantamento') return;
     if (obraCod && f.obra && String(f.obra) !== obraCod) return;
-    if (!lancamentoDoContrato(f)) return;
-    const status = normalizePgtoStatus(f.status || f.pgtoStatus);
-    if (status !== 'Pago' && status !== 'Parcial') return;
-    // Mesmo valor que o financeiro/board reconhecem como já pago (jaPago).
-    const realEfetivo = parseMoney(f.real) > 0 ? parseMoney(f.real) : parseMoney(f.prev);
-    const valor = status === 'Parcial'
-      ? Math.min(parseMoney(f.valpago), realEfetivo)
-      : realEfetivo;
-    if (valor > 0) adiantado += valor;
-  });
-
-  const empreiteiroDaLinha = new Map();
-  (safeDb.orcamento || []).forEach(o => {
-    if (o) empreiteiroDaLinha.set(budgetServiceKey(o), o.empreiteiro || o.equipe || '');
+    if (!lancamentoDoContrato(safeDb, f, alvo)) return;
+    adiantado += adiantamentoValorPago(f);
   });
 
   let compensado = 0;
@@ -802,16 +839,183 @@ const adiantamentoPendente = (db, obra, empreiteiro) => {
     if (!(valor > 0)) return;
     if (obraCod && String(m.obra || '') !== obraCod) return;
     if (medicaoAprovacao(m) === 'Rejeitada') return;
-    const candidatos = [m.equipe, m.empreiteiro];
-    const chave = medicaoServiceKey(m);
-    if (chave && empreiteiroDaLinha.has(chave)) candidatos.push(empreiteiroDaLinha.get(chave));
-    if (candidatos.some(n => normalizeText(n) === alvo)) compensado += valor;
+    if (medicaoDoContrato(safeDb, m, alvo)) compensado += valor;
   });
 
-  return Math.max(0, Math.round((adiantado - compensado) * 100) / 100);
+  return Math.max(0, centavosCompensacao(adiantado - compensado));
 };
 
 window.adiantamentoPendente = adiantamentoPendente;
+
+/** Chave de ordenação FIFO: data ISO (ou dd/mm/aaaa legado); sem data, o mais antigo. */
+const dataOrdemAdiantamento = (f) => {
+  const s = String((f && f.data) || '').trim();
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  const iso = s.match(/^\d{4}-\d{2}-\d{2}/);
+  return iso ? iso[0] : '';
+};
+
+/**
+ * Pool de adiantamentos pagos do contrato com o restante de cada um,
+ * em ordem FIFO (data, depois índice de lançamento). As compensações já
+ * registradas em OUTRAS medições consomem o pool: primeiro pelas
+ * referências gravadas (`compensadoDe`), o que sobrar sem referência
+ * (dado antigo/manual) consome FIFO. `excludeIdx` tira a própria medição
+ * da conta (re-baixa/edição não compensa contra si mesma).
+ */
+const poolAdiantamentosContrato = (db, obra, empreiteiro, excludeIdx) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const alvo = normalizeText(empreiteiro);
+  const obraCod = obra ? String(obra) : '';
+  if (!alvo) return { lista: [], pendente: 0 };
+
+  const lista = [];
+  (safeDb.financeiro || []).forEach((f, idx) => {
+    if (!f || normalizeText(f.tipo) !== 'adiantamento') return;
+    if (obraCod && f.obra && String(f.obra) !== obraCod) return;
+    if (!lancamentoDoContrato(safeDb, f, alvo)) return;
+    const valor = adiantamentoValorPago(f);
+    if (!(valor > 0)) return;
+    lista.push({ idx, id: f.id ? String(f.id) : '', f, valor, restante: valor });
+  });
+  lista.sort((a, b) => dataOrdemAdiantamento(a.f).localeCompare(dataOrdemAdiantamento(b.f)) || a.idx - b.idx);
+
+  let compensadoTotal = 0;
+  let compensadoSemRef = 0;
+  (safeDb.medicao || []).forEach((m, i) => {
+    if (!m || i === excludeIdx) return;
+    const valor = Math.max(0, parseMoney(m.compensado));
+    if (!(valor > 0)) return;
+    if (obraCod && String(m.obra || '') !== obraCod) return;
+    if (medicaoAprovacao(m) === 'Rejeitada') return;
+    if (!medicaoDoContrato(safeDb, m, alvo)) return;
+    compensadoTotal += valor;
+    let coberto = 0;
+    (Array.isArray(m.compensadoDe) ? m.compensadoDe : []).forEach(ref => {
+      if (!ref) return;
+      const item = ref.id
+        ? lista.find(x => x.id && x.id === String(ref.id))
+        : lista.find(x => x.idx === ref.idx);
+      if (!item) return;
+      // Referência órfã (lançamento trocado/excluído e índice reaproveitado)
+      // não consome o lançamento errado: vira compensação sem referência.
+      if (ref.forn && normalizeText(ref.forn) !== normalizeText(item.f.forn)) return;
+      if (ref.data && String(ref.data) !== String(item.f.data || '')) return;
+      const uso = Math.min(item.restante, Math.max(0, parseMoney(ref.valor)));
+      item.restante = centavosCompensacao(item.restante - uso);
+      coberto = centavosCompensacao(coberto + uso);
+    });
+    compensadoSemRef = centavosCompensacao(compensadoSemRef + Math.max(0, valor - coberto));
+  });
+
+  let falta = compensadoSemRef;
+  lista.forEach(item => {
+    if (!(falta > 0)) return;
+    const uso = Math.min(item.restante, falta);
+    item.restante = centavosCompensacao(item.restante - uso);
+    falta = centavosCompensacao(falta - uso);
+  });
+
+  const adiantado = lista.reduce((a, x) => a + x.valor, 0);
+  const restante = lista.reduce((a, x) => a + x.restante, 0);
+  // Teto agregado igual ao adiantamentoPendente (sem a própria medição):
+  // referência inválida nunca cria pendente maior que o real.
+  const pendente = Math.max(0, Math.min(restante, centavosCompensacao(adiantado - compensadoTotal)));
+  return { lista, pendente: centavosCompensacao(pendente) };
+};
+
+/**
+ * Prévia da compensação na baixa de uma medição, sem mutar nada.
+ * Regra (decisão do Tony): sem teto percentual; compensa o pendente do
+ * contrato por inteiro até o valor da medição, líquido nunca negativo e
+ * o resto continua pendente, FIFO entre vários adiantamentos.
+ *
+ * `opcoes.caixaAntes` é o caixa já pago em parcial anterior (o teto da
+ * compensação cai para não quitar a medição duas vezes);
+ * `opcoes.caixaAgora`, quando informado (Pix confirmado), é o caixa pago
+ * nesta baixa; sem ele, a baixa paga todo o líquido restante.
+ * `opcoes.excludeIdx` exclui a própria medição das compensações anteriores
+ * (detectado por identidade quando ela já está em db.medicao).
+ * Retorna null para medição sem valor ou rejeitada.
+ */
+const previewCompensacaoMedicao = (db, medicao, opcoes = {}) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  if (!medicao || medicaoAprovacao(medicao) === 'Rejeitada') return null;
+  const total = centavosCompensacao(parseMoney(medicao.vtotal));
+  if (!(total > 0)) return null;
+
+  const excludeIdx = Number.isInteger(opcoes.excludeIdx)
+    ? opcoes.excludeIdx
+    : (safeDb.medicao || []).indexOf(medicao);
+  const empreiteiro = empreiteiroDaMedicao(safeDb, medicao);
+  const caixaAntes = centavosCompensacao(Math.max(0, parseMoney(opcoes.caixaAntes)));
+  const caixaAgoraInformado = opcoes.caixaAgora == null
+    ? null
+    : centavosCompensacao(Math.max(0, parseMoney(opcoes.caixaAgora)));
+  const teto = Math.max(0, centavosCompensacao(total - caixaAntes - (caixaAgoraInformado || 0)));
+
+  const pool = empreiteiro
+    ? poolAdiantamentosContrato(safeDb, medicao.obra || '', empreiteiro, excludeIdx)
+    : { lista: [], pendente: 0 };
+  const compensado = centavosCompensacao(Math.min(pool.pendente, teto));
+
+  const compensadoDe = [];
+  let falta = compensado;
+  pool.lista.forEach(item => {
+    if (!(falta > 0) || !(item.restante > 0)) return;
+    const uso = centavosCompensacao(Math.min(item.restante, falta));
+    if (!(uso > 0)) return;
+    compensadoDe.push({
+      idx: item.idx,
+      ...(item.id ? { id: item.id } : {}),
+      data: item.f.data || '',
+      forn: item.f.forn || '',
+      desc: item.f.desc || '',
+      valor: uso
+    });
+    falta = centavosCompensacao(falta - uso);
+  });
+
+  const liquido = centavosCompensacao(total - compensado);
+  const aPagarAgora = caixaAgoraInformado == null
+    ? Math.max(0, centavosCompensacao(liquido - caixaAntes))
+    : caixaAgoraInformado;
+  return {
+    empreiteiro,
+    total,
+    compensado,
+    compensadoDe,
+    liquido,
+    aPagarAgora,
+    valpago: centavosCompensacao(caixaAntes + aPagarAgora),
+    pendenteAntes: pool.pendente,
+    pendenteDepois: centavosCompensacao(pool.pendente - compensado)
+  };
+};
+
+/**
+ * Registra a compensação na medição e a baixa como Pago pagando o líquido:
+ * grava `compensado`, `compensadoDe` (FIFO, ids/índices e valores),
+ * `liquido` (= valor - compensado) e `valpago` = caixa total pago.
+ * Líquido zero é válido: medição quitada só com compensação, sem caixa.
+ * A compensação acontece no ato da baixa (transição para Pago); aprovação
+ * sozinha não move pendente nem caixa. Pagamento parcial continua só caixa
+ * e a compensação entra na baixa final, com o teto reduzido pelo já pago.
+ */
+const aplicarCompensacaoMedicao = (db, medicao, opcoes = {}) => {
+  const resultado = previewCompensacaoMedicao(db, medicao, opcoes);
+  if (!resultado) return null;
+  medicao.compensado = resultado.compensado;
+  medicao.compensadoDe = resultado.compensadoDe;
+  medicao.liquido = resultado.liquido;
+  medicao.valpago = resultado.valpago;
+  medicao.pgtoStatus = 'Pago';
+  return resultado;
+};
+
+window.previewCompensacaoMedicao = previewCompensacaoMedicao;
+window.aplicarCompensacaoMedicao = aplicarCompensacaoMedicao;
 
 /**
  * Board do Orçamento: uma linha por serviço, agrupada por etapa/sub-etapa.

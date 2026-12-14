@@ -40,9 +40,31 @@ async function initiatePixPayment(source, idx, opts = {}) {
     } else if (source === 'med') {
         const m = DB.medicao[idx];
         if (!m) { toast('Medição não encontrada. Recarregue a página.', 'error'); return; }
+        if (m.pgtoStatus === 'Pago') { toast('Esta medição já está paga.', 'info'); return; }
         const total = parseMoney(m.vtotal);
         const pago = m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0;
-        amount = hasCustomAmount ? customAmount : Math.max(0, total - pago);
+        // O Pix é do líquido: a compensação do adiantamento pendente entra
+        // antes de gerar o QR, senão o QR sai pelo bruto e paga dobrado.
+        // Ignora o amount da fila em lote (bruto pendente) pelo mesmo motivo.
+        const previa = typeof window.previewCompensacaoMedicao === 'function'
+            ? window.previewCompensacaoMedicao(DB, m, { excludeIdx: idx, caixaAntes: pago })
+            : null;
+        amount = previa ? previa.aPagarAgora : Math.max(0, total - pago);
+        if (previa && amount <= 0) {
+            // Líquido zero: quita só com a compensação, sem lançamento de caixa.
+            window.aplicarCompensacaoMedicao(DB, m, { excludeIdx: idx, caixaAntes: pago });
+            toast('Medição quitada com a compensação do adiantamento, sem valor a pagar.');
+            await persistDB();
+            if (typeof renderFinanceiro === 'function') renderFinanceiro();
+            if (typeof renderDashboard === 'function') renderDashboard();
+            if (typeof renderMedicao === 'function') renderMedicao();
+            if (opts && opts.bulk && window._finPixQueue) {
+                setTimeout(() => {
+                    if (typeof openNextFinPix === 'function') openNextFinPix();
+                }, 250);
+            }
+            return;
+        }
         receiver = m.equipe || 'EQUIPE';
         pixKey = '';
         description = `MEDICAO ${m.servico}`;
@@ -132,8 +154,15 @@ async function confirmPixPaid() {
         const m = DB.medicao[idx];
         if (m) {
             const pago = m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0;
-            m.pgtoStatus = 'Pago';
-            m.valpago = pago + amount;
+            // Confirma a baixa registrando a compensação; o amount do Pix é
+            // o líquido, então valpago (caixa) fecha em pago + amount.
+            if (!(typeof window.aplicarCompensacaoMedicao === 'function'
+                && window.aplicarCompensacaoMedicao(DB, m, {
+                    excludeIdx: idx, caixaAntes: pago, caixaAgora: amount
+                }))) {
+                m.pgtoStatus = 'Pago';
+                m.valpago = pago + amount;
+            }
         }
     } else if (source === 'fin') {
         const f = DB.financeiro[idx];
