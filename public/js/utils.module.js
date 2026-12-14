@@ -730,6 +730,90 @@ const summarizeFinance = (fin, pres, med, alm, yearOrOptions, month, viewType) =
 };
 
 /**
+ * Adiantamento pendente de compensação de um contrato (obra + empreiteiro):
+ * adiantamentos já pagos menos as compensações já registradas nas medições
+ * (campo `compensado`, gravado na baixa da medição; medição antiga sem o
+ * campo vale 0). Nunca negativo. Função pura, só leitura: não baixa
+ * medição nem altera lançamento algum.
+ *
+ * Identificação do contrato — mesmo casamento atual do orçamento, sem
+ * serviceId novo: nome normalizado (sem acento/caixa) do beneficiário
+ * (`forn`), do trabalhador vinculado (`trab` -> nome) ou do destino
+ * explícito (`emp:<nome>` / `trab:<código>`) do lançamento; na medição,
+ * `equipe`/`empreiteiro` ou o empreiteiro da linha do orçamento ligada
+ * pela chave do serviço. Adiantamento com serviceId também entra (é
+ * adiantamento pago do contrato; no board ele já soma via pago direto).
+ * Adiantamento sem obra conta (legado: o board também o soma na obra
+ * exibida); com obra diferente, não entra. `obra` vazia soma todas as
+ * obras do empreiteiro. Compensação em medição rejeitada não desconta.
+ *
+ * NÃO é o `aCompensar` do board (pago - medido): aquele desconta produção
+ * medida ainda não paga/compensada e inclui pagamento direto acima do
+ * medido, então os dois divergem até a compensação ser registrada na
+ * medição (ex.: adiantamento 1.200 com 800 medidos e não pagos ->
+ * aCompensar 400, pendente 1.200). O número exibido continua o
+ * aCompensar; este é o pendente que a baixa da próxima medição aprovada
+ * deve compensar por inteiro, até o valor dela, com o resto pendente.
+ */
+const adiantamentoPendente = (db, obra, empreiteiro) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const alvo = normalizeText(empreiteiro);
+  if (!alvo) return 0;
+  const obraCod = obra ? String(obra) : '';
+
+  const nomeTrabalhador = (cod) => {
+    const t = (safeDb.trabalhadores || [])
+      .find(x => x && String(x.cod) === String(cod));
+    return t ? t.nome : '';
+  };
+  const lancamentoDoContrato = (f) => {
+    const destino = String(f.destino || '');
+    const candidatos = [f.forn];
+    if (f.trab) candidatos.push(nomeTrabalhador(f.trab));
+    if (destino.startsWith('emp:')) candidatos.push(destino.slice(4));
+    if (destino.startsWith('trab:')) candidatos.push(nomeTrabalhador(destino.slice(5)));
+    return candidatos.some(n => normalizeText(n) === alvo);
+  };
+
+  let adiantado = 0;
+  (safeDb.financeiro || []).forEach(f => {
+    if (!f || normalizeText(f.tipo) !== 'adiantamento') return;
+    if (obraCod && f.obra && String(f.obra) !== obraCod) return;
+    if (!lancamentoDoContrato(f)) return;
+    const status = normalizePgtoStatus(f.status || f.pgtoStatus);
+    if (status !== 'Pago' && status !== 'Parcial') return;
+    // Mesmo valor que o financeiro/board reconhecem como já pago (jaPago).
+    const realEfetivo = parseMoney(f.real) > 0 ? parseMoney(f.real) : parseMoney(f.prev);
+    const valor = status === 'Parcial'
+      ? Math.min(parseMoney(f.valpago), realEfetivo)
+      : realEfetivo;
+    if (valor > 0) adiantado += valor;
+  });
+
+  const empreiteiroDaLinha = new Map();
+  (safeDb.orcamento || []).forEach(o => {
+    if (o) empreiteiroDaLinha.set(budgetServiceKey(o), o.empreiteiro || o.equipe || '');
+  });
+
+  let compensado = 0;
+  (safeDb.medicao || []).forEach(m => {
+    if (!m) return;
+    const valor = Math.max(0, parseMoney(m.compensado));
+    if (!(valor > 0)) return;
+    if (obraCod && String(m.obra || '') !== obraCod) return;
+    if (medicaoAprovacao(m) === 'Rejeitada') return;
+    const candidatos = [m.equipe, m.empreiteiro];
+    const chave = medicaoServiceKey(m);
+    if (chave && empreiteiroDaLinha.has(chave)) candidatos.push(empreiteiroDaLinha.get(chave));
+    if (candidatos.some(n => normalizeText(n) === alvo)) compensado += valor;
+  });
+
+  return Math.max(0, Math.round((adiantado - compensado) * 100) / 100);
+};
+
+window.adiantamentoPendente = adiantamentoPendente;
+
+/**
  * Board do Orçamento: uma linha por serviço, agrupada por etapa/sub-etapa.
  * - previsto vem do orçamento;
  * - medido vem de buildMedicaoResumo (histórico acumulado, sem duplicar medições);
@@ -879,6 +963,9 @@ const buildOrcamentoBoard = (db, options = {}) => {
   porBenefResumo.forEach(agg => {
     agg.aCompensar = Math.max(0, agg.pago - agg.medido);
     agg.excessoOrcamento = Math.max(0, agg.pago - agg.orcado);
+    // Pendente real de compensação, ao lado do aCompensar: os dois divergem
+    // (ver adiantamentoPendente) e o número exibido continua o aCompensar.
+    agg.adiantamentoPendente = adiantamentoPendente(safeDb, obra, agg.empreiteiro);
   });
   const primeiraLinhaDoBenef = new Map();
   linhas.forEach(l => {
