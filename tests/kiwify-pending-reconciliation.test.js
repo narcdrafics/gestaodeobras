@@ -154,6 +154,7 @@ describe('Kiwify — reconciliação automática de compras pending_tenant', () 
         webhook_event_type: 'order_approved',
         order_status: 'paid',
         Product: { product_name: 'Plano Start' },
+        Commissions: { charge_amount: 6990 },
         Customer: { email }
       }), resMock(), { secret: SECRET, db });
 

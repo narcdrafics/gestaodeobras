@@ -92,15 +92,15 @@ function pedidoPago({ orderId = 'ORD_123', eventType = 'order_approved', orderSt
     external_reference: reference,
     Product: { product_name: product },
     Customer: { email: 'dono@alpha.com' },
-    Commissions: { charge_amount: 9990 },
+    Commissions: { charge_amount: 10590 },
     payment_method: 'credit_card'
   };
 }
 
 function baseDb() {
   return criarDb({
-    'tenants/tenant_alpha': { status: 'ativo', billingState: 'bloqueado', plano: 'free_trial' },
-    tenants: { tenant_alpha: { status: 'ativo', billingState: 'bloqueado', plano: 'free_trial' } }
+    'tenants/tenant_alpha': { status: 'ativo', billingState: 'bloqueado', plano: 'free_trial', emailAdmin: 'dono@alpha.com' },
+    tenants: { tenant_alpha: { status: 'ativo', billingState: 'bloqueado', plano: 'free_trial', emailAdmin: 'dono@alpha.com' } }
   });
 }
 
@@ -188,7 +188,7 @@ describe('Kiwify — idempotência atômica', () => {
     expect(semTenant.dados['billing_events/ORD_123/order_approved'].status).toBe('pending_tenant');
 
     // Depois que a conta é criada, uma nova entrega pode ativar.
-    semTenant.ref('tenants/tenant_alpha').set({ status: 'ativo', billingState: 'bloqueado' });
+    semTenant.ref('tenants/tenant_alpha').set({ status: 'ativo', billingState: 'bloqueado', emailAdmin: 'dono@alpha.com' });
     const r2 = resMock();
     await handleKiwifyWebhook(reqKiwify({ ...body, external_reference: 'tenant_alpha' }), r2, { secret: SECRET, db: semTenant });
     expect(r2.statusCode).toBe(200);
@@ -209,8 +209,8 @@ describe('Kiwify — idempotência atômica', () => {
 
   it('cancelamento não desbloqueia tenant com chargeback anterior', async () => {
     const bloqueado = criarDb({
-      'tenants/tenant_alpha': { status: 'bloqueado_pagamento', billingState: 'bloqueado', planoVencimento: Date.now() + 86400000 },
-      tenants: { tenant_alpha: { status: 'bloqueado_pagamento', billingState: 'bloqueado', planoVencimento: Date.now() + 86400000 } }
+      'tenants/tenant_alpha': { status: 'bloqueado_pagamento', billingState: 'bloqueado', planoVencimento: Date.now() + 86400000, emailAdmin: 'dono@alpha.com', origemAtivacao: 'kiwify' },
+      tenants: { tenant_alpha: { status: 'bloqueado_pagamento', billingState: 'bloqueado', planoVencimento: Date.now() + 86400000, emailAdmin: 'dono@alpha.com', origemAtivacao: 'kiwify' } }
     });
     const res = resMock();
     await handleKiwifyWebhook(
