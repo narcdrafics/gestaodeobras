@@ -2780,6 +2780,14 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
   .dashboard-page { padding: 18px 12px 30px; }
   .db-heading-copy h1 { font-size: 24px; }
   .db-heading-actions { justify-content: flex-start; }
+  /* As acoes quebram de linha e o "Mais" cai sozinho na esquerda; o menu
+     ancorado a direita dele (right: 0, 190px) vazava para fora da tela.
+     O botao vai para a direita da linha, como no desktop, e o menu abre
+     inteiro dentro da viewport, sem passar da largura dela. */
+  .dashboard-page .dash-more { margin-left: auto; }
+  .dashboard-page .dash-more-menu {
+    min-width: min(190px, calc(100vw - 24px)); max-width: calc(100vw - 24px);
+  }
   .db-card-head { padding: 14px 14px; }
   .db-chart, .db-evidence-grid, .db-evidence-summary,
   .db-feed-list, .db-stock-list { padding-left: 14px; padding-right: 14px; }
@@ -3133,6 +3141,11 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
    filtros, em um banner de largura total. O padding extra no fim da página
    evita que o botão flutuante de suporte cubra a paginação e o menu de ações. */
 @media (max-width: 768px) {
+  /* Mesmo padrao do menu "Mais" do Dashboard (details + right: 0): o menu
+     de acoes nunca passa da largura da viewport. */
+  .financeiro-page .fin-actions-menu {
+    min-width: min(170px, calc(100vw - 24px)); max-width: calc(100vw - 24px);
+  }
   .financeiro-page .fin-table-card { overflow: visible; }
   .financeiro-page .fin-table-wrap {
     overflow: visible; border: 0; border-radius: 0; background: transparent;
