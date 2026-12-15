@@ -3057,3 +3057,86 @@ const obrTrack = function (evento, params) {
 };
 
 window.obrTrack = obrTrack;
+
+
+// ==================== Funil do trial (GA4) ====================
+// Degraus do meio do funil, uma única vez por tenant:
+//   first_worker_registered, first_presence_registered,
+//   first_financial_entry, whatsapp_bot_linked
+// (sign_up, first_project_created e purchase já existiam.)
+//
+// Regras:
+// - Sem consentimento de cookies aceito, nenhum evento é disparado
+//   (LGPD, mesmo banner que governa o GTM/GA4).
+// - Tenant antigo não gera evento retroativo falso: se a coleção já tinha
+//   registros antes deste salvamento (jaExistia), o degrau é marcado como
+//   cumprido em silêncio, sem disparar.
+// - Disparo único: marca em localStorage por tenant+evento. Se o usuário
+//   recusou/não respondeu o banner no primeiro salvamento, a marca NÃO é
+//   gravada — mas o jaExistia dos salvamentos seguintes impede um "first"
+//   falso depois do aceite.
+// - Parâmetros: plano_pretendido e dias_desde_cadastro (derivado do fim
+//   do trial de 30 dias; omitido quando não há trialExpiracao).
+const OBR_FUNIL_EVENTOS = [
+  'first_worker_registered',
+  'first_presence_registered',
+  'first_financial_entry',
+  'whatsapp_bot_linked'
+];
+
+function obrFunilConsentimentoAceito() {
+  try {
+    return Boolean(window.ObraCookieConsent &&
+      typeof window.ObraCookieConsent.getStoredChoice === 'function' &&
+      window.ObraCookieConsent.getStoredChoice() === 'accepted');
+  } catch (e) {
+    return false;
+  }
+}
+
+function obrFunilChave(tenantId, evento) {
+  return 'obrareal-funil-' + String(tenantId || 'sem-tenant') + '-' + evento;
+}
+
+function obrFunilDiasDesdeCadastro(trialExpiracao, agora) {
+  const expiracao = Number(trialExpiracao) || 0;
+  if (!expiracao) return null;
+  const inicioTrial = expiracao - 30 * 24 * 60 * 60 * 1000;
+  const dias = Math.floor(((agora || Date.now()) - inicioTrial) / (24 * 60 * 60 * 1000));
+  return dias >= 0 ? dias : 0;
+}
+
+/**
+ * Registra um degrau do funil se for a primeira vez do tenant.
+ * contexto: { jaExistia, tenantId, planoPretendido, trialExpiracao, agora }
+ * Retorna true só quando o evento foi disparado. Nunca lança.
+ */
+const obrTrackFunil = function (evento, contexto) {
+  try {
+    if (!OBR_FUNIL_EVENTOS.includes(evento)) return false;
+    const ctx = contexto || {};
+    const chave = obrFunilChave(ctx.tenantId, evento);
+    let storage = null;
+    try { storage = window.localStorage; } catch (e) { /* modo privado */ }
+    if (storage && storage.getItem(chave)) return false;
+
+    if (ctx.jaExistia) {
+      // Tenant antigo: degrau já cumprido antes da instrumentação.
+      if (storage) storage.setItem(chave, 'preexistente');
+      return false;
+    }
+    if (!obrFunilConsentimentoAceito()) return false;
+
+    const params = {};
+    if (ctx.planoPretendido) params.plano_pretendido = String(ctx.planoPretendido);
+    const dias = obrFunilDiasDesdeCadastro(ctx.trialExpiracao, ctx.agora);
+    if (dias !== null) params.dias_desde_cadastro = dias;
+    obrTrack(evento, params);
+    if (storage) storage.setItem(chave, new Date(ctx.agora || Date.now()).toISOString());
+    return true;
+  } catch (e) {
+    return false; // analytics é opcional, nunca quebra o salvamento
+  }
+};
+
+window.obrTrackFunil = obrTrackFunil;

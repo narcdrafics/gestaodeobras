@@ -206,7 +206,20 @@
       return;
     }
     try {
+      // Funil do trial: garante a lista atual antes de vincular, para não
+      // disparar "primeiro vínculo" em tenant que já tinha número vinculado.
+      if (numero && !WA_VINCULOS.length) await carregarVinculos();
+      var vinculoJaExistia = WA_VINCULOS.length > 0;
       await chamarApi('whatsapp_vincular', { email: alvoEmail, telefone: numero });
+      if (numero && typeof window.obrTrackFunil === 'function') {
+        var dbAtual = (typeof DB !== 'undefined' && DB) || {};
+        window.obrTrackFunil('whatsapp_bot_linked', {
+          jaExistia: vinculoJaExistia,
+          tenantId: dbAtual.tenantId || dbAtual.slug,
+          planoPretendido: dbAtual.planoPretendido,
+          trialExpiracao: dbAtual.trialExpiracao
+        });
+      }
       if (input) input.value = '';
       notificar(numero ? 'Número vinculado ao usuário.' : 'Número desvinculado.', 'success');
       await carregarVinculos();
