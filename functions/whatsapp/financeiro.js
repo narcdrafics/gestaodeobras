@@ -10,11 +10,11 @@
  * (gravação/solicitação após o CONFIRMAR), no mesmo padrão do cadastro de
  * trabalhador.
  *
- * Tipos: só os que o app já usa (modal-financeiro): Mão de obra própria,
+ * Tipos: só os que o app já usa (modal-financeiro): Diarista, CLT,
  * Empreiteiro, Material, Adiantamento, Desconto, Ajuste, Equipamento,
  * Geral. O vocabulário do comando mapeia para eles:
  *   adiantamento -> Adiantamento
- *   pagamento    -> Empreiteiro / Mão de obra própria / Geral (pelo destino)
+ *   pagamento    -> Empreiteiro / Diarista / Geral (pelo destino)
  *   despesa/gasto-> Material (se citar material) ou Geral
  *   entrada/recebimento -> Geral, descrição "Entrada — ..." (o financeiro
  *     do app é um livro de custos e não tem tipo de receita; a prévia
@@ -499,7 +499,7 @@ function tipoLancamento(comando = {}, destino = {}) {
     case 'adiantamento': return 'Adiantamento';
     case 'pagamento':
       if (destino.kind === 'empreiteiro') return 'Empreiteiro';
-      if (destino.kind === 'trabalhador') return 'Mão de obra própria';
+      if (destino.kind === 'trabalhador') return 'Diarista';
       return 'Geral';
     case 'despesa': return comando.material ? 'Material' : 'Geral';
     case 'entrada': return 'Geral';

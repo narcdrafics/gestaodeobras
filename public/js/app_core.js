@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261214005';
+const HTML_CACHE_VERSION = '20261214006';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3866,12 +3866,12 @@ window.applyFinCustomPeriod = function () {
 };
 
 // ==================== FINANCEIRO (fonte única) ====================
-const FIN_MAIN_CATEGORIES = ['mao-de-obra', 'empreiteiro', 'almoco', 'material'];
+const FIN_MAIN_CATEGORIES = ['diaristas', 'clt', 'empreiteiro', 'almoco', 'material'];
 // Abas/KPIs incluem Adiantamentos (caixa antecipado, categoria própria):
 // sem aba nem card, o adiantamento era invisível como grupo filtrável e
 // só aparecia misturado no "Todos". Fica logo depois de Empreiteiros,
 // que é o contrato que ele compensa.
-const FIN_TAB_CATEGORIES = ['mao-de-obra', 'empreiteiro', 'adiantamento', 'almoco', 'material'];
+const FIN_TAB_CATEGORIES = ['diaristas', 'clt', 'empreiteiro', 'adiantamento', 'almoco', 'material'];
 
 const finState = {
   categoria: 'todos',
@@ -3895,7 +3895,8 @@ function finCategoryMeta(key) {
 
 function finCategoryBadgeClass(key) {
   return {
-    'mao-de-obra': 'badge-blue',
+    'diaristas': 'badge-blue',
+    'clt': 'badge-purple',
     'empreiteiro': 'badge-orange',
     'adiantamento': 'badge-orange',
     'almoco': 'badge-yellow',
@@ -4320,7 +4321,7 @@ function finBuildUnits(entries) {
 
     const laborGroups = new Map();
     groupEntries.forEach(e => {
-      if (e.categoria === 'mao-de-obra' && e.source === 'pre') {
+      if (e.categoria === 'diaristas' && e.source === 'pre') {
         const wk = finWeekLabel(e.data);
         const k = `${e.benef}|${wk}`;
         if (!laborGroups.has(k)) {
@@ -9666,7 +9667,16 @@ async function editFinanceiro(idx) {
   document.getElementById('fn-data').value = f.data;
   document.getElementById('fn-obra').value = f.obra;
   document.getElementById('fn-etapa').value = f.etapa;
-  document.getElementById('fn-tipo').value = f.tipo;
+  // Tipo legado ("Mão de obra própria") não existe mais nas opções:
+  // mapeia para o equivalente novo em vez de abrir o select em branco
+  // (salvar em branco trocaria a categoria em silêncio).
+  const fnTipoSel = document.getElementById('fn-tipo');
+  fnTipoSel.value = f.tipo;
+  if (fnTipoSel.value !== f.tipo) {
+    const catLegado = window.categorizeFinanceType ? window.categorizeFinanceType(f.tipo) : '';
+    fnTipoSel.value = catLegado === 'diaristas' ? 'Diarista'
+      : catLegado === 'clt' ? 'CLT' : 'Geral';
+  }
   document.getElementById('fn-desc').value = f.desc;
   document.getElementById('fn-forn').value = f.forn;
   setMoneyInput('fn-prev', f.prev);
@@ -9772,7 +9782,13 @@ async function editOrcamento(idx) {
   set('oc-empreiteiro', o.empreiteiro || '');
   set('oc-frente', o.frente || '');
   set('oc-equipe', o.equipe || '');
+  // Idem ao Financeiro: "Mão de obra" legado abre como Diaristas.
   set('oc-tipo', o.tipo);
+  const ocTipoSel = document.getElementById('oc-tipo');
+  if (ocTipoSel && ocTipoSel.value !== o.tipo) {
+    const catLegadoOc = window.categorizeFinanceType ? window.categorizeFinanceType(o.tipo) : '';
+    ocTipoSel.value = catLegadoOc === 'diaristas' ? 'Diaristas' : 'Material';
+  }
   set('oc-desc', o.desc);
   set('oc-qtd', o.qtd);
   set('oc-unid', o.unid);

@@ -46,9 +46,9 @@ describe('categorizeBudgetItem: o previsto cai onde o realizado entra', () => {
     expect(cat({ tipo: 'Mão de obra', empreiteiro: 'Walter' })).toBe('empreiteiro');
     expect(cat({ tipo: 'mão de obra', empreiteiro: ' Edmilson ' })).toBe('empreiteiro');
   });
-  it('sem empreiteiro (ou só espaços) continua Mão de obra própria', () => {
-    expect(cat({ tipo: 'Mão de obra' })).toBe('mao-de-obra');
-    expect(cat({ tipo: 'Mão de obra', empreiteiro: '   ' })).toBe('mao-de-obra');
+  it('sem empreiteiro (ou só espaços) continua Diaristas (legado "Mão de obra")', () => {
+    expect(cat({ tipo: 'Mão de obra' })).toBe('diaristas');
+    expect(cat({ tipo: 'Mão de obra', empreiteiro: '   ' })).toBe('diaristas');
   });
   it('material e equipamento não são afetados pelo empreiteiro', () => {
     expect(cat({ tipo: 'Material', empreiteiro: 'Walter' })).toBe('material');
@@ -72,10 +72,10 @@ describe('Relatório com os dados reais da Timbumba', () => {
     expect(c.empreiteiro.realizado / c.empreiteiro.previsto).toBeCloseTo(0.3727, 3);
   });
 
-  it('Mão de obra própria (diárias) fica sem orçamento, e não mais com 23.020 inflados', () => {
+  it('Diaristas (diárias) fica sem orçamento, e não mais com 23.020 inflados', () => {
     const c = por(rel());
-    expect(c['mao-de-obra'].previsto).toBe(0);
-    expect(c['mao-de-obra'].realizado).toBe(7460);
+    expect(c.diaristas.previsto).toBe(0);
+    expect(c.diaristas.realizado).toBe(7460);
   });
 
   it('o total geral não muda: só a divisão por categoria estava errada', () => {

@@ -1,5 +1,5 @@
 // Regressão 13/12/2026: cabeçalho de grupo do Financeiro mostrava a
-// ligatura do ícone como texto ("engineering Mão de obra 45") porque o
+// ligatura do ícone como texto ("engineering Diaristas 45") porque o
 // rótulo por tipo era montado sem o span material-symbols-outlined.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
@@ -60,7 +60,7 @@ describe('FINANCEIRO — ícone do cabeçalho de grupo', () => {
     expect(grupos.length).toBe(5);
 
     for (const [icone, rotulo] of [
-      ['engineering', 'Mão de obra'],
+      ['engineering', 'Diaristas'],
       ['handyman', 'Empreiteiros'],
       ['restaurant', 'Almoços'],
       ['build', 'Material'],
