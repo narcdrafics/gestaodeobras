@@ -3922,6 +3922,49 @@ function finText(v) {
   return (typeof escapeHTML === 'function') ? escapeHTML(String(t)) : String(t);
 }
 
+// Descricao sem repetir o beneficiario (so exibicao na tabela desktop,
+// onde o nome ja esta na coluna Beneficiario): corta o nome quando ele
+// abre a descricao ("Valdenir · Semana 3" -> "Semana 3"; desc == nome,
+// como diaria/almoço automatico, -> ''). Comparacao sem acento/caixa,
+// corte no texto original; nome colado em outra palavra ("Valdenirson")
+// nao corta. O dado (entry.desc) nao muda: busca e relatorios seguem
+// usando a descricao completa.
+function finDescSemBeneficiario(desc, benef) {
+  const texto = String(desc || '').trim();
+  const nome = String(benef || '').trim();
+  if (!texto || !nome) return texto;
+  const norm = (v) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (!norm(texto).startsWith(norm(nome))) return texto;
+  const resto = texto.slice(nome.length);
+  if (!resto) return '';
+  if (!/^[\s·\-—–:;,/|()]/.test(resto)) return texto;
+  return resto.replace(/^[\s·\-—–:;,/|]+/, '').trim();
+}
+
+// Quando a descricao era so o nome, o desktop mostra o que a linha e
+// (funcao da diaria, qtd de almocos, tipo) em vez de celula vazia.
+function finDescFallback(entry) {
+  if (entry.source === 'pre' && entry.funcao) return entry.funcao;
+  if (entry.source === 'alm' && Number(entry.qtd) > 0) {
+    return `${String(entry.qtd).replace('.', ',')} almoço(s)`;
+  }
+  return { pre: 'Diária', alm: 'Almoço', med: 'Medição', clt: 'Fechamento CLT' }[entry.source]
+    || entry.tipo || 'Lançamento';
+}
+
+// Desktop: descricao sem o nome (coluna Beneficiario ao lado).
+// Mobile: descricao completa, pois ela e a linha principal do card.
+// As duas versoes vao no DOM e o CSS alterna por breakpoint; na
+// impressao vale a versao desktop (tabela com coluna Beneficiario).
+function finDescricaoHtml(entry) {
+  const completa = String(entry.desc || '').trim();
+  const resumida = finDescSemBeneficiario(completa, entry.benef);
+  if (resumida === completa) return `<b>${finText(completa)}</b>`;
+  const desktop = resumida || finDescFallback(entry);
+  return `<b><span class="fin-desc-desktop">${finText(desktop)}</span>`
+    + `<span class="fin-desc-mobile">${finText(completa)}</span></b>`;
+}
+
 function finEntriesMap() {
   const map = new Map();
   ((window._finSummary && window._finSummary.all) || []).forEach(e => map.set(finKey(e), e));
@@ -4272,7 +4315,7 @@ function finEntryRow(entry, options = {}) {
     <td data-label="Obra">${finText(finObraName(entry.obra))}</td>
     <td data-label="Descrição">
       <span class="badge ${catBadge} fin-tag">${finText(entry.tipo)}</span>
-      <b>${finText(entry.desc)}</b>${autoTag}${finAdiantamentoSeloHtml(entry)}
+      ${finDescricaoHtml(entry)}${autoTag}${finAdiantamentoSeloHtml(entry)}
     </td>
     <td data-label="Beneficiário">${finText(entry.benef)}</td>
     <td data-label="Valor" style="text-align:right">${finValueHtml(entry)}</td>
@@ -4301,8 +4344,8 @@ function finLaborGroupHtml(unit, unitIndex) {
     <td data-label="Obra">${finText(obras)}</td>
     <td data-label="Descrição">
       <span class="badge badge-blue fin-tag">Diária</span>
-      <b>${finText(unit.benef)}</b>
-      <small style="color:var(--text3)"> · ${unit.week} · ${unit.entries.length} diária(s)</small>
+      <b><span class="fin-desc-desktop">${finText(unit.week)}</span><span class="fin-desc-mobile">${finText(unit.benef)}</span></b>
+      <small style="color:var(--text3)"><span class="fin-desc-mobile"> · ${finText(unit.week)}</span> · ${unit.entries.length} diária(s)</small>
     </td>
     <td data-label="Beneficiário">${finText(unit.benef)}</td>
     <td data-label="Valor" style="text-align:right">${finValueHtml(pseudoEntry)}</td>
