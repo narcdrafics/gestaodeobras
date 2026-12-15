@@ -452,6 +452,11 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
     return res.status(200).send('OK');
   } catch (err) {
     console.error('[WhatsApp] Erro no processamento:', err);
+    // Captura de erro (inerte sem SENTRY_DSN; sem telefone/payload no evento).
+    await require('./error-capture').captureException(err, {
+      origem: 'whatsapp-webhook',
+      tenantId: autorizacao && autorizacao.tenantId
+    });
     if (autorizacao && autorizacao.ok) {
       await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'erro', {
         origem: autorizacao.origem

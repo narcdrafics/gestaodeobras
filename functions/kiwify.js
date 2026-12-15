@@ -996,6 +996,11 @@ async function handleKiwifyWebhook(req, res, { secret, db }) {
     await db.ref().update(updates);
   } catch (err) {
     console.error('[Kiwify] Falha ao gravar efeitos; liberando reserva:', err && err.message);
+    // Captura de erro (inerte sem SENTRY_DSN; sem e-mail/payload no evento).
+    await require('./error-capture').captureException(err, {
+      origem: 'kiwify-webhook',
+      tenantId
+    });
     try {
       if (typeof eventRef.remove === 'function') await eventRef.remove();
       else await eventRef.set(null);

@@ -1290,10 +1290,16 @@ exports.kiwifyWebhook = onRequest({
   timeoutSeconds: 60,
   maxInstances: 3
 }, async (req, res) => {
-  return handleKiwifyWebhook(req, res, {
+  try {
+    return await handleKiwifyWebhook(req, res, {
     secret: valorSegredo(KIWIFY_TOKEN),
-    db: getDatabase()
-  });
+      db: getDatabase()
+    });
+  } catch (err) {
+    // Captura de erro (inerte sem SENTRY_DSN); relança para manter o 500.
+    await require('./error-capture').captureException(err, { origem: 'kiwify-webhook' });
+    throw err;
+  }
 });
 
 // Reconcilia compras da Kiwify recebidas antes da criação da empresa (`pending_tenant`).
