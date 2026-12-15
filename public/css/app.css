@@ -1034,6 +1034,8 @@ body.light-mode .rel-filters input[type="date"] { color-scheme: light; }
 .audit-muted { color: #94a3b8; font-size: 11px; }
 .audit-empty { text-align: center; color: #94a3b8; padding: 14px !important; }
 .audit-cat-icon { display: inline-block; width: 18px; }
+/* CLT da empresa no relatório da obra: informação fora do total. */
+.audit-table tr.audit-clt-empresa td { border-top: 1px dashed #cbd5e1; color: #475569; background: #f8fafc; }
 .audit-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; display: block; cursor: pointer; }
 .audit-note { margin: 8px 0 0; font-size: 11.5px; color: #64748b; }
 .audit-warn { color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 7px 10px; }
