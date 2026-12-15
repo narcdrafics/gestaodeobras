@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261214006';
+const HTML_CACHE_VERSION = '20261214007';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -996,7 +996,7 @@ function renderHoje(targetDate) {
     if (el) el.textContent = texto;
   };
 
-  const custosDiariasHoje = window.calcCustosDiarias(DB.presenca, { dataInicio: hoje, dataFim: hoje });
+  const custosDiariasHoje = window.calcCustosDiarias(DB.presenca, { dataInicio: hoje, dataFim: hoje, trabalhadores: DB.trabalhadores || [] });
   // Fonte única de custos/pendências da semana (diárias + medições + manuais + almoços)
   const resumoSemana = window.summarizeFinanceCosts
     ? window.summarizeFinanceCosts(DB.financeiro, DB.presenca, DB.medicao, DB.almocos, {
@@ -2002,7 +2002,8 @@ function renderTrabalhadores() {
 
       // Cálculo de Saldo Acumulado (Simplificado: Total Gerado - Saldo Pago no Financeiro)
       // Inclui adiantamentos/pagamentos manuais vinculados ao trabalhador.
-      const earned = pres.reduce((acc, p) => acc + (Number(p.total) || 0), 0);
+      const ehCLT = typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(t);
+      const earned = ehCLT ? 0 : pres.reduce((acc, p) => acc + (Number(p.total) || 0), 0);
       const paid = (DB.financeiro || []).filter(f =>
         finVinculadoAoTrabalhador(f, t) && finEntradaPaga(f) && aposAdmissao(f.data))
         .reduce((acc, f) => acc + finValorEntrada(f), 0);
@@ -2018,8 +2019,8 @@ function renderTrabalhadores() {
             </div>
           </td>
           <td data-label="Faltas (Mês)" style="font-weight:600;color:${faltasMes > 0 ? 'var(--red)' : 'var(--text3)'}">${faltasMes}</td>
-          <td data-label="Saldo Acum."><b style="color:${saldo > 0 ? 'var(--orange)' : 'var(--text3)'}">${fmt(saldo)}</b></td>
-          <td data-label="Diária/Salário">${fmt(t.diaria)}</td>
+          <td data-label="Saldo Acum.">${ehCLT ? '<span style="color:var(--text3)" title="CLT fecha mensal no Financeiro, sem saldo de diária">CLT mensal</span>' : `<b style="color:${saldo > 0 ? 'var(--orange)' : 'var(--text3)'}">${fmt(saldo)}</b>`}</td>
+          <td data-label="Diária/Salário">${ehCLT ? `${fmt(t.salarioBase)}<br><small style="color:var(--text3)">salário CLT</small>` : fmt(t.diaria)}</td>
           <td data-label="Status">${statusBadge(t.status)}</td>
           <td>
             <button class="btn btn-secondary btn-sm" onclick="editTrabalhador(${i})" title="Editar trabalhador" aria-label="Editar trabalhador" style="margin-right:8px"><span class="material-symbols-outlined md-16">edit</span> Editar</button>
@@ -2636,6 +2637,12 @@ function openPresenceModal(workerCod, date, existingIdx = -1) {
 // regra única de custo (não altera registros que já têm total).
 function normalizarTotalPresenca(p) {
   if (!p || !p.data) return;
+  // Ponto de CLT é extra/falta do fechamento mensal, nunca diária.
+  if (typeof window.trabalhadorCLT === 'function' && window.DB && Array.isArray(DB.trabalhadores)) {
+    const t = DB.trabalhadores.find(x => x && (String(x.cod) === String(p.trab || '')
+      || (!p.trab && x.nome === p.nome)));
+    if (t && window.trabalhadorCLT(t)) return;
+  }
   const diaria = Number(p.diaria) || 0;
   const total = Number(p.total) || 0;
   if (diaria > 0 && total <= 0 && p.presenca && p.presenca !== 'Falta') {
@@ -3980,7 +3987,8 @@ function finBuscaMatches(entry) {
     entry.data, fmtDate(entry.data), entry.obra, finObraName(entry.obra),
     entry.tipo, entry.desc, entry.benef, entry.forn, entry.destino,
     finCategoryMeta(entry.categoria).label,
-    entry.etapa, entry.nf, entry.pgto, entry.obs
+    entry.etapa, entry.nf, entry.pgto, entry.obs,
+    entry.cltCompetencia, entry.funcao
   ].join(' ');
   return norm(hay).includes(norm(finState.busca));
 }
@@ -3994,6 +4002,15 @@ function finValueHtml(entry) {
     sub = '<span style="color:var(--green)">Pago</span>';
   } else if (entry.jaPago > 0) {
     sub = `<span style="color:var(--orange)">Pago ${fmt(entry.jaPago)} · falta ${fmt(entry.pendente)}</span>`;
+  }
+  // CLT: o destaque é o custo do mês da empresa (o que soma no KPI);
+  // líquido é a parte do funcionário e provisão fica fora do caixa —
+  // mostrar os três sem somar líquido por cima do custo.
+  if (entry.categoria === 'clt' && entry.clt) {
+    const c = entry.clt;
+    return `<b style="color:${color}">${fmt(entry.valor)}</b> <small class="fin-liquido">custo do mês</small>`
+      + `<br><small>líquido ${fmt(c.liquido)} · provisões ${fmt(c.provisoes.total)} fora do caixa</small>`
+      + `<br><small>${sub}</small>`;
   }
   // Medição com compensação de adiantamento: o valor em destaque é o
   // líquido (caixa pago/a pagar); o bruto e a parte compensada — gravada
@@ -4070,6 +4087,18 @@ function renderFinKpis(summary) {
         `${cat.count} lançamentos · caixa antecipado, não é custo · ${fmt(adiantadoACompensar)} a compensar`);
       return;
     }
+    if (key === 'clt') {
+      // Total do card é custo do mês; líquido/provisões são leitura do
+      // detalhe (provisão não é caixa e não soma no KPI).
+      const linhasCLT = (summary.all || []).filter(e => e.categoria === 'clt' && e.clt);
+      const liquido = linhasCLT.reduce((acc, e) => acc + (Number(e.clt.liquido) || 0), 0);
+      const provisoes = linhasCLT.reduce((acc, e) => acc + (Number(e.clt.provisoes.total) || 0), 0);
+      html += card(`<span class="material-symbols-outlined md-18" style="vertical-align:middle;">${cat.icon}</span>${cat.label}`, fmt(cat.total), '', finState.categoria === key, `setFinCategory('${key}')`,
+        linhasCLT.length
+          ? `${cat.count} lançamento(s) · líquido ${fmt(liquido)} · provisões ${fmt(provisoes)} fora do caixa · ${fmt(cat.aPagar)} a pagar`
+          : `${cat.count} lançamentos · ${fmt(cat.aPagar)} a pagar`);
+      return;
+    }
     // A aba Empreiteiros também mostra os adiantamentos (grupo próprio):
     // contagem e a pagar do card acompanham o que a aba exibe.
     const adiant = key === 'empreiteiro' ? summary.byCategory.adiantamento : null;
@@ -4128,6 +4157,7 @@ function renderFinBulkBar() {
   }
 
   const pendentes = entries.filter(e => e.status !== 'Pago' && e.pendente > 0);
+  const pendentesPix = pendentes.filter(e => e.source !== 'clt');
   // Total é custo (adiantamento fora); o caixa a pagar vai ao lado.
   const total = entries.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0);
   const totalPendente = pendentes.reduce((a, e) => a + (Number(e.pendente) || 0), 0);
@@ -4139,7 +4169,7 @@ function renderFinBulkBar() {
     <span class="fin-bulk-total">A pagar: ${fmt(totalPendente)}</span>
     <div style="flex:1"></div>
     <button class="btn btn-secondary btn-sm" onclick="bulkMarcarPago()" ${pendentes.length ? '' : 'disabled'}><span class="material-symbols-outlined md-16">check_circle</span> Marcar como pago</button>
-    <button class="btn btn-primary btn-sm" data-feature="pix.folha" onclick="bulkPagarPix()" ${pendentes.length ? '' : 'disabled'}><span class="material-symbols-outlined md-16">payments</span> Pagar por PIX (${pendentes.length})</button>
+    <button class="btn btn-primary btn-sm" data-feature="pix.folha" onclick="bulkPagarPix()" ${pendentesPix.length ? '' : 'disabled'}><span class="material-symbols-outlined md-16">payments</span> Pagar por PIX (${pendentesPix.length})</button>
     <button class="btn btn-secondary btn-sm" onclick="clearFinSelection()">Limpar</button>
   `;
 }
@@ -4158,10 +4188,18 @@ function finEntryActions(entry) {
   if (editMap[source]) items += `<button onclick="${editMap[source]}"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">edit</span>Editar</button>`;
 
   if (entry.status !== 'Pago' && entry.pendente > 0) {
-    items += `<button data-feature="pix.folha" onclick="initiatePixPayment('${source}', ${idx})"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">payments</span>Pagar via PIX</button>`;
+    // CLT calculado não paga por Pix: o valor da linha é o custo do mês
+    // (líquido + guias + benefícios), não o líquido do funcionário.
+    if (source !== 'clt') {
+      items += `<button data-feature="pix.folha" onclick="initiatePixPayment('${source}', ${idx})"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">payments</span>Pagar via PIX</button>`;
+    }
     items += `<button onclick="markFinEntryPaid('${key}')"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">check_circle</span>Marcar como pago</button>`;
   }
-  items += `<button class="danger" onclick="deleteFinEntry('${source}', ${idx})"><span class="material-symbols-outlined md-16" style="vertical-align:middle;">delete</span> Excluir</button>`;
+  if (source === 'clt') {
+    items += `<button onclick="toggleFinDetail('${key}')"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">receipt_long</span>Ver fechamento</button>`;
+  } else {
+    items += `<button class="danger" onclick="deleteFinEntry('${source}', ${idx})"><span class="material-symbols-outlined md-16" style="vertical-align:middle;">delete</span> Excluir</button>`;
+  }
 
   return `<details class="fin-actions" onclick="event.stopPropagation()">
     <summary title="Ações" aria-label="Ações">⋯</summary>
@@ -4169,7 +4207,36 @@ function finEntryActions(entry) {
   </details>`;
 }
 
+function finCltDetailRow(entry) {
+  const c = entry.clt;
+  const linha = (rotulo, valor) => `<div>${rotulo}<b>${fmt(valor)}</b></div>`;
+  return `<tr class="fin-detail-row">
+    <td colspan="7">
+      <div class="fin-detail-grid">
+        ${linha('Salário base', c.salarioBase)}
+        ${c.diasProRata ? linha(`Salário do mês (${c.diasProRata}/30 admissão)`, c.salarioMes) : ''}
+        ${c.extraValor ? linha(`Hora extra (${c.horasExtra50}h 50% + ${c.horasExtra100}h 100%)`, c.extraValor) : ''}
+        ${c.descontoFalta ? linha(`Desconto falta (${c.faltas} falta(s)${c.meiosPeriodos ? ` + ${c.meiosPeriodos} meio período` : ''})`, -c.descontoFalta) : ''}
+        ${linha('Remuneração', c.remuneracao)}
+        ${linha(`INSS funcionário (tabela ${c.inssTabelaAno})`, -c.inss)}
+        ${c.vtDesconto ? linha('Desconto vale-transporte (até 6%)', -c.vtDesconto) : ''}
+        ${linha('Líquido do funcionário', c.liquido)}
+        ${linha('FGTS 8%', c.fgts)}
+        ${linha(`Encargos patronais ${String(c.patronalPct).replace('.', ',')}%`, c.patronal)}
+        ${c.vt ? linha('Vale-transporte', c.vt) : ''}
+        ${c.va ? linha('Vale-alimentação', c.va) : ''}
+        ${linha('Custo da empresa no mês', c.custoMes)}
+        ${linha('Provisão férias + 1/3 (mês)', c.provisoes.ferias)}
+        ${linha('Provisão 13º (mês)', c.provisoes.decimoTerceiro)}
+        ${linha('Custo com provisões', c.custoComProvisoes)}
+      </div>
+      <small style="color:var(--text3)">Provisões são custo acumulado fora do caixa: não somam no total do mês nem no a pagar. Quando férias/13º forem pagos, entram como lançamento CLT naquele mês.</small>
+    </td>
+  </tr>`;
+}
+
 function finDetailRow(entry) {
+  if (entry.clt) return finCltDetailRow(entry);
   const diff = entry.valor - entry.prev;
   const diffColor = diff > 0 ? 'var(--red)' : diff < 0 ? 'var(--green)' : 'var(--text)';
   return `<tr class="fin-detail-row">
@@ -4190,7 +4257,7 @@ function finEntryRow(entry, options = {}) {
   const key = finKey(entry);
   const checked = finState.selected.has(key) ? 'checked' : '';
   const expanded = finState.expanded.has(key);
-  const detailToggle = entry.manual
+  const detailToggle = (entry.manual || entry.clt)
     ? `<button class="fin-group-toggle" onclick="toggleFinDetail('${key}')" title="Ver detalhes">${expanded ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span>' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">chevron_right</span>'}</button>`
     : '';
   const childClass = options.child ? 'fin-child-row' : 'fin-row';
@@ -4213,7 +4280,7 @@ function finEntryRow(entry, options = {}) {
     <td data-label="Ações" style="text-align:center">${finEntryActions(entry)}</td>
   </tr>`;
 
-  if (entry.manual && expanded) html += finDetailRow(entry);
+  if ((entry.manual || entry.clt) && expanded) html += finDetailRow(entry);
   return html;
 }
 
@@ -4474,7 +4541,9 @@ function renderFinanceiro() {
     ? window.summarizeFinanceCosts(DB.financeiro, DB.presenca, DB.medicao, DB.almocos, {
       ...options,
       orcamento: DB.orcamento || [], trabalhadores: DB.trabalhadores || [],
-      obras: DB.obras || []
+      obras: DB.obras || [],
+      // Fechamento mensal CLT calculado (custo da empresa, sem rateio).
+      incluirCLT: true, config: DB.config || {}
     })
     : { all: [], byCategory: {}, kpis: { total: 0, pago: 0, aPagar: 0, count: 0 } };
   window._finSummary = summary;
@@ -4650,6 +4719,35 @@ function finApplyPaid(entry) {
     a.valpago = entry.valor;
     return true;
   }
+  if (entry.source === 'clt') {
+    // Baixa do fechamento calculado: grava o lançamento pago do mês com
+    // o detalhe congelado. É ele que suprime o calculado na próxima
+    // leitura (mesma obrigação, sem dobrar) e que pode ser editado/
+    // excluído para desfazer a baixa — aí o calculado volta.
+    if (!Array.isArray(DB.financeiro)) DB.financeiro = [];
+    const jaBaixado = DB.financeiro.some(f => f && f.cltCompetencia === entry.cltCompetencia
+      && String(f.trab || '') === String(entry.trab || ''));
+    if (jaBaixado) return false;
+    DB.financeiro.push({
+      data: entry.data,
+      obra: 'Geral',
+      etapa: '',
+      tipo: 'CLT',
+      desc: entry.desc,
+      forn: entry.benef,
+      trab: entry.trab,
+      prev: entry.valor,
+      real: entry.valor,
+      pgto: '',
+      status: 'Pago',
+      valpago: entry.valor,
+      nf: '',
+      obs: `Baixa do fechamento CLT calculado. Líquido do funcionário: ${fmt(entry.clt.liquido)}; custo do mês: ${fmt(entry.clt.custoMes)}.`,
+      cltCompetencia: entry.cltCompetencia,
+      cltDetalhe: entry.clt
+    });
+    return true;
+  }
   return false;
 }
 
@@ -4688,7 +4786,8 @@ window.bulkMarcarPago = async function () {
 
 window.bulkPagarPix = function () {
   if (typeof window.requireFeature === 'function' && !window.requireFeature('pix.folha')) return;
-  const entries = finSelectedEntries().filter(e => e.status !== 'Pago' && e.pendente > 0);
+  // CLT fora do Pix em lote: pendente é custo do mês, não o líquido.
+  const entries = finSelectedEntries().filter(e => e.status !== 'Pago' && e.pendente > 0 && e.source !== 'clt');
   if (!entries.length) { toast('Nenhum lançamento pendente selecionado.', 'info'); return; }
   window._finPixQueue = entries.map(e => ({ source: e.source, idx: e.idx, amount: e.pendente }));
   openNextFinPix();
@@ -6247,6 +6346,12 @@ function renderAdmin() {
     if (marcaApp) marcaApp.checked = cfg.marcaDaguaApp === true;
     if (marcaRel) marcaRel.checked = cfg.marcaDaguaRelatorios === true;
 
+    const cfgClt = document.getElementById('cfg-clt-encargos');
+    if (cfgClt) {
+      cfgClt.value = cfg.encargosPatronaisPct != null
+        ? cfg.encargosPatronaisPct
+        : (window.CLT_ENCARGOS_PATRONAIS_PADRAO_PCT ?? 28.8);
+    }
     if (cfg.logoUrl) {
       safeSetStyle('cfg-logo-preview', 'display', 'block');
       const previewImg = document.querySelector('#cfg-logo-preview img');
@@ -7454,6 +7559,22 @@ async function deleteGlobalUser(uid, email, tid) {
   }
 }
 
+// Percentual de encargos patronais CLT da empresa (sem FGTS, que é
+// 8% separado). Salvo fora da identidade visual: não depende do plano.
+window.saveCltConfig = function () {
+  const el = document.getElementById('cfg-clt-encargos');
+  const valor = parseFloat(String(el?.value || '').replace(',', '.'));
+  if (!Number.isFinite(valor) || valor < 0 || valor > 100) {
+    toast('Informe um percentual de encargos entre 0 e 100.', 'error');
+    return;
+  }
+  if (!DB.config) DB.config = {};
+  DB.config.encargosPatronaisPct = Math.round(valor * 100) / 100;
+  persistDB();
+  toast('Encargos patronais CLT salvos. O fechamento mensal já usa o novo percentual.');
+  if (typeof renderFinanceiro === 'function') renderFinanceiro();
+};
+
 function saveConfig() {
   if (typeof window.requireFeature === 'function' && !window.requireFeature('relatorio.marca')) return;
   const emp = document.getElementById('cfg-empresa').value;
@@ -7903,6 +8024,7 @@ async function openModal(id) {
       const histGrpNovo = document.getElementById('tr-fin-historico-grp');
       if (histGrpNovo) histGrpNovo.style.display = 'none';
     }
+    if (typeof window.toggleTrabCltFields === 'function') window.toggleTrabCltFields();
     const fInput = document.getElementById('tr-foto');
     if (fInput) {
       fInput.onchange = () => handleFileUpload(fInput, 'tr-foto-preview', 'tr-foto-url');
@@ -8106,7 +8228,9 @@ function atualizarTotaisMassa() {
     const cod = sp.dataset ? sp.dataset.cod : (sp.getAttribute ? sp.getAttribute('data-cod') : '');
     const t = trabs.find(x => x && x.cod === cod);
     if (!t) return;
-    sp.textContent = fmt(calcCustoPresenca({
+    // CLT em massa: prévia zero — o ponto alimenta o fechamento mensal.
+    const ehCLTMassa = typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(t);
+    sp.textContent = fmt(ehCLTMassa ? 0 : calcCustoPresenca({
       diaria: t.diaria,
       presenca,
       hnorm,
@@ -8198,7 +8322,8 @@ function calcPresenca() {
     // Em massa o total é por trabalhador: atualiza a prévia de cada linha.
     if (typeof atualizarTotaisMassa === 'function') atualizarTotaisMassa();
   } else {
-    document.getElementById('pr-total').value = formatMoneyBR(calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal }));
+    const ehCLT = typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(trabData);
+    document.getElementById('pr-total').value = formatMoneyBR(ehCLT ? 0 : calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal }));
   }
   if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('pr');
 }
@@ -8226,7 +8351,8 @@ function calcTotalManual() {
     // Em massa o total é por trabalhador: atualiza a prévia de cada linha.
     if (typeof atualizarTotaisMassa === 'function') atualizarTotaisMassa();
   } else {
-    const total = calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal });
+    const ehCLT = typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(trabData);
+    const total = ehCLT ? 0 : calcCustoPresenca({ diaria, presenca, hnorm, hextra, isInformal });
     document.getElementById('pr-total').value = formatMoneyBR(total);
   }
   if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('pr');
@@ -8300,6 +8426,13 @@ async function editObra(idx) {
   document.getElementById('ob-obs').value = o.obs;
 }
 
+// Bloco de RH do vínculo CLT no cadastro do trabalhador.
+window.toggleTrabCltFields = function () {
+  const bloco = document.getElementById('tr-clt-fields');
+  const vinculo = document.getElementById('tr-vinculo');
+  if (bloco) bloco.style.display = vinculo && vinculo.value === 'CLT' ? '' : 'none';
+};
+
 async function saveTrabalhador() {
 
   // Obtém o índice do campo oculto (mais seguro que variável global)
@@ -8333,6 +8466,12 @@ async function saveTrabalhador() {
     equipe: document.getElementById('tr-equipe').value,
     obras: obrasTrab.join(', '),
     diaria: parseMoney(document.getElementById('tr-diaria').value),
+    // RH do CLT (fechamento mensal). Gravado sempre para não perder o
+    // dado ao trocar de vínculo; só vale com vínculo CLT + salário base.
+    salarioBase: parseMoney(document.getElementById('tr-salario-base')?.value),
+    jornadaSemanal: parseFloat(document.getElementById('tr-jornada')?.value) || 44,
+    valeTransporte: parseMoney(document.getElementById('tr-vale-transporte')?.value),
+    valeAlimentacao: parseMoney(document.getElementById('tr-vale-alimentacao')?.value),
     pgto: document.getElementById('tr-pgto').value,
     pixtipo: document.getElementById('tr-pixtipo').value,
     pixkey: window.cleanPixKey ? window.cleanPixKey(document.getElementById('tr-pixkey').value, document.getElementById('tr-pixtipo').value) : document.getElementById('tr-pixkey').value,
@@ -8423,7 +8562,8 @@ async function saveTrabalhador() {
     // Retroactive: se a diária mudou, recalcula presenças não pagas
     const oldDiaria = oldWorker.diaria || 0;
     const newDiaria = data.diaria || 0;
-    if (newDiaria !== oldDiaria && DB.presenca) {
+    const ehCLTAposEdicao = typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(data);
+    if (newDiaria !== oldDiaria && DB.presenca && !ehCLTAposEdicao) {
       DB.presenca.forEach(p => {
         if (p.trab !== oldCod && p.nome !== oldName) return;
         if (p.pgtoStatus === 'Pago') return;
@@ -8482,7 +8622,15 @@ async function editTrabalhador(idx) {
   document.getElementById('tr-nome').value = t.nome;
   document.getElementById('tr-cpf').value = t.cpf;
   document.getElementById('tr-funcao').value = t.funcao;
-  document.getElementById('tr-vinculo').value = t.vinculo;
+  // Legado sem vínculo é diarista (sem migração destrutiva: só grava
+  // se o cadastro for salvo).
+  document.getElementById('tr-vinculo').value = t.vinculo || 'Diarista';
+  setMoneyInput('tr-salario-base', t.salarioBase);
+  const trJornada = document.getElementById('tr-jornada');
+  if (trJornada) trJornada.value = t.jornadaSemanal || 44;
+  setMoneyInput('tr-vale-transporte', t.valeTransporte);
+  setMoneyInput('tr-vale-alimentacao', t.valeAlimentacao);
+  if (typeof window.toggleTrabCltFields === 'function') window.toggleTrabCltFields();
   document.getElementById('tr-equipe').value = t.equipe;
   const trObrasEl = document.getElementById('tr-obras');
   if (trObrasEl && trObrasEl.multiple && trObrasEl.options) {
@@ -8609,6 +8757,9 @@ async function savePresenca(keepOpen = false) {
     // formulário NÃO é aplicado a todos. No individual, o valor digitado
     // continua valendo (override manual); sem ele, calcula.
     const totalTrab = (() => {
+      // CLT: presença é ponto (extra/falta do fechamento mensal),
+      // total do dia é zero mesmo com override digitado.
+      if (typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(t)) return 0;
       const presencaVal = document.getElementById('pr-presenca').value;
       const diariaBase = t ? t.diaria : parseMoney(document.getElementById('pr-diaria').value);
       if (!modoMassa) {
@@ -9003,6 +9154,13 @@ window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) 
   // coincide (importações antigas reaproveitaram TR001..TR004 em OB004).
   let pendentesRaw = (DB.presenca || []).filter(p => {
     if (!p || p.pgtoStatus === 'Pago' || !p.data) return false;
+    // CLT não fecha por diária/Pix em lote: o líquido dele sai no
+    // fechamento mensal do Financeiro (categoria CLT).
+    if (typeof window.trabalhadorCLT === 'function') {
+      const tLote = (DB.trabalhadores || []).find(x => x
+        && (String(x.cod) === String(p.trab || '') || (!p.trab && x.nome === p.nome)));
+      if (tLote && window.trabalhadorCLT(tLote)) return false;
+    }
     const obra = String(p.obra || '').trim();
     if (obraLote && obra !== obraLote) return false;
     if (typeof obraNoEscopoAtual === 'function' && !obraNoEscopoAtual(obra)) return false;
