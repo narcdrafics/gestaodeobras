@@ -2526,6 +2526,39 @@ const buildObraReport = (db, obraCod, options = {}) => {
       };
     });
 
+  // CLT da empresa no período (informação separada, decisão do Tony
+  // 14/12/2026): custo mensal fixo da empresa, sem rateio por obra.
+  // Aparece no relatório rotulado como não rateado e FORA dos totais e
+  // percentuais da obra — por isso é calculado à parte, sem obra, com
+  // a mesma fonte do Financeiro (fechamento calculado + baixa gravada,
+  // sem dobrar). Sem período definido, vale a competência do mês de
+  // `hoje`; período aberto de um lado só fecha no outro extremo.
+  const cltInicio = dataInicio || `${(dataFim || hoje).slice(0, 7)}-01`;
+  // Competência tocada entra inteira: o fim estica até o último dia do
+  // mês para a baixa gravada (datada no fechamento) não sumir quando o
+  // período do relatório termina antes do fim do mês.
+  const cltMesFim = (dataFim || hoje).slice(0, 7);
+  const cltUltimoDia = new Date(Date.UTC(
+    Number(cltMesFim.slice(0, 4)), Number(cltMesFim.slice(5, 7)), 0)).getUTCDate();
+  const cltFim = `${cltMesFim}-${String(cltUltimoDia).padStart(2, '0')}`;
+  const cltEntradas = buildFinanceEntries(
+    db.financeiro, db.presenca, db.medicao, db.almocos,
+    {
+      dataInicio: cltInicio, dataFim: cltFim,
+      orcamento: db.orcamento || [], trabalhadores: db.trabalhadores || [],
+      incluirCLT: true, config: db.config || {}
+    }
+  ).all.filter(e => e.categoria === 'clt' && (e.obra || 'Geral') === 'Geral'
+    && (e.custoRealizado !== 0 || e.jaPago > 0));
+  const cltEmpresa = cltEntradas.length ? {
+    total: cltEntradas.reduce((a, e) => a + e.custoRealizado, 0),
+    pago: cltEntradas.reduce((a, e) => a + e.jaPago, 0),
+    aPagar: cltEntradas.reduce((a, e) => a + e.pendente, 0),
+    count: cltEntradas.length,
+    funcionarios: new Set(cltEntradas.map(e => e.trab || e.benef).filter(Boolean)).size,
+    competencias: [...new Set(cltEntradas.map(e => e.cltCompetencia).filter(Boolean))].sort()
+  } : null;
+
   const empresa = (db.config && db.config.nomeEmpresa) || 'ObraReal';
   const logoUrl = (db.config && db.config.logoUrl) || '';
   const numero = options.numero || `REL-${obraCod}-${String(hoje).replace(/-/g, '')}`;
@@ -2546,6 +2579,7 @@ const buildObraReport = (db, obraCod, options = {}) => {
       orcamentoParcial, realizadoSemPrevisto, coberturaOrcamento
     },
     categorias,
+    cltEmpresa,
     entradas,
     duplicados,
     medicoes,

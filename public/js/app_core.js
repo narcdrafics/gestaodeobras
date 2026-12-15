@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261214007';
+const HTML_CACHE_VERSION = '20261214008';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -5164,7 +5164,12 @@ function generateAuditReport() {
   const dupTotal = (report.duplicados || []).reduce((a, e) => a + (Number(e.valorRealizado) || 0), 0);
   const dupEtapas = [...new Set((report.duplicados || []).map(e => e.etapa).filter(Boolean))];
 
-  const categoriasHtml = report.categorias.map(c => {
+  // CLT é custo da empresa, sem rateio: a linha CLT da obra zerada sai
+  // (enganosa) e o custo da empresa entra separado, fora do total.
+  const cltEmpresa = report.cltEmpresa || null;
+  const categoriasHtml = report.categorias
+    .filter(c => !(c.key === 'clt' && !c.previsto && !c.realizado && !c.pago && !c.aPagar))
+    .map(c => {
     const temPrevisto = c.previsto > 0;
     const barra = auditBarWidth(c.realizado, c.previsto);
     return `<tr>
@@ -5176,7 +5181,16 @@ function generateAuditReport() {
       <td class="num">${temPrevisto ? `${((c.realizado / c.previsto) * 100).toFixed(1)}%` : '—'}</td>
       <td><div class="audit-bar${temPrevisto && c.realizado > c.previsto ? ' is-over' : ''}"><i style="width:${barra}%"></i></div></td>
     </tr>`;
-  }).join('');
+    }).join('') + (cltEmpresa ? `
+    <tr class="audit-clt-empresa">
+      <td><span class="material-symbols-outlined audit-cat-icon">badge</span> <b>CLT (empresa, não rateado)</b></td>
+      <td class="num"><span class="audit-muted">sem rateio</span></td>
+      <td class="num">${fmt(cltEmpresa.total)}</td>
+      <td class="num">${fmt(cltEmpresa.pago)}</td>
+      <td class="num">${fmt(cltEmpresa.aPagar)}</td>
+      <td class="num">—</td>
+      <td><span class="audit-muted">fora do total da obra</span></td>
+    </tr>` : '');
 
   const medicoesHtml = report.medicoes.length
     ? report.medicoes.map(m => {
@@ -5410,6 +5424,7 @@ function generateAuditReport() {
           </tfoot>
         </table>
         </div>
+        ${cltEmpresa ? '<p class="audit-note">CLT (empresa, não rateado) é o custo mensal dos funcionários registrados da empresa no período, exibido só como informação: não entra no total nem nos percentuais desta obra.</p>' : ''}
         <p class="audit-note">Compras não são somadas ao custo realizado para evitar duplicidade com lançamentos de Material. O custo vem da mesma fonte do Financeiro: lançamentos manuais, presença, medições e almoços.</p>
         ${dupEtapas.length ? `<p class="audit-note audit-warn"><span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:2px;">warning</span>${report.duplicados.length} lançamento(s) de Empreiteiro (${fmt(dupTotal)}) não foram somados ao realizado porque o serviço já foi medido: ${esc(dupEtapas.join(', '))}.</p>` : ''}
       </section>
