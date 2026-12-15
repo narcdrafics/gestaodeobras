@@ -56,6 +56,21 @@
     </div>
   </div>
 
+  <!-- CLT: ENCARGOS PATRONAIS -->
+  <div class="kpi-card" style="grid-column: 1 / -1;">
+    <div class="section-title"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">badge</span> CLT — Encargos Patronais</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Encargos patronais (% sobre a remuneração)</label>
+        <input type="number" min="0" max="100" step="0.1" class="form-control" id="cfg-clt-encargos" placeholder="28,8">
+        <div style="font-size:11px;color:var(--ux-muted)">Sem o FGTS (8%, separado no fechamento). Padrão sugerido: 28,8% = 20% INSS patronal + 3% RAT + 5,8% terceiros. O regime muda o número: Simples com CPP dentro do DAS tende a bem menos; anexo IV e desoneração têm regra própria — confirme com o contador. Vale para o fechamento mensal CLT do Financeiro.</div>
+      </div>
+      <div class="form-group form-full">
+        <button class="btn btn-primary" onclick="saveCltConfig()" style="width:200px">Salvar Encargos CLT</button>
+      </div>
+    </div>
+  </div>
+
   <!-- PLAN & BILLING -->
   <div class="kpi-card" id="billing-section">
     <div class="section-title"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">credit_card</span> Plano e Faturamento</div>

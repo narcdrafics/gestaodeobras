@@ -775,8 +775,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         if (!trab) { resultados.push(`⚠️ "${nomeB}" não achado`); continue; }
 
         let total = 0, hnorm = 0;
-        if (statusP === 'Presente') { total = trab.diaria || 0; hnorm = 8; }
-        else if (statusP === 'Meio período') { total = (trab.diaria || 0) / 2; hnorm = 4; }
+        // CLT (vinculo + salario base): ponto alimenta o fechamento
+        // mensal, nao gera diaria.
+        const ehCLT = norm(trab.vinculo) === 'clt' && parseFloat(trab.salarioBase) > 0;
+        if (statusP === 'Presente') { total = ehCLT ? 0 : (trab.diaria || 0); hnorm = 8; }
+        else if (statusP === 'Meio período') { total = ehCLT ? 0 : (trab.diaria || 0) / 2; hnorm = 4; }
         else if (statusP === 'Falta') { total = 0; hnorm = 0; }
 
         novos.push({

@@ -206,6 +206,197 @@ const financeCategoryLabel = (key) => {
   return found ? found.label : 'Outros';
 };
 
+// ==================== CLT MENSAL ====================
+// Decisão do Tony (14/12/2026): CLT é custo mensal fixo da EMPRESA, sem
+// rateio por obra (diferente do diarista, custo direto da obra). O
+// fechamento mostra três números separados:
+//   a) líquido do funcionário (salário - INSS dele - desconto VT
+//      + extra - falta, pelo ponto existente);
+//   b) custo da empresa no mês (remuneração + FGTS 8% + encargos
+//      patronais por percentual configurável da empresa + VT/VA
+//      líquidos do desconto) — é o custo/caixa que entra nos KPIs;
+//   c) provisões do mês (férias+1/3 e 13º), só exibição acumulada:
+//      NÃO somam no custo/KPI/caixa, senão contariam duas vezes quando
+//      férias/13º forem pagos (o pagamento entra como lançamento CLT
+//      no mês em que sair do caixa). O detalhe mostra também o
+//      custo com provisões para quem quer a visão completa.
+// Trabalhador legado sem vínculo (ou CLT sem salário base preenchido)
+// continua diarista: o fechamento só existe com vínculo CLT + salário
+// base no cadastro, sem migração destrutiva.
+
+// Tabela progressiva do INSS do empregado — fonte única, com ano.
+// Portaria Interministerial MPS/MF nº 13, de 09/01/2026 (tabela de
+// contribuição mensal do INSS, gov.br): 7,5% até R$ 1.621,00; 9% até
+// R$ 2.902,84; 12% até R$ 4.354,27; 14% até o teto de R$ 8.475,55.
+const CLT_INSS_TABELA = {
+  ano: 2026,
+  fonte: 'Portaria Interministerial MPS/MF nº 13, de 09/01/2026',
+  faixas: [
+    { ate: 1621.00, aliquota: 0.075 },
+    { ate: 2902.84, aliquota: 0.09 },
+    { ate: 4354.27, aliquota: 0.12 },
+    { ate: 8475.55, aliquota: 0.14 }
+  ]
+};
+const CLT_FGTS_PCT = 8;
+// Padrão sugerido de encargos patronais (sem FGTS, que é separado):
+// 20% INSS patronal + 3% RAT (construção) + 5,8% terceiros
+// (salário-educação, INCRA, SESI/SENAI, SEBRAE) = 28,8%. O regime
+// varia — Simples com CPP dentro do DAS tende a percentual bem menor,
+// anexo IV/desoneração têm regra própria — por isso é configurável
+// por empresa (DB.config.encargosPatronaisPct, tela Administração).
+const CLT_ENCARGOS_PATRONAIS_PADRAO_PCT = 28.8;
+
+// Arredonda para centavos (meio para cima). O epsilon evita que
+// 155.685 gravado como 155.684999... vire 155.68.
+const cltCentavos = (v) => Math.round(((Number(v) || 0) + 1e-9) * 100) / 100;
+
+/** INSS do funcionário pela tabela progressiva vigente (só a parte de cada faixa). */
+const calcInssFuncionario = (base) => {
+  let restante = Math.max(0, Number(base) || 0);
+  let anterior = 0;
+  let total = 0;
+  for (const faixa of CLT_INSS_TABELA.faixas) {
+    if (restante <= 0) break;
+    const largura = Math.min(restante, faixa.ate - anterior);
+    if (largura > 0) total += largura * faixa.aliquota;
+    restante -= largura;
+    anterior = faixa.ate;
+  }
+  return cltCentavos(total);
+};
+
+/**
+ * É CLT para o fechamento mensal? Vínculo CLT + salário base no
+ * cadastro. Sem um dos dois, é diarista (legado incluso).
+ */
+const trabalhadorCLT = (t) => Boolean(t)
+  && normalizeText(t.vinculo) === 'clt'
+  && parseMoney(t.salarioBase) > 0;
+
+/**
+ * Fechamento mensal CLT de um trabalhador numa competência (YYYY-MM).
+ * `presencas` é o ponto existente (todos os registros; filtra aqui):
+ * Falta desconta salário/30, Meio período metade disso, hora extra
+ * (hextra) paga 50% em dia comum e 100% no domingo, sobre
+ * salário/(jornadaSemanal×5) — 44h semanais = divisor 220. Feriado
+ * não é conhecido pelo ponto (sem calendário), então extra em feriado
+ * de dia útil entra a 50%: lacuna assumida, não inventa calendário.
+ * Mês de admissão é proporcional (dias corridos/30, benefícios
+ * idem). Antes da admissão retorna null. Cada parcela é arredondada
+ * ao centavo e os totais somam as parcelas arredondadas.
+ */
+const calcFechamentoCLT = (trabalhador, competencia, presencas = [], config = {}) => {
+  if (!trabalhadorCLT(trabalhador)) return null;
+  const comp = String(competencia || '');
+  if (!/^\d{4}-\d{2}$/.test(comp)) return null;
+  const admissao = String(trabalhador.admissao || '');
+  if (admissao && admissao.slice(0, 7) > comp) return null;
+
+  const salarioBase = parseMoney(trabalhador.salarioBase);
+  const jornadaSemanal = parseFloat(trabalhador.jornadaSemanal) > 0
+    ? parseFloat(trabalhador.jornadaSemanal) : 44;
+
+  // Proporcional no mês da admissão: dias corridos trabalhados / 30.
+  let fator = 1;
+  let diasProRata = null;
+  if (admissao && admissao.slice(0, 7) === comp) {
+    const dia = parseInt(admissao.slice(8, 10), 10) || 1;
+    if (dia > 1) {
+      diasProRata = Math.min(30, 30 - dia + 1);
+      fator = diasProRata / 30;
+    }
+  }
+  const salarioMes = cltCentavos(salarioBase * fator);
+  const vt = cltCentavos(parseMoney(trabalhador.valeTransporte) * fator);
+  const va = cltCentavos(parseMoney(trabalhador.valeAlimentacao) * fator);
+
+  // Ponto do mês deste trabalhador (código manda; nome é fallback
+  // legado, e código reaproveitado com nome diferente não casa).
+  const nomeNorm = normalizeText(trabalhador.nome);
+  const ponto = (presencas || []).filter(p => {
+    if (!p || String(p.data || '').slice(0, 7) !== comp) return false;
+    if (admissao && String(p.data) < admissao) return false;
+    if (p.trab) {
+      return String(p.trab) === String(trabalhador.cod)
+        && (!p.nome || normalizeText(p.nome) === nomeNorm);
+    }
+    return normalizeText(p.nome) === nomeNorm;
+  });
+  const faltas = ponto.filter(p => normalizeText(p.presenca) === 'falta').length;
+  const meiosPeriodos = ponto.filter(p => normalizeText(p.presenca) === 'meio periodo').length;
+  const descontoFalta = cltCentavos((salarioBase / 30) * faltas + (salarioBase / 60) * meiosPeriodos);
+
+  let horasExtra50 = 0;
+  let horasExtra100 = 0;
+  ponto.forEach(p => {
+    if (normalizeText(p.presenca) === 'falta') return;
+    const he = Math.max(0, parseFloat(p.hextra) || 0);
+    if (!(he > 0)) return;
+    const [ano, mes, dia] = String(p.data).split('-').map(Number);
+    const domingo = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay() === 0;
+    if (domingo) horasExtra100 += he; else horasExtra50 += he;
+  });
+  const valorHora = salarioBase / (jornadaSemanal * 5);
+  const extraValor = cltCentavos(horasExtra50 * valorHora * 1.5 + horasExtra100 * valorHora * 2);
+
+  const remuneracao = Math.max(0, cltCentavos(salarioMes - descontoFalta + extraValor));
+  const inss = calcInssFuncionario(remuneracao);
+  // Desconto do VT: até 6% do salário (do mês, já proporcional).
+  const vtDesconto = cltCentavos(Math.min(vt, salarioMes * 0.06));
+  const liquido = cltCentavos(remuneracao - inss - vtDesconto);
+
+  const fgts = cltCentavos(remuneracao * CLT_FGTS_PCT / 100);
+  const pctConfig = config && config.encargosPatronaisPct != null
+    ? parseFloat(config.encargosPatronaisPct) : NaN;
+  const patronalPct = Number.isFinite(pctConfig)
+    ? Math.min(100, Math.max(0, pctConfig))
+    : CLT_ENCARGOS_PATRONAIS_PADRAO_PCT;
+  const patronal = cltCentavos(remuneracao * patronalPct / 100);
+
+  // Custo do mês = caixa do mês: líquido + INSS do funcionário (guia)
+  // + FGTS + patronal + VT + VA. A igualdade é a trava anti-dupla
+  // contagem: o líquido NÃO soma por cima do custo.
+  const custoMes = cltCentavos(remuneracao + fgts + patronal + (vt - vtDesconto) + va);
+
+  // Provisões sobre o salário do mês (extra/falta não integram:
+  // simplificação assumida). Férias+1/3 = salário/9 ao mês;
+  // 13º = salário/12 ao mês. Só exibição — fora do custoMes.
+  const provisoes = {
+    ferias: cltCentavos(salarioMes / 9),
+    decimoTerceiro: cltCentavos(salarioMes / 12)
+  };
+  provisoes.total = cltCentavos(provisoes.ferias + provisoes.decimoTerceiro);
+
+  return {
+    competencia: comp,
+    cargo: trabalhador.cargo || trabalhador.funcao || '',
+    jornadaSemanal,
+    salarioBase,
+    salarioMes,
+    diasProRata,
+    faltas,
+    meiosPeriodos,
+    descontoFalta,
+    horasExtra50,
+    horasExtra100,
+    extraValor,
+    remuneracao,
+    inss,
+    inssTabelaAno: CLT_INSS_TABELA.ano,
+    vt,
+    va,
+    vtDesconto,
+    liquido,
+    fgts,
+    patronalPct,
+    patronal,
+    custoMes,
+    provisoes,
+    custoComProvisoes: cltCentavos(custoMes + provisoes.total)
+  };
+};
+
 // ==================== MEDIÇÃO / PRODUÇÃO ====================
 const normalizeAprovacao = (v) => {
   const s = normalizeText(v);
@@ -520,7 +711,7 @@ const getPresencaCusto = (p) => {
   return calcCustoPresenca({ diaria: diariaGravada, presenca: p.presenca, hnorm: p.hnorm, hextra: p.hextra, isInformal: vinculo === 'Informal' });
 };
 
-function buildFinanceDateFilter(options = {}) {
+function buildFinancePeriodBounds(options = {}) {
   let dataInicio = options.dataInicio || '';
   let dataFim = options.dataFim || '';
   const year = options.ano != null ? options.ano : options.year;
@@ -537,6 +728,11 @@ function buildFinanceDateFilter(options = {}) {
     dataInicio = periodo.dataInicio;
     dataFim = periodo.dataFim;
   }
+  return { dataInicio, dataFim };
+}
+
+function buildFinanceDateFilter(options = {}) {
+  const { dataInicio, dataFim } = buildFinancePeriodBounds(options);
 
   return (date) => {
     if (!dataInicio && !dataFim) return true;
@@ -564,6 +760,16 @@ function buildFinanceDateFilter(options = {}) {
  * contrato (empreiteiro da linha do orçamento, nome do trabalhador do
  * adiantamento) para o aPagar pré-baixa; sem eles, o casamento usa
  * equipe/forn/destino dos próprios lançamentos.
+ *
+ * CLT: com `options.trabalhadores`, a presença de quem é CLT (vínculo +
+ * salário base) NÃO vira diária — o ponto alimenta o fechamento mensal.
+ * O fechamento em si só entra com `options.incluirCLT` (Financeiro) e
+ * período definido: uma linha calculada por funcionário/competência
+ * tocada pelo período, obra "Geral" (custo da empresa, sem rateio —
+ * filtro de obra exclui), custo = custo do mês, aPagar = idem, líquido
+ * e provisões só no detalhe (provisão fora do KPI). Sem incluirCLT
+ * (Hoje/Dashboard/relatório de obra), nenhum mês CLT é inventado.
+ * `options.config` é a config da empresa (percentual de encargos).
  */
 function buildFinanceEntries(fin, pres, med, alm, options = {}) {
   const entries = [];
@@ -702,12 +908,29 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       status, jaPago, pendente,
       valpago: valpagoRaw,
       totalBruto: valor,
+      // Baixa do fechamento CLT: o detalhe calculado fica gravado no
+      // lançamento para o Financeiro continuar mostrando líquido/
+      // encargos/provisões depois de pago (e suprimir o calculado).
+      ...(f.cltDetalhe ? { clt: f.cltDetalhe, cltCompetencia: f.cltCompetencia || '' } : {}),
       origem: 'Lançamento manual'
     });
   });
 
+  // Quem é CLT (vínculo + salário base) não gera diária: o ponto dele
+  // alimenta extra/falta do fechamento mensal. Sem options.trabalhadores
+  // não há como saber — aí a presença segue a regra antiga.
+  const trabalhadoresCLT = (options.trabalhadores || []).filter(trabalhadorCLT);
+  const presencaDeCLT = (p) => trabalhadoresCLT.some(t => {
+    if (p.trab) {
+      return String(p.trab) === String(t.cod)
+        && (!p.nome || normalizeText(p.nome) === normalizeText(t.nome));
+    }
+    return normalizeText(p.nome) === normalizeText(t.nome);
+  });
+
   (pres || []).forEach((p, i) => {
     if (!p || !filterDate(p.data) || !filterObra(p.obra)) return;
+    if (presencaDeCLT(p)) return;
     const total = getPresencaCusto(p);
     if (!(total > 0)) return;
     const status = normalizePgtoStatus(p.pgtoStatus);
@@ -816,6 +1039,64 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       origem: 'Almoço'
     });
   });
+
+  // Fechamento mensal CLT calculado (só Financeiro, via incluirCLT).
+  // Competência que toca o período entra inteira (custo mensal fixo,
+  // sem rateio por dia nem por obra). Baixa já gravada (lançamento
+  // manual com cltCompetencia do mesmo trabalhador) suprime o
+  // calculado: o manual pago é a mesma obrigação, contar os dois
+  // dobraria o mês. Lançamento manual CLT avulso (sem cltCompetencia)
+  // não suprime nada — pode ser adiantamento salarial ou guia avulsa.
+  if (options.incluirCLT && !options.obra) {
+    const bounds = buildFinancePeriodBounds(options);
+    if (bounds.dataInicio && bounds.dataFim) {
+      const baixasCLT = new Set((fin || [])
+        .filter(f => f && f.cltCompetencia && f.trab)
+        .map(f => `${f.trab}|${f.cltCompetencia}`));
+      const competencias = [];
+      let cursor = bounds.dataInicio.slice(0, 7);
+      const ultima = bounds.dataFim.slice(0, 7);
+      while (cursor <= ultima && competencias.length < 60) {
+        competencias.push(cursor);
+        const [ano, mes] = cursor.split('-').map(Number);
+        const prox = new Date(Date.UTC(ano, mes, 1));
+        cursor = `${prox.getUTCFullYear()}-${String(prox.getUTCMonth() + 1).padStart(2, '0')}`;
+      }
+      (options.trabalhadores || []).forEach((t, trabIdx) => {
+        if (!trabalhadorCLT(t)) return;
+        const status = normalizeText(t.status);
+        if (status && status !== 'ativo') return;
+        competencias.forEach(comp => {
+          if (baixasCLT.has(`${t.cod}|${comp}`)) return;
+          const fechamento = calcFechamentoCLT(t, comp, pres || [], options.config || {});
+          if (!fechamento) return;
+          const [ano, mes] = comp.split('-').map(Number);
+          const ultimoDia = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+          entries.push({
+            source: 'clt',
+            // Único por trabalhador/competência (chave de seleção).
+            idx: trabIdx * 100000 + ano * 12 + mes,
+            manual: false, auto: true,
+            data: `${comp}-${String(ultimoDia).padStart(2, '0')}`,
+            obra: 'Geral',
+            tipo: 'CLT', tipoOrigem: 'Fechamento mensal CLT',
+            categoria: 'clt',
+            desc: `Fechamento CLT ${String(mes).padStart(2, '0')}/${ano}`,
+            forn: t.nome || '', benef: t.nome || '',
+            etapa: '', nf: '', pgto: '', serviceId: '', obs: '',
+            real: fechamento.custoMes, prev: 0, valor: fechamento.custoMes, hasPrev: false,
+            valorRealizado: fechamento.custoMes, valorPrevisto: 0,
+            custo: fechamento.custoMes, custoRealizado: fechamento.custoMes,
+            status: 'Pendente', jaPago: 0, pendente: fechamento.custoMes,
+            valpago: 0, totalBruto: fechamento.custoMes,
+            trab: t.cod || '', funcao: fechamento.cargo,
+            clt: fechamento, cltCompetencia: comp,
+            origem: 'Fechamento CLT calculado'
+          });
+        });
+      });
+    }
+  }
 
   const totalsByObra = {};
   const totalsByPeriod = {};
@@ -1674,6 +1955,11 @@ window.categorizeBudgetItem = categorizeBudgetItem;
 window.parseEditIdx = parseEditIdx;
 window.financeCategoryLabel = financeCategoryLabel;
 window.FIN_CATEGORIES = FIN_CATEGORIES;
+window.CLT_INSS_TABELA = CLT_INSS_TABELA;
+window.CLT_ENCARGOS_PATRONAIS_PADRAO_PCT = CLT_ENCARGOS_PATRONAIS_PADRAO_PCT;
+window.calcInssFuncionario = calcInssFuncionario;
+window.trabalhadorCLT = trabalhadorCLT;
+window.calcFechamentoCLT = calcFechamentoCLT;
 window.normalizeAprovacao = normalizeAprovacao;
 window.medicaoAprovacao = medicaoAprovacao;
 window.budgetServiceKey = budgetServiceKey;
@@ -1989,7 +2275,7 @@ const calcDashboardResumo = (db, hoje, role, modulos) => {
     presentes: presHoje.filter(p => p.presenca === 'Presente').length,
     faltas: presHoje.filter(p => p.presenca === 'Falta').length,
     obrasAtivas: obras.filter(o => o.status === 'Em andamento').length,
-    diariasHoje: calcCustosDiarias(db.presenca, { dataInicio: hoje, dataFim: hoje }).custoTotal
+    diariasHoje: calcCustosDiarias(db.presenca, { dataInicio: hoje, dataFim: hoje, trabalhadores: db.trabalhadores || [] }).custoTotal
   };
 
   const linhas = obras.map(o => {

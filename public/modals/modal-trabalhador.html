@@ -8,14 +8,29 @@
   </div>
   <div class="form-group"><label class="form-label">CPF</label><input class="form-control" id="tr-cpf"
       placeholder="***.456.789-**"></div>
-  <div class="form-group"><label class="form-label">Função</label><input class="form-control" id="tr-funcao"
+  <div class="form-group"><label class="form-label">Função / Cargo</label><input class="form-control" id="tr-funcao"
       placeholder="Pedreiro"></div>
   <div class="form-group"><label class="form-label">Vínculo</label>
-    <select class="form-control" id="tr-vinculo">
+    <select class="form-control" id="tr-vinculo" onchange="toggleTrabCltFields()">
+      <option>Diarista</option>
       <option>CLT</option>
       <option>Informal</option>
       <option>Empreiteiro</option>
     </select>
+    <small class="form-hint">Diarista é custo direto da obra. CLT é custo mensal da empresa, sem rateio por obra.</small>
+  </div>
+  <div class="form-full" id="tr-clt-fields" style="display:none">
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">Salário base CLT (R$/mês)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
+          id="tr-salario-base"></div>
+      <div class="form-group"><label class="form-label">Jornada semanal (h)</label><input type="number" min="1" max="44" step="1" class="form-control"
+          id="tr-jornada" value="44"></div>
+      <div class="form-group"><label class="form-label">Vale-transporte (R$/mês)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
+          id="tr-vale-transporte"></div>
+      <div class="form-group"><label class="form-label">Vale-alimentação (R$/mês)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
+          id="tr-vale-alimentacao"></div>
+    </div>
+    <small class="form-hint">Fechamento mensal no Financeiro (categoria CLT): líquido, custo da empresa com FGTS/encargos e provisões de férias/13º. Cargo e data de admissão são os campos Função/Cargo e Data Admissão deste cadastro. CLT sem salário base continua como diarista. O percentual de encargos patronais é da empresa, em Administração.</small>
   </div>
   <div class="form-group"><label class="form-label">Empreiteiro/Equipe</label><input class="form-control" id="tr-equipe"
       placeholder="Própria"></div>
@@ -23,7 +38,7 @@
     <select class="form-control" id="tr-obras" multiple size="3" onchange="syncTrabObrasHint()"></select>
     <small class="form-hint" id="tr-obras-hint">Selecione uma ou mais obras (Ctrl/Cmd + clique).</small>
   </div>
-  <div class="form-group"><label class="form-label">Diária/Salário (R$)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
+  <div class="form-group"><label class="form-label">Diária (R$, diarista)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
       id="tr-diaria"></div>
   <div class="form-group"><label class="form-label">Forma Pgto</label>
     <select class="form-control" id="tr-pgto">
