@@ -3123,6 +3123,19 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 .financeiro-page .fin-compensacao-detalhe { display: block; margin-top: 2px; font-size: 10.5px; color: var(--ux-muted); }
 .financeiro-page .fin-liquido { color: var(--ux-muted); font-weight: 600; }
 .financeiro-page .fin-adiantado-compensar { color: var(--ux-muted); font-weight: 600; }
+/* Descricao sem repetir o beneficiario: no desktop (coluna Beneficiario
+   ao lado) vale a versao resumida; no card mobile a completa, que e a
+   linha principal. Impressao da tabela usa a resumida. */
+@media (min-width: 769px) {
+  .financeiro-page .fin-desc-mobile { display: none; }
+}
+@media (max-width: 768px) {
+  .financeiro-page .fin-desc-desktop { display: none; }
+}
+@media print {
+  .financeiro-page .fin-desc-mobile { display: none !important; }
+  .financeiro-page .fin-desc-desktop { display: inline !important; }
+}
 
 /* Financeiro desktop: barra de lançamentos compacta. O `.form-control`
    global tem width: 100% e, sem override aqui, cada select da barra
