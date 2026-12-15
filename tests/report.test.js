@@ -51,7 +51,7 @@ describe('buildObraReport: fonte única de custo e orçamento', () => {
     const r = buildObraReport(baseDB(), 'OB1', { hoje: HOJE });
     const byKey = Object.fromEntries(r.categorias.map(c => [c.key, c]));
 
-    expect(byKey['mao-de-obra'].previsto).toBe(2000); // orçamento "Mão de obra"
+    expect(byKey.diaristas.previsto).toBe(2000); // orçamento legado "Mão de obra" cai em Diaristas
     expect(byKey.material.previsto).toBe(1000);
     expect(byKey.outros.previsto).toBe(300); // "Geral" não pode sumir
     expect(r.resumo.totalPrevisto).toBe(3300);
@@ -73,7 +73,7 @@ describe('buildObraReport: fonte única de custo e orçamento', () => {
 
     expect(byKey.empreiteiro.previsto).toBe(500); // Walter, tipo "Mão de obra"
     expect(byKey.empreiteiro.realizado).toBe(1500); // medições da obra
-    expect(byKey['mao-de-obra'].previsto).toBe(2100); // item sem empreiteiro segue o tipo
+    expect(byKey.diaristas.previsto).toBe(2100); // item sem empreiteiro segue o tipo
     expect(byKey.material.previsto).toBe(1010); // empreiteiro em branco não conta
     expect(r.resumo.totalPrevisto).toBe(3910);
     expect(r.orcamento.find(o => o.empreiteiro === 'Walter').tipo).toBe('Mão de obra'); // dado original intacto

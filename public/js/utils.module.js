@@ -112,8 +112,15 @@ const calcWeeklyPendingPayments = (presencaArray, obrasArray, todayStr) => {
 
 window.calcWeeklyPendingPayments = calcWeeklyPendingPayments;
 
+// Categorias finais do Financeiro (decisão do Tony, 14/12/2026):
+// Diaristas, CLT, Empreiteiros, Adiantamentos, Almoços, Material.
+// "Mão de obra" saiu: diária é custo direto da obra (Diaristas) e CLT é
+// custo mensal fixo da empresa, sem rateio por obra. Tipo legado
+// ("Mão de obra"/"Mão de obra própria") continua caindo em Diaristas via
+// categorizeFinanceType — nenhum dado gravado é reescrito.
 const FIN_CATEGORIES = [
-  { key: 'mao-de-obra', label: 'Mão de obra', icon: 'engineering' },
+  { key: 'diaristas', label: 'Diaristas', icon: 'engineering' },
+  { key: 'clt', label: 'CLT', icon: 'badge' },
   { key: 'empreiteiro', label: 'Empreiteiros', icon: 'handyman' },
   // Adiantamento é antecipação de caixa, não custo: categoria própria para
   // não cair em "outros" nem dobrar com a medição que ele compensa.
@@ -164,19 +171,24 @@ const categorizeFinanceType = (tipo) => {
   if (t.includes('almo')) return 'almoco';
   if (t.includes('empreit') || t.includes('medi')) return 'empreiteiro';
   if (t.includes('material') || t.includes('insumo') || t.includes('equipamento')) return 'material';
-  if (t.includes('mao de obra') || t.includes('diaria') || t.includes('salario')) return 'mao-de-obra';
+  // CLT: salário/folha/encargos/benefícios do funcionário registrado.
+  // Antes de diaristas: "salário" não é diária.
+  if (t.includes('clt') || t.includes('salario') || t.includes('folha')
+    || t.includes('encargo') || t.includes('fgts') || t.includes('inss')
+    || t.includes('vale')) return 'clt';
+  if (t.includes('mao de obra') || t.includes('diaria') || t.includes('diarista')) return 'diaristas';
   return 'outros';
 };
 
 /**
  * Categoria do ITEM DO ORÇAMENTO (o previsto).
  * O realizado de um serviço com empreiteiro entra pelas medições (categoria "empreiteiro"), então o previsto
- * precisa cair na mesma categoria mesmo que o Tipo tenha ficado no padrão do formulário ("Mão de obra").
+ * precisa cair na mesma categoria mesmo que o Tipo tenha ficado no padrão antigo do formulário ("Mão de obra", hoje Diaristas).
  * Material e equipamento continuam no tipo escolhido.
  */
 const categorizeBudgetItem = (o) => {
   const base = categorizeFinanceType(o && o.tipo);
-  if (base === 'mao-de-obra' && o && normalizeText(o.empreiteiro)) return 'empreiteiro';
+  if (base === 'diaristas' && o && normalizeText(o.empreiteiro)) return 'empreiteiro';
   return base;
 };
 
@@ -707,8 +719,8 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     entries.push({
       source: 'pre', idx: i, manual: false, auto: true,
       data: p.data || '', obra: p.obra || 'Geral',
-      tipo: 'Diária', tipoOrigem: 'Mão de obra própria',
-      categoria: 'mao-de-obra',
+      tipo: 'Diária', tipoOrigem: 'Diaristas',
+      categoria: 'diaristas',
       desc: nome, forn: nome, benef: nome,
       etapa: '', nf: '', pgto: p.pgto || '',
       serviceId: p.serviceId ? String(p.serviceId) : '',
@@ -1803,13 +1815,14 @@ window.getPeriodLabel = getPeriodLabel;
 const hojeLocal = () => getPeriodoOptions({ tipo: 'hoje' }).dataInicio;
 
 /**
- * Custo realizado de UMA obra = mão de obra (diárias) + empreitadas (medições) + lançamentos financeiros (real).
+ * Custo realizado de UMA obra = diárias (Diaristas) + empreitadas (medições) + lançamentos financeiros (real).
+ * CLT não entra: é custo mensal da empresa, sem rateio por obra.
  *
  * Sem período, soma tudo desde o início: é o "Total real" do dashboard. Com { tipo, baseDate } ou
  * { dataInicio, dataFim } soma só o período. Como as três parcelas e a regra de cálculo são as mesmas
  * nos dois casos, o total desde o início nunca é menor que o custo de qualquer período.
  *
- * A mão de obra usa calcCustosDiarias (mesma regra da página Hoje); medições e financeiro são somas simples
+ * As diárias usam calcCustosDiarias (mesma regra da página Hoje); medições e financeiro são somas simples
  * (financeiro conta só o valor `real`; lançamento sem data entra no total, mas não em período).
  */
 const calcCustoObra = (db, obraCod, options = {}) => {
@@ -1830,7 +1843,7 @@ const calcCustoObra = (db, obraCod, options = {}) => {
   const sumBy = (source) => entries
     .filter(e => e.source === source)
     .reduce((a, e) => a + e.custoRealizado, 0);
-  const maoDeObra = sumBy('pre');
+  const maoDeObra = sumBy('pre'); // diárias (categoria Diaristas)
   const medicoes = sumBy('med');
   const financeiro = sumBy('fin');
   const almocos = sumBy('alm');
@@ -1838,6 +1851,7 @@ const calcCustoObra = (db, obraCod, options = {}) => {
   return {
     total: entries.reduce((a, e) => a + e.custoRealizado, 0),
     maoDeObra,
+    diaristas: maoDeObra,
     medicoes,
     financeiro,
     almocos,
@@ -2040,9 +2054,10 @@ const manualDuplicaMedicao = (e, medicoes) => {
  *
  * Importante:
  * - o previsto vem do orçamento e é comparado por categoria sem diferenciar
- *   maiúsculas/acentos (ex.: "Mão de obra" = "Mão de Obra"); item com
- *   empreiteiro preenchido conta como "Empreiteiros", mesmo se o tipo estiver
- *   errado (ex.: serviço terceirizado salvo como "Mão de obra");
+ *   maiúsculas/acentos (ex.: "Diaristas" = "diaristas", e o legado
+ *   "Mão de obra" cai em Diaristas); item com empreiteiro preenchido conta
+ *   como "Empreiteiros", mesmo se o tipo estiver errado (ex.: serviço
+ *   terceirizado salvo como "Mão de obra");
  * - "outros" também entra no total, então previsto e realizado fecham;
  * - compras NÃO são somadas ao realizado (evita duplicar com lançamentos de Material);
  * - lançamento apenas previsto (real = 0) não vira custo realizado.
@@ -2128,8 +2143,8 @@ const buildObraReport = (db, obraCod, options = {}) => {
   // Gasto realizado em categorias que não têm nenhuma linha no orçamento.
   // Quando isso existe e o previsto cobre menos da metade do realizado, a razão
   // realizado/previsto mede o que falta cadastrar — não um estouro de verdade.
-  // Ex.: obra com 4 serviços de revestimento no orçamento e R$ 145 mil de mão de
-  // obra própria sem previsão não está "793% acima": o orçamento está incompleto.
+  // Ex.: obra com 4 serviços de revestimento no orçamento e R$ 145 mil de
+  // diárias sem previsão não está "793% acima": o orçamento está incompleto.
   const COBERTURA_MINIMA_CONFIAVEL = 50;
   const realizadoSemPrevisto = categorias.reduce((a, c) => a + (c.previsto <= 0 ? c.realizado : 0), 0);
   const coberturaOrcamento = totalRealizado > 0 ? (totalPrevisto / totalRealizado) * 100 : null;
