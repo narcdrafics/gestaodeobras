@@ -1026,7 +1026,7 @@ async function processarConsultaGeral(para, tenantId, user, responder = responde
   const faltantes = hojePonto.filter(p => p.presenca === 'Falta').length;
   const tarefasPendentes = tarefasAbertas.length;
 
-  const msg = `👋 *Olá!* ${user?.nome || ''}\n\n📅 *${hoje}*\n\n🏗️ *${nomeObra}*\n\n👷 *Presentes:* ${presentes}\n❌ *Faltas:* ${faltantes}\n📋 *Tarefas abertas:* ${tarefasPendentes}\n\nUse:\n• *TAREFA* - listar tarefas\n• *PONTO* - lancar ponto\n• *MENU* - ver opcoes`;
+  const msg = `👋 *Olá!* ${user?.nome || ''}\n\n📅 *${hoje}*\n\n🏗️ *${nomeObra}*\n\n👷 *Presentes:* ${presentes}\n❌ *Faltas:* ${faltantes}\n📋 *Tarefas abertas:* ${tarefasPendentes}\n\nUse:\n*TAREFA* — listar tarefas\n*PONTO* — lançar ponto\n*MENU* — ver opções`;
 
   await responder(para, msg);
 }
