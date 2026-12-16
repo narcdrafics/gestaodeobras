@@ -8648,7 +8648,11 @@ async function saveTrabalhador() {
 
     toast('Cadastro e históricos atualizados!');
   } else {
+    const trabalhadorJaExistia = DB.trabalhadores.length > 0;
     DB.trabalhadores.push(data);
+    if (typeof obrTrackFunil === 'function') {
+      obrTrackFunil('first_worker_registered', { jaExistia: trabalhadorJaExistia, tenantId: DB.tenantId || DB.slug, planoPretendido: DB.planoPretendido, trialExpiracao: DB.trialExpiracao });
+    }
     toast('Novo trabalhador cadastrado!');
   }
 
@@ -8758,6 +8762,7 @@ async function savePresenca(keepOpen = false) {
 
   let lastSavedData = null; // Captura último registro salvo para o toast fora do loop
   let teveAtualizacao = false; // Indica que algum registro existente foi atualizado no modo massa
+  const presencasAntes = DB.presenca.length; // funil do trial: primeira presença
   let trabsParaSalvar = [];
 
   if (modoMassa) {
@@ -8870,6 +8875,10 @@ async function savePresenca(keepOpen = false) {
       DB.presenca.push(data);
     }
     lastSavedData = data; // Captura para uso no toast após o loop
+  }
+
+  if (DB.presenca.length > presencasAntes && typeof obrTrackFunil === 'function') {
+    obrTrackFunil('first_presence_registered', { jaExistia: presencasAntes > 0, tenantId: DB.tenantId || DB.slug, planoPretendido: DB.planoPretendido, trialExpiracao: DB.trialExpiracao });
   }
 
   if (keepOpen) {
@@ -9863,7 +9872,11 @@ async function saveFinanceiro() {
     }
     toast(tmsg);
   } else {
+    const financeiroJaExistia = DB.financeiro.length > 0;
     DB.financeiro.push(data);
+    if (typeof obrTrackFunil === 'function') {
+      obrTrackFunil('first_financial_entry', { jaExistia: financeiroJaExistia, tenantId: DB.tenantId || DB.slug, planoPretendido: DB.planoPretendido, trialExpiracao: DB.trialExpiracao });
+    }
     let tmsg = 'Lançamento financeiro salvo!';
     if (status === 'Parcial') {
       const falta = (Number(real) > 0 ? real : prev) - valpago;
