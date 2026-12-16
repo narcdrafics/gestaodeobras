@@ -4258,6 +4258,7 @@ function finCltDetailRow(entry) {
       <div class="fin-detail-grid">
         ${linha('Salário base', c.salarioBase)}
         ${c.diasProRata ? linha(`Salário do mês (${c.diasProRata}/30 admissão)`, c.salarioMes) : ''}
+        ${c.divisor ? linha(`Jornada ${String(c.jornadaSemanal).replace('.', ',')}h/semana · divisor ${c.divisor}`, c.valorHora) : ''}
         ${c.extraValor ? linha(`Hora extra (${c.horasExtra50}h 50% + ${c.horasExtra100}h 100%)`, c.extraValor) : ''}
         ${c.descontoFalta ? linha(`Desconto falta (${c.faltas} falta(s)${c.meiosPeriodos ? ` + ${c.meiosPeriodos} meio período` : ''})`, -c.descontoFalta) : ''}
         ${linha('Remuneração', c.remuneracao)}
@@ -4273,6 +4274,7 @@ function finCltDetailRow(entry) {
         ${linha('Provisão 13º (mês)', c.provisoes.decimoTerceiro)}
         ${linha('Custo com provisões', c.custoComProvisoes)}
       </div>
+      ${c.jornadaAcimaDoTeto ? `<small style="color:var(--red)">⚠ Jornada cadastrada de ${String(c.jornadaSemanal).replace('.', ',')}h acima do teto legal de ${c.tetoSemanal}h (escala 5x2): a hora extra foi calculada pelo divisor ${c.divisor}. Ajuste a jornada no cadastro do trabalhador.</small><br>` : ''}
       <small style="color:var(--text3)">Provisões são custo acumulado fora do caixa: não somam no total do mês nem no a pagar. Quando férias/13º forem pagos, entram como lançamento CLT naquele mês.</small>
     </td>
   </tr>`;
@@ -8081,6 +8083,10 @@ async function openModal(id) {
       if (fPreview) fPreview.style.display = 'none';
       const histGrpNovo = document.getElementById('tr-fin-historico-grp');
       if (histGrpNovo) histGrpNovo.style.display = 'none';
+      const trJornadaNovo = document.getElementById('tr-jornada');
+      if (trJornadaNovo && typeof window.cltRegimeJornada === 'function') {
+        trJornadaNovo.value = window.cltRegimeJornada(today).tetoSemanal;
+      }
     }
     if (typeof window.toggleTrabCltFields === 'function') window.toggleTrabCltFields();
     const fInput = document.getElementById('tr-foto');
@@ -8489,6 +8495,25 @@ window.toggleTrabCltFields = function () {
   const bloco = document.getElementById('tr-clt-fields');
   const vinculo = document.getElementById('tr-vinculo');
   if (bloco) bloco.style.display = vinculo && vinculo.value === 'CLT' ? '' : 'none';
+  window.atualizarHintJornadaClt();
+};
+
+// Escala 5x2 (EC 141/2026): mostra o teto legal vigente e avisa, sem
+// bloquear, quando a jornada cadastrada passa dele.
+window.atualizarHintJornadaClt = function () {
+  const hint = document.getElementById('tr-jornada-hint');
+  const campo = document.getElementById('tr-jornada');
+  if (!hint || !campo || typeof window.cltRegimeJornada !== 'function') return;
+  const regime = window.cltRegimeJornada(new Date().toISOString().slice(0, 10));
+  const jornada = parseFloat(campo.value) || 0;
+  let texto = `Teto legal vigente: ${regime.tetoSemanal}h/semana, ${regime.folgasSemanais} folga(s), divisor ${regime.divisor} (escala 5x2).`;
+  if (regime.tetoSemanal === 42) {
+    texto += ' Na transição, 42h podem ser 5 dias de 8h24 sem os 24 min virarem hora extra.';
+  }
+  if (jornada > regime.tetoSemanal) {
+    texto += ` ⚠ Jornada de ${String(jornada).replace('.', ',')}h acima do teto: o fechamento usa o divisor ${regime.divisor} e sinaliza a divergência.`;
+  }
+  hint.textContent = texto;
 };
 
 async function saveTrabalhador() {
@@ -8527,7 +8552,9 @@ async function saveTrabalhador() {
     // RH do CLT (fechamento mensal). Gravado sempre para não perder o
     // dado ao trocar de vínculo; só vale com vínculo CLT + salário base.
     salarioBase: parseMoney(document.getElementById('tr-salario-base')?.value),
-    jornadaSemanal: parseFloat(document.getElementById('tr-jornada')?.value) || 44,
+    jornadaSemanal: parseFloat(document.getElementById('tr-jornada')?.value)
+      || (typeof window.cltRegimeJornada === 'function'
+        ? window.cltRegimeJornada(new Date().toISOString().slice(0, 10)).tetoSemanal : 44),
     valeTransporte: parseMoney(document.getElementById('tr-vale-transporte')?.value),
     valeAlimentacao: parseMoney(document.getElementById('tr-vale-alimentacao')?.value),
     pgto: document.getElementById('tr-pgto').value,
@@ -8689,7 +8716,9 @@ async function editTrabalhador(idx) {
   document.getElementById('tr-vinculo').value = t.vinculo || 'Diarista';
   setMoneyInput('tr-salario-base', t.salarioBase);
   const trJornada = document.getElementById('tr-jornada');
-  if (trJornada) trJornada.value = t.jornadaSemanal || 44;
+  if (trJornada) trJornada.value = t.jornadaSemanal
+    || (typeof window.cltRegimeJornada === 'function'
+      ? window.cltRegimeJornada(new Date().toISOString().slice(0, 10)).tetoSemanal : 44);
   setMoneyInput('tr-vale-transporte', t.valeTransporte);
   setMoneyInput('tr-vale-alimentacao', t.valeAlimentacao);
   if (typeof window.toggleTrabCltFields === 'function') window.toggleTrabCltFields();

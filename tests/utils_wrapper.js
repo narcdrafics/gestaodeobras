@@ -91,3 +91,5 @@ export const CLT_ENCARGOS_PATRONAIS_PADRAO_PCT = window.CLT_ENCARGOS_PATRONAIS_P
 export const calcInssFuncionario = window.calcInssFuncionario;
 export const trabalhadorCLT = window.trabalhadorCLT;
 export const calcFechamentoCLT = window.calcFechamentoCLT;
+export const CLT_REGIMES_JORNADA = window.CLT_REGIMES_JORNADA;
+export const cltRegimeJornada = window.cltRegimeJornada;
