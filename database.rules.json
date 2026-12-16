@@ -345,6 +345,10 @@
       ".read": false,
       ".write": false
     },
+    "whatsapp_lembrete_tarefas": {
+      ".read": false,
+      ".write": false
+    },
     "tarefas_pendentes": {
       "$tenantId": {
         ".read": "auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'expresiveuk@gmail.com' || (root.child('profiles/' + auth.uid + '/tenantId').val() === $tenantId && root.child('tenants/' + $tenantId + '/billingState').val() !== 'bloqueado'))",
