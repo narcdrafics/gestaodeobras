@@ -247,6 +247,24 @@ const CLT_FGTS_PCT = 8;
 // por empresa (DB.config.encargosPatronaisPct, tela Administração).
 const CLT_ENCARGOS_PATRONAIS_PADRAO_PCT = 28.8;
 
+// Escala 5x2 (EC 141/2026): teto semanal, folgas e divisor do
+// salário-hora por vigência. Sem redução de salário: o salário mensal
+// não muda, a hora passa a valer mais (divisor menor). A etapa de
+// 40h/divisor 200 já fica preparada por data — vira sozinha em
+// 16/12/2027, sem precisar de novo deploy.
+const CLT_REGIMES_JORNADA = [
+  { desde: '0000-01-01', tetoSemanal: 44, folgasSemanais: 1, divisor: 220 },
+  { desde: '2026-12-16', tetoSemanal: 42, folgasSemanais: 2, divisor: 210 },
+  { desde: '2027-12-16', tetoSemanal: 40, folgasSemanais: 2, divisor: 200 }
+];
+/** Regime de jornada vigente numa data (YYYY-MM-DD). */
+const cltRegimeJornada = (dataISO) => {
+  const d = String(dataISO || '').slice(0, 10);
+  let vigente = CLT_REGIMES_JORNADA[0];
+  for (const r of CLT_REGIMES_JORNADA) if (d >= r.desde) vigente = r;
+  return vigente;
+};
+
 // Arredonda para centavos (meio para cima). O epsilon evita que
 // 155.685 gravado como 155.684999... vire 155.68.
 const cltCentavos = (v) => Math.round(((Number(v) || 0) + 1e-9) * 100) / 100;
@@ -279,7 +297,20 @@ const trabalhadorCLT = (t) => Boolean(t)
  * `presencas` é o ponto existente (todos os registros; filtra aqui):
  * Falta desconta salário/30, Meio período metade disso, hora extra
  * (hextra) paga 50% em dia comum e 100% no domingo, sobre
- * salário/(jornadaSemanal×5) — 44h semanais = divisor 220. Feriado
+ * salário/(jornadaEfetiva×5), onde jornadaEfetiva é a cadastrada
+ * limitada ao teto legal vigente NA DATA do ponto (EC 141/2026:
+ * 44h/divisor 220 até 15/12/2026, 42h/210 de 16/12/2026, 40h/200 de
+ * 16/12/2027). Dez/2026 é mês misto: extra até 15/12 vale pela regra
+ * antiga, de 16/12 em diante pela nova. Jornada cadastrada menor que
+ * o teto é respeitada; maior que o teto não reduz o salário nem
+ * barateia a hora — o divisor usa o teto e o resultado sinaliza
+ * jornadaAcimaDoTeto para a UI avisar. As 2 folgas semanais não
+ * mudam o salário mensal (mensalista já recebe o DSR embutido; sem
+ * redução salarial). Distribuição 5×8h24 na transição (liminar STF,
+ * sem acordo coletivo): jornada de 42h é válida e os 24 min além da
+ * 8ª hora não são extra — como hextra é lançado manualmente no
+ * ponto, basta não lançar esses minutos como extra; premissa
+ * documentada em docs/clt-escala-5x2.md. Feriado
  * não é conhecido pelo ponto (sem calendário), então extra em feriado
  * de dia útil entra a 50%: lacuna assumida, não inventa calendário.
  * Mês de admissão é proporcional (dias corridos/30, benefícios
@@ -294,8 +325,15 @@ const calcFechamentoCLT = (trabalhador, competencia, presencas = [], config = {}
   if (admissao && admissao.slice(0, 7) > comp) return null;
 
   const salarioBase = parseMoney(trabalhador.salarioBase);
-  const jornadaSemanal = parseFloat(trabalhador.jornadaSemanal) > 0
-    ? parseFloat(trabalhador.jornadaSemanal) : 44;
+  // Regime do fim da competência (dez/2026 já fecha na regra nova).
+  const regime = cltRegimeJornada(comp + '-31');
+  const jornadaCadastrada = parseFloat(trabalhador.jornadaSemanal) > 0
+    ? parseFloat(trabalhador.jornadaSemanal) : null;
+  const jornadaSemanal = jornadaCadastrada != null
+    ? jornadaCadastrada : regime.tetoSemanal;
+  const jornadaAcimaDoTeto = jornadaSemanal > regime.tetoSemanal;
+  const divisor = Math.min(jornadaSemanal, regime.tetoSemanal) * 5;
+  const valorHora = salarioBase / divisor;
 
   // Proporcional no mês da admissão: dias corridos trabalhados / 30.
   let fator = 1;
@@ -329,16 +367,21 @@ const calcFechamentoCLT = (trabalhador, competencia, presencas = [], config = {}
 
   let horasExtra50 = 0;
   let horasExtra100 = 0;
+  let extraBruto = 0;
   ponto.forEach(p => {
     if (normalizeText(p.presenca) === 'falta') return;
     const he = Math.max(0, parseFloat(p.hextra) || 0);
     if (!(he > 0)) return;
     const [ano, mes, dia] = String(p.data).split('-').map(Number);
     const domingo = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay() === 0;
-    if (domingo) horasExtra100 += he; else horasExtra50 += he;
+    // Divisor da data do ponto: mês de virada (dez/2026, dez/2027)
+    // valoriza cada extra pela regra do dia em que ela aconteceu.
+    const tetoDia = cltRegimeJornada(p.data).tetoSemanal;
+    const valorHoraDia = salarioBase / (Math.min(jornadaSemanal, tetoDia) * 5);
+    if (domingo) { horasExtra100 += he; extraBruto += he * valorHoraDia * 2; }
+    else { horasExtra50 += he; extraBruto += he * valorHoraDia * 1.5; }
   });
-  const valorHora = salarioBase / (jornadaSemanal * 5);
-  const extraValor = cltCentavos(horasExtra50 * valorHora * 1.5 + horasExtra100 * valorHora * 2);
+  const extraValor = cltCentavos(extraBruto);
 
   const remuneracao = Math.max(0, cltCentavos(salarioMes - descontoFalta + extraValor));
   const inss = calcInssFuncionario(remuneracao);
@@ -372,6 +415,11 @@ const calcFechamentoCLT = (trabalhador, competencia, presencas = [], config = {}
     competencia: comp,
     cargo: trabalhador.cargo || trabalhador.funcao || '',
     jornadaSemanal,
+    tetoSemanal: regime.tetoSemanal,
+    folgasSemanais: regime.folgasSemanais,
+    divisor,
+    valorHora: cltCentavos(valorHora),
+    jornadaAcimaDoTeto,
     salarioBase,
     salarioMes,
     diasProRata,
@@ -1960,6 +2008,8 @@ window.CLT_ENCARGOS_PATRONAIS_PADRAO_PCT = CLT_ENCARGOS_PATRONAIS_PADRAO_PCT;
 window.calcInssFuncionario = calcInssFuncionario;
 window.trabalhadorCLT = trabalhadorCLT;
 window.calcFechamentoCLT = calcFechamentoCLT;
+window.CLT_REGIMES_JORNADA = CLT_REGIMES_JORNADA;
+window.cltRegimeJornada = cltRegimeJornada;
 window.normalizeAprovacao = normalizeAprovacao;
 window.medicaoAprovacao = medicaoAprovacao;
 window.budgetServiceKey = budgetServiceKey;

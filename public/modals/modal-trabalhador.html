@@ -23,8 +23,9 @@
     <div class="form-grid">
       <div class="form-group"><label class="form-label">Salário base CLT (R$/mês)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
           id="tr-salario-base"></div>
-      <div class="form-group"><label class="form-label">Jornada semanal (h)</label><input type="number" min="1" max="44" step="1" class="form-control"
-          id="tr-jornada" value="44"></div>
+      <div class="form-group"><label class="form-label">Jornada semanal (h)</label><input type="number" min="1" max="60" step="0.5" class="form-control"
+          id="tr-jornada" value="42" oninput="atualizarHintJornadaClt()">
+        <small class="form-hint" id="tr-jornada-hint"></small></div>
       <div class="form-group"><label class="form-label">Vale-transporte (R$/mês)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
           id="tr-vale-transporte"></div>
       <div class="form-group"><label class="form-label">Vale-alimentação (R$/mês)</label><input type="text" inputmode="decimal" data-money="1" class="form-control"
