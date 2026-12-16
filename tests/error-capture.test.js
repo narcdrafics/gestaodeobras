@@ -75,8 +75,44 @@ describe('error-capture frontend', () => {
   });
 });
 
+describe('DSN padrão configurado (tony-fhb/gestaodeobras)', () => {
+  it('frontend e functions apontam para o mesmo projeto Sentry', () => {
+    expect(frontend._DSN_PADRAO).toBe(functionsCapture._DSN_PADRAO);
+    expect(frontend._endpointDoDsn(frontend._DSN_PADRAO)).toContain('/api/4512608810172416/store/');
+  });
+
+  it('frontend nasce ativo com o DSN padrão e ambiente production', () => {
+    const fetchImpl = vi.fn(() => Promise.resolve({ ok: true }));
+    expect(frontend.init({ fetchImpl, alvo: null })).toBe(true);
+    expect(frontend.captureException(new Error('teste DSN padrão'), {
+      location: { pathname: '/app', hostname: 'obrareal.com' }
+    })).toBe(true);
+    const [url, opcoes] = fetchImpl.mock.calls[0];
+    expect(url).toContain('o4512608798507008.ingest.us.sentry.io/api/4512608810172416/store/');
+    expect(JSON.parse(opcoes.body).environment).toBe('production');
+  });
+
+  it('functions nasce ativa com o DSN padrão; SENTRY_DSN vazia desliga', async () => {
+    const antes = process.env.SENTRY_DSN;
+    try {
+      delete process.env.SENTRY_DSN;
+      expect(functionsCapture.isEnabled()).toBe(true);
+      const transporte = vi.fn(() => Promise.resolve(true));
+      await functionsCapture.captureException(new Error('teste functions'), { transporte });
+      const [url, corpo] = transporte.mock.calls[0];
+      expect(url).toContain('/api/4512608810172416/store/');
+      expect(JSON.parse(corpo).environment).toBe('production');
+      process.env.SENTRY_DSN = '';
+      expect(functionsCapture.isEnabled()).toBe(false);
+    } finally {
+      if (antes == null) delete process.env.SENTRY_DSN;
+      else process.env.SENTRY_DSN = antes;
+    }
+  });
+});
+
 describe('error-capture functions', () => {
-  it('sem SENTRY_DSN é no-op', async () => {
+  it('com DSN vazio explícito é no-op', async () => {
     const transporte = vi.fn();
     const enviou = await functionsCapture.captureException(new Error('boom'), {
       dsn: '',

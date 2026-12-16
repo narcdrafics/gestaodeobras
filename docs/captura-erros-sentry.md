@@ -1,34 +1,28 @@
 # Captura de erros (Sentry) — como ativar
 
-A captura já está no código, mas **desligada**: sem DSN, nenhum erro é
-enviado e nada muda para o usuário. São dois projetos no Sentry (um para o
-site, um para as functions), ambos no plano gratuito.
+A captura está **ligada** no projeto Sentry do Tony (organização
+`tony-fhb`, projeto `gestaodeobras`, plano gratuito): frontend e functions
+usam o mesmo DSN, e a tag `origem` separa erro de site (`frontend`) de
+erro de webhook (`kiwify-webhook`, `whatsapp-webhook`).
 
-## 1. Criar os projetos no Sentry (Tony, ~5 min)
+## Onde o DSN está configurado
 
-1. Criar conta em sentry.io (plano Developer, gratuito).
-2. Criar projeto **JavaScript** chamado `obrareal-web` → copiar o DSN.
-3. Criar projeto **Node.js** chamado `obrareal-functions` → copiar o DSN.
-   (Pode ser o mesmo projeto para os dois, mas separado facilita filtrar
-   erro de site vs. erro de webhook.)
+- **Frontend:** constante `DSN_PADRAO` no topo de
+  `public/js/error-capture.js` (DSN é identificador público, não senha).
+  `window.OBRA_SENTRY_DSN` definido antes do script sobrescreve; vazio
+  desliga.
+- **Functions:** constante `DSN_PADRAO` em `functions/error-capture.js`.
+  A variável de ambiente `SENTRY_DSN`, quando definida, sobrescreve o
+  padrão — definida vazia, desliga. Opcional: `SENTRY_RELEASE` e
+  `SENTRY_ENVIRONMENT` (padrão `production`).
 
-## 2. Ligar o frontend
-
-Colar o DSN do projeto JavaScript na constante `DSN_PADRAO`, no topo de
-`public/js/error-capture.js`, e rodar `node scripts/cache-buster.js`
-antes do deploy. Alternativa sem tocar no arquivo: definir
-`window.OBRA_SENTRY_DSN` num script antes do `error-capture.js` nos HTMLs.
-
-## 3. Ligar as functions
-
-Definir a variável de ambiente `SENTRY_DSN` com o DSN do projeto Node.js
-no ambiente das Cloud Functions — arquivo `functions/.env` (fora do git)
-ou parâmetro do deploy. Opcional: `SENTRY_RELEASE` com a versão deployada.
-Sem a variável, `functions/error-capture.js` é no-op.
+Para trocar de projeto, atualizar as duas constantes (um teste garante que
+elas apontam para o mesmo projeto) e rodar `node scripts/cache-buster.js`
+antes do deploy.
 
 ## 4. Alerta por e-mail (painel do Sentry)
 
-Em cada projeto: **Alerts → Create Alert → Issues**, condição
+No projeto: **Alerts → Create Alert → Issues**, condição
 "a new issue is created" (erro novo, não cada repetição), ação
 "send a notification to" **contato@obrareal.com**. Isso é configuração do
 painel — não há código para isso aqui.
