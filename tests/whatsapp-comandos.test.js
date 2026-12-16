@@ -53,10 +53,11 @@ describe('WhatsApp — MENU por papel', () => {
   it('admin vê consultas e escritas', () => {
     const menu = montarMenuBot({ papelRole: 'admin', nome: 'Tony' });
     expect(menu).toContain('*TAREFA*');
-    expect(menu).toContain('listar');
+    expect(menu).toContain('tarefas abertas');
     expect(menu).toContain('*PONTO*');
     expect(menu).toContain('*MENU*');
-    expect(menu).toMatch(/adiantamento/i);
+    expect(menu).toContain("*ADIANTAMENTO* ao nome de R$ valor obra X");
+    expect(menu).toContain("_Ex.: ADIANTAMENTO ao Edmilson de R$ 600 obra Timbumba_");
     expect(menu).toMatch(/TRABALHADOR/);
   });
 
@@ -64,7 +65,27 @@ describe('WhatsApp — MENU por papel', () => {
     const menu = montarMenuBot({ papelRole: 'encarregado' });
     expect(menu).toContain('*TAREFA*');
     expect(menu).not.toMatch(/adiantamento/i);
-    expect(menu).not.toMatch(/PONTO <Obra>/);
+    expect(menu).not.toMatch(/PONTO\* obra X/);
+    expect(menu).toMatch(/TRABALHADOR/);
+  });
+
+  it('formato de celular: seções, exemplo em linha própria, sem linha gigante', () => {
+    const menu = montarMenuBot({ papelRole: 'admin' });
+    expect(menu).toContain('🔍 *Consultar*');
+    expect(menu).toContain('✏️ *Lançar*');
+    expect(menu).toContain('_Ex.: TAREFA Timbumba - rebocar parede_');
+    expect(menu).toContain('✅ *CONFIRMAR*');
+    expect(menu).not.toContain('<');
+    for (const linha of menu.split('\n')) {
+      expect([...linha].length).toBeLessThanOrEqual(56);
+    }
+  });
+
+  it('papel sem escrita vê só consultas, sem rodapé de confirmação', () => {
+    const menu = montarMenuBot({ papelRole: 'comprador' });
+    expect(menu).toContain('🔍 *Consultar*');
+    expect(menu).not.toContain('✏️ *Lançar*');
+    expect(menu).not.toContain('CONFIRMAR');
   });
 });
 

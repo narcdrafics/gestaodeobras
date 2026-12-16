@@ -54,29 +54,49 @@ function montarMenuBot(user = {}) {
   const financeiro = escreve;
   const cadastraTrabalhador = escreve || papel === 'encarregado';
 
+  // Formato pensado para o celular (pedido do Tony, 16/12/2026): um
+  // comando por bloco curto, exemplo em linha própria — nada de linha
+  // gigante quebrando no meio da tela.
   const linhas = [
     '📋 *Menu do ObraReal*',
     '',
-    '*Consultar:*',
-    '• *TAREFA* - listar tarefas abertas',
-    '• *PONTO* - ver a presença de hoje',
-    '• *OI* - resumo do dia',
-    '• *MENU* - ver estas opções'
+    '🔍 *Consultar*',
+    '*TAREFA* — tarefas abertas',
+    '*PONTO* — presença de hoje',
+    '*OI* — resumo do dia',
+    '*MENU* — estas opções'
   ];
 
   if (escreve || cadastraTrabalhador) {
-    linhas.push('', '*Lançar:*');
+    linhas.push('', '✏️ *Lançar*');
     if (escreve) {
-      linhas.push('• *TAREFA <Obra> - <descrição>* - criar tarefa (ex.: TAREFA Timbumba - rebocar parede)');
-      linhas.push('• *PONTO <Obra> - <nome> Presente* - lançar ponto');
+      linhas.push(
+        '*TAREFA* obra X - descrição',
+        '_Ex.: TAREFA Timbumba - rebocar parede_',
+        '',
+        '*PONTO* obra X - nome Presente',
+        '_Ex.: PONTO Timbumba - Valdenir Presente_',
+        ''
+      );
     }
     if (cadastraTrabalhador) {
-      linhas.push('• *TRABALHADOR <nome> como <função> na obra <obra>* - cadastrar trabalhador');
+      linhas.push(
+        '*TRABALHADOR* nome como função na obra X',
+        '_Ex.: TRABALHADOR João como pedreiro na obra Timbumba_',
+        ''
+      );
     }
     if (financeiro) {
-      linhas.push('• *adiantamento ao <nome> de R$ <valor> obra <obra>* - lançamento financeiro');
+      linhas.push(
+        '*ADIANTAMENTO* ao nome de R$ valor obra X',
+        '_Ex.: ADIANTAMENTO ao Edmilson de R$ 600 obra Timbumba_',
+        ''
+      );
     }
-    linhas.push('', 'Depois de lançar, responda *CONFIRMAR*, *EDITAR* ou *CANCELAR*.');
+    linhas.push(
+      'Depois de lançar, responda:',
+      '✅ *CONFIRMAR* · ✏️ *EDITAR* · ❌ *CANCELAR*'
+    );
   }
 
   return linhas.join('\n');
@@ -112,7 +132,7 @@ function montarListaTarefas(tarefas, obras) {
   const lista = (Array.isArray(tarefas) ? tarefas : Object.values(tarefas || {}))
     .filter(t => t && normCmd(t.status) !== 'concluida' && String(t.desc || t.titulo || '').trim());
   if (lista.length === 0) {
-    return '📋 Nenhuma tarefa aberta.\nPara criar: *TAREFA <Obra> - <descrição>*';
+    return '📋 Nenhuma tarefa aberta.\n\nPara criar:\n*TAREFA* obra - descrição\n_Ex.: TAREFA Timbumba - rebocar parede_';
   }
   const ordenadas = [...lista].sort((a, b) =>
     String(a.prazo || '9999').localeCompare(String(b.prazo || '9999')));
