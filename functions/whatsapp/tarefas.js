@@ -22,15 +22,14 @@
  */
 
 const { detectarEtapas, detectarPrioridade } = require('./obra-etapas');
+const { formatarTextoTarefa } = require('./texto-tarefa');
 
 const TTL_DRAFT_MS = 60 * 60 * 1000; // 1 hora para confirmar
 
+// EDITAR: mesma formatação da entrada, mais o corte da pontuação final
+// que já existia.
 function limparDescricao(texto) {
-  return String(texto == null ? '' : texto)
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s\-–—:;,.!?]+/, '')
-    .replace(/[\s\-–—:;,.!?]+$/, '')
-    .trim();
+  return formatarTextoTarefa(texto).replace(/[\s\-–—:;,.!?]+$/, '').trim();
 }
 
 function chaveObra(obra) {
@@ -46,7 +45,7 @@ function montarPreviewTarefa(pedido = {}) {
   const linhas = [
     '🎯 *Confirmar tarefa?*',
     '',
-    `📋 *O que:* ${descricao || '—'}`,
+    `📋 *O que:* ${formatarTextoTarefa(descricao) || '—'}`,
     `🏗️ *Obra:* ${nomeObra}`
   ];
 
@@ -127,7 +126,7 @@ function montarDraft({ pedido, user, from, textoOriginal } = {}) {
     tipo: 'tarefa',
     obra: chaveObra(obra),
     obraNome: String(obra.nome || obra.cod || '').trim(),
-    descricao: pedido?.descricao || '',
+    descricao: formatarTextoTarefa(pedido?.descricao),
     etapa: pedido?.etapa?.etapa || '',
     subEtapa: pedido?.etapa?.subEtapa || '',
     etapaCodigo: pedido?.etapa?.codigo || '',
@@ -217,7 +216,7 @@ function montarTarefaSalva(draft, { user, hoje, cod } = {}) {
   return {
     cod,
     obra: String(draft?.obra || ''),
-    desc: draft?.descricao || '',
+    desc: formatarTextoTarefa(draft?.descricao),
     etapa: draft?.etapa || '',
     subEtapa: draft?.subEtapa || '',
     etapaCodigo: draft?.etapaCodigo || '',
@@ -242,7 +241,7 @@ function montarMensagemTarefaSalva(tarefa, obra) {
     : '';
   return (
     `✅ *Tarefa salva!* (${tarefa?.cod || 'TF'})\n\n` +
-    `📋 *O que:* ${tarefa?.desc || '—'}\n` +
+    `📋 *O que:* ${formatarTextoTarefa(tarefa?.desc) || '—'}\n` +
     `🏗️ *Obra:* ${nomeObra}${etapa}\n\n` +
     'Já está no painel.'
   );
@@ -262,6 +261,7 @@ module.exports = {
   montarTarefaSalva,
   montarMensagemTarefaSalva,
   limparDescricao,
+  formatarTextoTarefa,
   // exposto para testes/uso eventual
   chaveObra
 };

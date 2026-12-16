@@ -47,7 +47,7 @@ describe('WhatsApp — prévia e confirmação', () => {
   it('mostra descrição, obra, etapa e as opções antes de salvar', () => {
     const preview = montarPreviewTarefa(PEDIDO);
     expect(preview).toContain('*Confirmar tarefa?*');
-    expect(preview).toContain('fazer reboco');
+    expect(preview).toContain('Fazer reboco');
     expect(preview).toContain('Timbumba');
     expect(preview).toContain('Alvenaria');
     expect(preview).toContain('Nada foi salvo ainda.');
@@ -103,7 +103,7 @@ describe('WhatsApp — rascunho e gravação', () => {
       tipo: 'tarefa',
       obra: 'T1',
       obraNome: 'Timbumba',
-      descricao: 'fazer reboco',
+      descricao: 'Fazer reboco',
       etapa: 'Alvenaria',
       etapaCodigo: 'ALVE',
       frente: 'Alvenaria',
@@ -127,9 +127,9 @@ describe('WhatsApp — rascunho e gravação', () => {
   it('atualiza a descrição e redetecta a etapa no EDITAR', () => {
     const draft = montarDraft({ pedido: PEDIDO, user: { nome: 'Ana' }, from: '11999999999' });
     const atualizado = atualizarDraftComDescricao(draft, 'instalar tubos de esgoto no banheiro');
-    expect(atualizado.descricao).toBe('instalar tubos de esgoto no banheiro');
+    expect(atualizado.descricao).toBe('Instalar tubos de esgoto no banheiro');
     expect(atualizado.etapa).toBe('Hidrossanitário');
-    expect(montarPreviewDraft(atualizado)).toContain('instalar tubos de esgoto');
+    expect(montarPreviewDraft(atualizado)).toContain('Instalar tubos de esgoto');
     expect(atualizarDraftComDescricao(draft, '   ')).toBeNull();
   });
 
@@ -154,7 +154,7 @@ describe('WhatsApp — rascunho e gravação', () => {
     expect(tarefa).toEqual({
       cod: 'TF002',
       obra: 'T1',
-      desc: 'fazer reboco',
+      desc: 'Fazer reboco',
       etapa: 'Alvenaria',
       subEtapa: '',
       etapaCodigo: 'ALVE',
@@ -171,7 +171,7 @@ describe('WhatsApp — rascunho e gravação', () => {
       origem: 'WhatsApp'
     });
     expect(montarMensagemTarefaSalva(tarefa, { nome: 'Timbumba' }))
-      .toMatch(/Tarefa salva.*TF002.*fazer reboco.*Timbumba/s);
+      .toMatch(/Tarefa salva.*TF002.*Fazer reboco.*Timbumba/s);
   });
 });
 
@@ -298,7 +298,7 @@ describe('WhatsApp — fluxo de confirmação com banco falso', () => {
     expect(db.dados.tenants.t1.tarefas[1]).toMatchObject({
       cod: 'TF005',
       obra: 'T1',
-      desc: 'fazer reboco no quarto 2',
+      desc: 'Fazer reboco no quarto 2',
       etapa: 'Alvenaria',
       prior: 'Média',
       status: 'Pendente',
@@ -336,12 +336,12 @@ describe('WhatsApp — fluxo de confirmação com banco falso', () => {
     expect(tratado).toBe(true);
     expect(db.dados.tenants.t1.tarefas).toHaveLength(1);
     expect(db.dados.tarefas_pendentes.t1['11999999999']).toMatchObject({
-      descricao: 'instalar tubos de esgoto no banheiro',
+      descricao: 'Instalar tubos de esgoto no banheiro',
       etapa: 'Hidrossanitário',
       etapaCodigo: 'HIDR'
     });
     expect(mensagens[0].texto).toContain('Confirmar tarefa?');
-    expect(mensagens[0].texto).toContain('instalar tubos de esgoto no banheiro');
+    expect(mensagens[0].texto).toContain('Instalar tubos de esgoto no banheiro');
   });
 
   it('recusa EDITAR sem nova descrição e mantém o rascunho', async () => {

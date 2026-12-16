@@ -28,6 +28,7 @@
 const { chaveRemetente } = require('./tarefas');
 const { obrasNoEscopo } = require('./obra-pendente');
 const { nomeObraDeRegistro, normCmd } = require('./comandos');
+const { formatarTextoTarefa } = require('./texto-tarefa');
 
 const LIMITE_LEMBRETE = 15;
 const VALIDADE_LISTA_MS = 24 * 60 * 60 * 1000;
@@ -116,7 +117,7 @@ function montarMensagemLembrete(atrasadas, obras, hoje) {
       `prazo ${formatarPrazo(t.prazo)}`,
       dias === 1 ? '1 dia de atraso' : `${dias} dias de atraso`
     ].filter(Boolean).join(' · ');
-    return `${i + 1}) ${String(t.desc || t.titulo).trim()} (${detalhe})`;
+    return `${i + 1}) ${formatarTextoTarefa(t.desc || t.titulo)} (${detalhe})`;
   });
   const resto = atrasadas.length - exibidas.length;
   return `⏰ *Tarefas atrasadas (${atrasadas.length})*\n\n${linhas.join('\n')}` +
@@ -213,7 +214,7 @@ async function concluirPorNumeros({
   const linhas = [];
   if (encerradas.length > 0) {
     linhas.push('✅ *Encerradas:*');
-    for (const a of encerradas) linhas.push(`${a.n}) ${a.desc}`);
+    for (const a of encerradas) linhas.push(`${a.n}) ${formatarTextoTarefa(a.desc)}`);
   }
   if (jaConcluidas.length > 0) {
     linhas.push(`ℹ️ Já estavam concluídas: ${jaConcluidas.map(a => a.n).join(', ')}.`);

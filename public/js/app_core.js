@@ -9436,7 +9436,7 @@ async function saveTarefa() {
     obra: document.getElementById('tf-obra').value,
     etapa: document.getElementById('tf-etapa').value,
     frente: document.getElementById('tf-frente').value,
-    desc: document.getElementById('tf-desc').value,
+    desc: formatarTextoTarefa(document.getElementById('tf-desc').value),
     resp: document.getElementById('tf-resp').value,
     prior: document.getElementById('tf-prior').value,
     status: document.getElementById('tf-status').value,
