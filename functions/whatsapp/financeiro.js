@@ -572,7 +572,7 @@ function montarPreviewFinanceiro(draft = {}) {
       : 'Nada foi salvo ainda.',
     '',
     aprovacao ? '✅ Responda *CONFIRMAR* para enviar' : '✅ Responda *CONFIRMAR* para salvar',
-    '✏️ *EDITAR <correção>* para ajustar (ex.: EDITAR adiantamento ao Edmilson de 700)',
+    '✏️ *EDITAR <correção>* para ajustar (ex.: EDITAR ADIANTAMENTO ao Edmilson de 700)',
     '❌ *CANCELAR* para descartar'
   );
   return linhas.join('\n');
