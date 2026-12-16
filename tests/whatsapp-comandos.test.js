@@ -56,7 +56,8 @@ describe('WhatsApp — MENU por papel', () => {
     expect(menu).toContain('tarefas abertas');
     expect(menu).toContain('*PONTO*');
     expect(menu).toContain('*MENU*');
-    expect(menu).toMatch(/adiantamento/i);
+    expect(menu).toContain("*ADIANTAMENTO* ao nome de R$ valor obra X");
+    expect(menu).toContain("_Ex.: ADIANTAMENTO ao Edmilson de R$ 600 obra Timbumba_");
     expect(menu).toMatch(/TRABALHADOR/);
   });
 

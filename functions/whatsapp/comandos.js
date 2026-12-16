@@ -88,8 +88,8 @@ function montarMenuBot(user = {}) {
     }
     if (financeiro) {
       linhas.push(
-        '*adiantamento* ao nome de R$ valor obra X',
-        '_Ex.: adiantamento ao Edmilson de R$ 600 obra Timbumba_',
+        '*ADIANTAMENTO* ao nome de R$ valor obra X',
+        '_Ex.: ADIANTAMENTO ao Edmilson de R$ 600 obra Timbumba_',
         ''
       );
     }
