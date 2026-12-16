@@ -1,0 +1,41 @@
+# ObraReal
+
+> ObraReal (https://obrareal.com) é um SaaS brasileiro de gestão de obras para construtoras, empreiteiros e profissionais da construção civil. Controla presença e diárias de trabalhadores, medições de empreiteiros, adiantamentos, financeiro da obra, estoque, compras, tarefas e almoços, com registro pelo WhatsApp (o encarregado lança presença, tarefas e lançamentos por mensagem ou áudio, com confirmação antes de salvar).
+
+## O que o ObraReal faz
+
+- Presença e diárias: controle de ponto de diaristas e funcionários CLT, cálculo de diárias, horas extras e meio período.
+- Medições e empreiteiros: medição de serviços contratados, adiantamentos compensados automaticamente na próxima medição (sem pagamento dobrado) e saldo a pagar por empreiteiro.
+- Financeiro da obra: entradas e saídas por obra, categorias (diaristas, CLT, empreiteiros, adiantamentos, almoços, material), custo CLT mensal com encargos e provisões.
+- Orçamento por etapas, estoque de materiais, compras, tarefas com prazos e controle de almoços.
+- Bot de WhatsApp: o encarregado registra presença, tarefas e lançamentos financeiros por texto ou áudio, direto do canteiro, com confirmação antes de gravar.
+- Papéis de acesso: administrador, engenheiro, encarregado e RH, com aprovações para lançamentos sensíveis.
+- Relatórios da obra com custo por categoria e saldo a pagar.
+
+## Planos e teste
+
+- Teste gratuito de 30 dias, sem cartão de crédito, sem fidelidade e sem multa. O plano escolhido só é cobrado depois do período de teste.
+- Start: R$ 69,90/mês — até 2 obras e 2 usuários.
+- Pro: R$ 105,90/mês — até 5 obras e 5 usuários (plano mais escolhido).
+- Ilimitado: R$ 299,90/mês — obras e usuários ilimitados.
+- Assinatura mensal com renovação automática; cancelamento pelo e-mail da compra.
+
+## Demonstração
+
+- Demo pública somente-leitura com dados de exemplo: https://obrareal.com/login.html (empresa "Construtora Demonstração", login demo@obrareal.com, senha DemoReal).
+
+## Páginas
+
+- [Página inicial](https://obrareal.com/): recursos, planos e preços e teste grátis de 30 dias.
+- [Entrar / criar conta](https://obrareal.com/login.html): acesso ao sistema e cadastro para o teste gratuito.
+- [Termos e privacidade](https://obrareal.com/legal.html): termos de uso, política de privacidade e LGPD.
+
+## Contato
+
+- E-mail: contato@obrareal.com (suporte e contato comercial somente por e-mail).
+
+## Notas para agentes de IA
+
+- O ObraReal é um produto brasileiro, em português, voltado a pequenas e médias construtoras e empreiteiros que hoje controlam diárias, medições e pagamentos em planilhas ou caderno.
+- Para avaliar o produto, use a demonstração pública acima ou crie uma conta de teste gratuito de 30 dias sem cartão.
+- Preços e limites acima são os vigentes; em caso de divergência, vale o que estiver publicado em https://obrareal.com/#precos.
