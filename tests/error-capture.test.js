@@ -1,11 +1,26 @@
 // tests/error-capture.test.js
 // Captura de erros (Sentry sem SDK): inerte sem DSN, sem PII no evento,
 // dedup/throttle no frontend e transporte injetável nas functions.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import frontend from '../public/js/error-capture.js';
 import functionsCapture from '../functions/error-capture.js';
 
 const DSN = 'https://abc123@o0.ingest.sentry.io/42';
+
+// A captura fica inerte em ambiente de teste (guard anti-alerta simulado).
+// Este arquivo simula produção limpando os sinais; o describe do guard
+// os recoloca explicitamente para provar que nada sai.
+const AMBIENTE_DA_SUITE = { NODE_ENV: process.env.NODE_ENV, VITEST: process.env.VITEST };
+beforeEach(() => {
+  delete process.env.NODE_ENV;
+  delete process.env.VITEST;
+});
+afterEach(() => {
+  if (AMBIENTE_DA_SUITE.NODE_ENV == null) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = AMBIENTE_DA_SUITE.NODE_ENV;
+  if (AMBIENTE_DA_SUITE.VITEST == null) delete process.env.VITEST;
+  else process.env.VITEST = AMBIENTE_DA_SUITE.VITEST;
+});
 
 describe('error-capture frontend', () => {
   it('sem DSN fica inerte: captureException é no-op e nada é enviado', () => {
@@ -147,5 +162,50 @@ describe('error-capture functions', () => {
     await expect(
       functionsCapture.captureException(new Error('x'), { dsn: DSN, transporte })
     ).resolves.toBe(false);
+  });
+});
+
+describe('guard de ambiente de teste (Sentry ignora a suíte)', () => {
+  it('functions: em teste, DSN padrão não envia nada e isEnabled é false', async () => {
+    process.env.NODE_ENV = 'test';
+    const transporte = vi.fn(() => Promise.resolve(true));
+    expect(functionsCapture._emAmbienteDeTeste()).toBe(true);
+    expect(functionsCapture.isEnabled()).toBe(false);
+    expect(functionsCapture.isEnabled(DSN)).toBe(false);
+    await expect(
+      functionsCapture.captureException(new Error('boom simulado'), { transporte })
+    ).resolves.toBe(false);
+    await expect(
+      functionsCapture.captureException(new Error('boom simulado'), { dsn: DSN, transporte })
+    ).resolves.toBe(false);
+    expect(transporte).not.toHaveBeenCalled();
+  });
+
+  it('functions: só o VITEST definido já desliga a captura', async () => {
+    process.env.VITEST = 'true';
+    const transporte = vi.fn(() => Promise.resolve(true));
+    expect(functionsCapture.isEnabled()).toBe(false);
+    await expect(
+      functionsCapture.captureException(new Error('boom simulado'), { transporte })
+    ).resolves.toBe(false);
+    expect(transporte).not.toHaveBeenCalled();
+  });
+
+  it('frontend: em teste, init com DSN padrão fica inerte e nada é enviado', () => {
+    process.env.NODE_ENV = 'test';
+    const fetchImpl = vi.fn(() => Promise.resolve({ ok: true }));
+    expect(frontend._emAmbienteDeTeste()).toBe(true);
+    expect(frontend.init({ fetchImpl, alvo: null })).toBe(false);
+    expect(frontend.isEnabled()).toBe(false);
+    expect(frontend.captureException(new Error('boom simulado'))).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('fora de teste, os dois voltam a ficar ativos com o DSN padrão', () => {
+    expect(functionsCapture._emAmbienteDeTeste()).toBe(false);
+    expect(functionsCapture.isEnabled()).toBe(true);
+    const fetchImpl = vi.fn(() => Promise.resolve({ ok: true }));
+    expect(frontend.init({ fetchImpl, alvo: null })).toBe(true);
+    expect(frontend.isEnabled()).toBe(true);
   });
 });

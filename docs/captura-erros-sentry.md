@@ -20,6 +20,11 @@ Para trocar de projeto, atualizar as duas constantes (um teste garante que
 elas apontam para o mesmo projeto) e rodar `node scripts/cache-buster.js`
 antes do deploy.
 
+Em ambiente de teste (`NODE_ENV=test` ou `VITEST` definido, como a suíte
+roda) os dois clientes ficam inertes mesmo com DSN — erro simulado de teste
+não vira alerta real no painel nem e-mail. Produção não define nenhum dos
+dois sinais.
+
 ## 4. Alerta por e-mail (painel do Sentry)
 
 No projeto: **Alerts → Create Alert → Issues**, condição
