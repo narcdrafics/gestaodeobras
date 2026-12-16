@@ -9,6 +9,8 @@
 // Módulo puro (sem Firebase): o index.js roteia e busca os dados; aqui
 // ficam a detecção do comando e a montagem das mensagens.
 
+const { formatarTextoTarefa } = require('./texto-tarefa');
+
 function normCmd(texto) {
   return String(texto || '')
     .normalize('NFD')
@@ -148,7 +150,7 @@ function montarListaTarefas(tarefas, obras) {
       formatarPrazo(t.prazo) ? `prazo ${formatarPrazo(t.prazo)}` : '',
       String(t.prior || '').trim() ? `prioridade ${String(t.prior).trim()}` : ''
     ].filter(Boolean).join(' · ');
-    return `${i + 1}) ${String(t.desc || t.titulo).trim()}${detalhes ? ` (${detalhes})` : ''}`;
+    return `${i + 1}) ${formatarTextoTarefa(t.desc || t.titulo)}${detalhes ? ` (${detalhes})` : ''}`;
   });
   const resto = ordenadas.length - exibidas.length;
   return `📋 *Tarefas abertas (${ordenadas.length})*\n${linhas.join('\n')}` +

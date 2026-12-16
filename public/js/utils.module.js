@@ -10,6 +10,20 @@ const fmt = (v) => v != null && !isNaN(v)
 
 window.fmt = fmt;
 
+// Formatação do texto da tarefa (16/12/2026): sem pontos/pontuação no
+// início, primeira letra maiúscula, resto como digitado. Mesma regra de
+// functions/whatsapp/texto-tarefa.js — manter as duas em sincronia.
+const formatarTextoTarefa = (texto) => {
+  const limpo = String(texto == null ? '' : texto)
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-–—:;,.!?…•·*]+/, '')
+    .trim();
+  if (!limpo) return '';
+  return limpo.charAt(0).toUpperCase() + limpo.slice(1);
+};
+
+window.formatarTextoTarefa = formatarTextoTarefa;
+
 const fmtPct = (v) => v != null ? (v * 100).toFixed(1) + '%' : '—';
 
 window.fmtPct = fmtPct;

@@ -1,3 +1,5 @@
+const { formatarTextoTarefa } = require('./texto-tarefa');
+
 const ETAPAS = [
   {
     etapa: 'Terraplanagem e Fundação',
@@ -284,7 +286,7 @@ function extrairTarefas(texto) {
 }
 
 function capitalize(str) {
-  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+  return formatarTextoTarefa(str);
 }
 
 module.exports = { detectarEtapas, extrairTarefas, ETAPAS, normalizar, detectarPrioridade };

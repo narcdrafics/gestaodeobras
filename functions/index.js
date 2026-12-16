@@ -34,7 +34,8 @@ const {
   detectarAcaoPendente,
   chaveRemetente,
   montarDraft,
-  montarPreviewTarefa
+  montarPreviewTarefa,
+  formatarTextoTarefa
 } = require('./whatsapp/tarefas');
 const { tratarAcaoPendente } = require('./whatsapp/fluxo-tarefas');
 const {
@@ -600,7 +601,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     }
 
     if (dados.intencao === 'criar_tarefa') {
-      const descricaoVazia = !String(dados.tarefa?.titulo || '').trim();
+      const descricaoVazia = !formatarTextoTarefa(dados.tarefa?.titulo);
       if (descricaoVazia) {
         await responder(phoneId, '📋 Qual a descrição da tarefa?\nEnvie: TAREFA <Obra> - <descrição>\nPara ver as abertas, envie só *TAREFA*.');
         return;
@@ -650,7 +651,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         : (catalogo ? { ...catalogo, fonte: 'catalogo' } : null);
       const pedido = {
         obra: obraMatch,
-        descricao: dados.tarefa.titulo,
+        descricao: formatarTextoTarefa(dados.tarefa.titulo),
         etapa: melhorEtapa,
         prioridade: detectarPrioridade(textoEtapa) || catalogo?.prioridade || 'Média'
       };
