@@ -25,6 +25,12 @@ const {
 const { vincularEtapaOrcamento } = require('./whatsapp/etapa-orcamento');
 const { perguntarObra, resolverEscolhaObra, obrasNoEscopo } = require('./whatsapp/obra-pendente');
 const {
+  detectarComandoConcluir,
+  concluirPorNumeros,
+  gravarListaNumerada,
+  enviarLembretesTarefasAtrasadas
+} = require('./whatsapp/lembrete-tarefas');
+const {
   detectarAcaoPendente,
   chaveRemetente,
   montarDraft,
@@ -348,6 +354,19 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         hoje: getHojeBR()
       });
       if (tratado) return;
+    }
+
+    // CONCLUIR n: encerra tarefa da última lista numerada enviada a este
+    // número (lembrete das 8h ou comando TAREFA). Antes de qualquer outra
+    // detecção para não virar criação de tarefa via GPT.
+    const numerosConcluir = detectarComandoConcluir(txt);
+    if (numerosConcluir !== null) {
+      const resposta = await concluirPorNumeros({
+        db, tenantId, from, user, numeros: numerosConcluir,
+        hoje: getHojeBR(), podeRegistrarEscrita
+      });
+      await responder(phoneId, resposta);
+      return;
     }
 
     const isTextoCurto = !audioUrl && txt.length < 200;
@@ -850,7 +869,16 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       const tarefasVal = tarefasSnap.val() || [];
       const listaTarefas = (Array.isArray(tarefasVal) ? tarefasVal : Object.values(tarefasVal))
         .filter(t => t && (noEscopo.length === listaObras.length || codsEscopo.has(String(t.obra || ''))));
-      await responder(phoneId, montarListaTarefas(listaTarefas, listaObras));
+      const abertasOrdenadas = [...listaTarefas]
+        .filter(t => t && !/conclu/i.test(String(t.status || '')) && String(t.desc || t.titulo || '').trim())
+        .sort((a, b) => String(a.prazo || '9999').localeCompare(String(b.prazo || '9999')));
+      if (abertasOrdenadas.length > 0) {
+        await gravarListaNumerada({ db, tenantId, from, tarefas: abertasOrdenadas, origem: 'lista' });
+      }
+      const msgLista = montarListaTarefas(listaTarefas, listaObras);
+      await responder(phoneId, abertasOrdenadas.length > 0
+        ? msgLista + "\n\nPara encerrar, responda *CONCLUIR* + número (ex.: CONCLUIR 1)."
+        : msgLista);
     } else if (dados.intencao === 'consultar') {
       await processarConsultaGeral(phoneId, tenantId, user, responder);
     }
@@ -899,8 +927,11 @@ async function responderWhatsApp(para, msg, { tipo = 'text', templateName = 'rel
           messaging_product: "whatsapp",
           to: destino,
           type: "template",
-          template: { name: templateName, language: { code: "pt_BR" } },
-          components: [{ type: "body", parameters: [{ type: "text", text: msg }] }]
+          template: {
+            name: templateName,
+            language: { code: "pt_BR" },
+            components: [{ type: "body", parameters: [{ type: "text", text: msg }] }]
+          }
         }
       : {
           messaging_product: "whatsapp",
@@ -1002,6 +1033,33 @@ exports.dailyReport = onSchedule({
     console.log('✅ Relatórios diários enviados com sucesso.');
   } catch (error) {
     console.error('❌ Erro ao processar relatórios diários:', error);
+  }
+});
+
+
+// Lembrete diário de tarefas atrasadas (pedido do Tony, 16/12/2026):
+// 8h America/Fortaleza, só atrasadas, silêncio sem atrasadas, CONCLUIR n
+// encerra pelo WhatsApp. Fora da janela de 24h usa template aprovado
+// (config whatsappTemplateLembrete, padrão lembrete_tarefas_atrasadas).
+exports.lembreteTarefasAtrasadas = onSchedule({
+  schedule: '0 8 * * *',
+  timeZone: 'America/Fortaleza',
+  secrets: [META_ACCESS_TOKEN, META_PHONE_NUMBER_ID],
+  memory: '512MiB',
+  timeoutSeconds: 120,
+  maxInstances: 1
+}, async () => {
+  try {
+    const resumo = await enviarLembretesTarefasAtrasadas({
+      db: getDatabase(),
+      hoje: getHojeBR(),
+      responder: responderWhatsApp,
+      temModulo: (tenant) => hasFeature('whatsapp.automacao', tenant.plano, tenant),
+      tenantAtivo: (tenant) => verificarEstado(null, tenant).ok
+    });
+    console.log('Lembretes de tarefas atrasadas:', JSON.stringify(resumo));
+  } catch (error) {
+    console.error('Erro no lembrete de tarefas atrasadas:', error);
   }
 });
 

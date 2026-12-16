@@ -1,0 +1,320 @@
+/**
+ * functions/whatsapp/lembrete-tarefas.js
+ *
+ * Lembrete diário de tarefas atrasadas (pedido do Tony, 16/12/2026):
+ * toda manhã às 8h (America/Fortaleza) cada usuário com número vinculado
+ * e autoridade de escrita no bot recebe SÓ as tarefas atrasadas do escopo
+ * dele, numeradas; responder "CONCLUIR 1" (ou "1, 3") encerra pelo
+ * WhatsApp. Sem atrasadas, silêncio.
+ *
+ * A lista numerada persiste em `whatsapp_lembrete_tarefas/<tenant>/<fone>`
+ * (nó deny-all nas rules, só o servidor lê/grava) com validade de 24h —
+ * o próximo envio das 8h substitui. O comando TAREFA (listar abertas)
+ * grava a mesma lista numerada, então "CONCLUIR n" também funciona a
+ * partir dele e a resposta a lista expirada pode pedir TAREFA.
+ *
+ * Janela de 24h da Meta: fora dela (ou sem mensagem recebida registrada),
+ * mensagem proativa só via template aprovado. O nome do template é
+ * configuração: `tenants/<id>/config/whatsappTemplateLembrete`, padrão
+ * `lembrete_tarefas_atrasadas` (pt_BR, corpo com um parâmetro {{1}} =
+ * texto completo da lista). Sem template aprovado na Meta, o envio fora
+ * da janela é recusado pela Graph API e fica no log — nunca fingimos
+ * que enviou.
+ *
+ * Módulo sem firebase-admin: recebe `db`, `responder` e o gate de escrita
+ * do chamador (testável).
+ */
+
+const { chaveRemetente } = require('./tarefas');
+const { obrasNoEscopo } = require('./obra-pendente');
+const { nomeObraDeRegistro, normCmd } = require('./comandos');
+
+const LIMITE_LEMBRETE = 15;
+const VALIDADE_LISTA_MS = 24 * 60 * 60 * 1000;
+const JANELA_META_MS = 24 * 60 * 60 * 1000;
+const TEMPLATE_PADRAO = 'lembrete_tarefas_atrasadas';
+// Mesmos papéis que o gate de escrita do bot aceita: quem recebe a lista
+// precisa poder encerrá-la (encarregado não escreve pelo bot hoje).
+const ROLES_LEMBRETE = new Set(['admin', 'super_admin', 'engenheiro', 'rh']);
+
+function caminhoLista(tenantId, from) {
+  return `whatsapp_lembrete_tarefas/${tenantId}/${chaveRemetente(from)}`;
+}
+
+function papelDe(user = {}) {
+  const papel = String(user?.papelRole || user?.role || '').toLowerCase();
+  return papel === 'mestre' ? 'encarregado' : papel;
+}
+
+function listaDe(valor) {
+  if (Array.isArray(valor)) return valor;
+  return Object.values(valor || {});
+}
+
+function prazoValido(prazo) {
+  return /^\d{4}-\d{2}-\d{2}/.test(String(prazo || ''));
+}
+
+function diasAtraso(prazo, hoje) {
+  const a = Date.parse(`${String(prazo).slice(0, 10)}T00:00:00Z`);
+  const b = Date.parse(`${String(hoje).slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+
+function formatarPrazo(prazo) {
+  const m = String(prazo || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}` : '';
+}
+
+/**
+ * Tarefas atrasadas do escopo: prazo vencido (antes de hoje), status
+ * diferente de Concluída, obra dentro do escopo de quem recebe.
+ * Ordenadas pelo prazo mais antigo primeiro.
+ */
+function selecionarAtrasadas(tarefas, obras, user, hoje) {
+  const listaObras = listaDe(obras).filter(Boolean);
+  const noEscopo = obrasNoEscopo(listaObras, user);
+  const escopoTotal = noEscopo.length === listaObras.length;
+  const refsEscopo = new Set();
+  for (const o of noEscopo) {
+    if (o.cod) refsEscopo.add(String(o.cod));
+    if (o._id) refsEscopo.add(String(o._id));
+    if (o.nome) refsEscopo.add(normCmd(o.nome));
+  }
+  return listaDe(tarefas)
+    .filter(t => t
+      && normCmd(t.status) !== 'concluida'
+      && String(t.desc || t.titulo || '').trim()
+      && prazoValido(t.prazo)
+      && String(t.prazo).slice(0, 10) < String(hoje).slice(0, 10)
+      && (escopoTotal
+        || refsEscopo.has(String(t.obra || ''))
+        || refsEscopo.has(normCmd(t.obra))))
+    .sort((a, b) => String(a.prazo).localeCompare(String(b.prazo)));
+}
+
+/** Itens numerados que serão persistidos (número -> tarefa). */
+function itensNumerados(tarefas, limite = LIMITE_LEMBRETE) {
+  return tarefas.slice(0, limite).map((t, i) => ({
+    n: i + 1,
+    cod: String(t.cod || ''),
+    obra: String(t.obra || ''),
+    desc: String(t.desc || t.titulo || '').trim()
+  }));
+}
+
+/** Mensagem das 8h. Devolve null sem atrasadas (silêncio). */
+function montarMensagemLembrete(atrasadas, obras, hoje) {
+  if (!atrasadas || atrasadas.length === 0) return null;
+  const exibidas = atrasadas.slice(0, LIMITE_LEMBRETE);
+  const linhas = exibidas.map((t, i) => {
+    const nomeObra = nomeObraDeRegistro(t.obra, obras);
+    const dias = diasAtraso(t.prazo, hoje);
+    const detalhe = [
+      nomeObra,
+      `prazo ${formatarPrazo(t.prazo)}`,
+      dias === 1 ? '1 dia de atraso' : `${dias} dias de atraso`
+    ].filter(Boolean).join(' · ');
+    return `${i + 1}) ${String(t.desc || t.titulo).trim()} (${detalhe})`;
+  });
+  const resto = atrasadas.length - exibidas.length;
+  return `⏰ *Tarefas atrasadas (${atrasadas.length})*\n\n${linhas.join('\n')}` +
+    (resto > 0 ? `\n…e mais ${resto}. Veja todas no app.` : '') +
+    '\n\nPara encerrar, responda *CONCLUIR* + número (ex.: CONCLUIR 1 ou CONCLUIR 1, 3).';
+}
+
+/**
+ * "CONCLUIR 1", "fechar 1, 3", "encerrar 2 e 4" -> [1, 3].
+ * Verbo sem número devolve [] (o chamador orienta); outra coisa, null.
+ */
+function detectarComandoConcluir(texto) {
+  const t = normCmd(texto);
+  const m = t.match(/^(concluir|conclui|fechar|fecha|encerrar|encerra|finalizar|finaliza)\b(.*)$/);
+  if (!m) return null;
+  const numeros = (m[2].match(/\d+/g) || []).map(n => parseInt(n, 10)).filter(n => n > 0);
+  return [...new Set(numeros)];
+}
+
+async function gravarListaNumerada({ db, tenantId, from, tarefas, agora = Date.now(), origem = 'lembrete' }) {
+  const itens = itensNumerados(tarefas);
+  await db.ref(caminhoLista(tenantId, from)).set({
+    itens,
+    origem,
+    enviadaEm: agora,
+    expiraEm: agora + VALIDADE_LISTA_MS
+  });
+  return itens;
+}
+
+/**
+ * Encerra tarefas pelos números da última lista enviada ao telefone.
+ * Revalida o gate de escrita por obra antes de gravar; nunca encerra
+ * fora do escopo/papel. Devolve a mensagem de resposta.
+ */
+async function concluirPorNumeros({
+  db, tenantId, from, user, numeros, hoje, agora = Date.now(), podeRegistrarEscrita
+}) {
+  const snap = await db.ref(caminhoLista(tenantId, from)).once('value');
+  const lista = snap.val();
+  const itens = Array.isArray(lista?.itens) ? lista.itens : [];
+  if (!lista || itens.length === 0 || agora > Number(lista.expiraEm || 0)) {
+    return '📋 Não tenho uma lista numerada válida para você (ela vale por 24h). ' +
+      'Envie *TAREFA* para listar as abertas e depois *CONCLUIR* + número.';
+  }
+  if (!numeros || numeros.length === 0) {
+    return `📋 Qual número encerrar? Responda *CONCLUIR* + número da lista (1-${itens.length}).`;
+  }
+
+  const porNumero = new Map(itens.map(i => [Number(i.n), i]));
+  const fora = numeros.filter(n => !porNumero.has(n));
+  const alvos = numeros.filter(n => porNumero.has(n)).map(n => porNumero.get(n));
+
+  // Gate por obra antes de qualquer escrita.
+  const autorizados = [];
+  const bloqueados = [];
+  for (const alvo of alvos) {
+    const gate = typeof podeRegistrarEscrita === 'function'
+      ? await podeRegistrarEscrita(db, tenantId, user, alvo.obra || null)
+      : { ok: true };
+    (gate && gate.ok ? autorizados : bloqueados).push(alvo);
+  }
+
+  const encerradas = [];
+  const jaConcluidas = [];
+  const naoAchadas = [];
+  if (autorizados.length > 0) {
+    const ref = db.ref(`tenants/${tenantId}/tarefas`);
+    await ref.transaction((current) => {
+      const tarefas = listaDe(current);
+      for (const alvo of autorizados) {
+        const idx = tarefas.findIndex(t => t && (
+          (alvo.cod && String(t.cod || '') === alvo.cod) ||
+          (!alvo.cod && String(t.desc || t.titulo || '').trim() === alvo.desc &&
+            String(t.obra || '') === String(alvo.obra || ''))
+        ));
+        if (idx === -1) { naoAchadas.push(alvo); continue; }
+        if (normCmd(tarefas[idx].status) === 'concluida') { jaConcluidas.push(alvo); continue; }
+        tarefas[idx] = {
+          ...tarefas[idx],
+          status: 'Concluída',
+          conclusao: hoje,
+          perc: 100,
+          concluidaPor: String(user?.nome || user?.email || 'WhatsApp'),
+          concluidaVia: 'WhatsApp',
+          concluidaEm: new Date(agora).toISOString()
+        };
+        encerradas.push(alvo);
+      }
+      return tarefas;
+    });
+  }
+
+  const linhas = [];
+  if (encerradas.length > 0) {
+    linhas.push('✅ *Encerradas:*');
+    for (const a of encerradas) linhas.push(`${a.n}) ${a.desc}`);
+  }
+  if (jaConcluidas.length > 0) {
+    linhas.push(`ℹ️ Já estavam concluídas: ${jaConcluidas.map(a => a.n).join(', ')}.`);
+  }
+  if (bloqueados.length > 0) {
+    linhas.push(`⚠️ Sem permissão para encerrar: ${bloqueados.map(a => a.n).join(', ')} (obra fora do seu escopo ou papel sem escrita).`);
+  }
+  if (naoAchadas.length > 0) {
+    linhas.push(`⚠️ Não achei mais no app: ${naoAchadas.map(a => a.n).join(', ')}.`);
+  }
+  if (fora.length > 0) {
+    linhas.push(`⚠️ Número fora da lista: ${fora.join(', ')} (a lista vai de 1 a ${itens.length}).`);
+  }
+  return linhas.join('\n');
+}
+
+/**
+ * Job das 8h: para cada tenant ativo com o módulo, cada usuário vinculado
+ * (users/<email>.telefone|whatsappId) com papel de escrita recebe as
+ * atrasadas do escopo dele. Sem atrasadas, silêncio.
+ * `responder(para, msg, { tipo, templateName })` é o envio da Graph API.
+ */
+async function enviarLembretesTarefasAtrasadas({
+  db, hoje, agora = Date.now(), responder, temModulo, tenantAtivo
+}) {
+  const [tenantsSnap, usersSnap] = await Promise.all([
+    db.ref('tenants').once('value'),
+    db.ref('users').once('value')
+  ]);
+  const tenants = tenantsSnap.val() || {};
+  const users = usersSnap.val() || {};
+  const resumo = { tenants: 0, enviados: 0, silencios: 0, templates: 0 };
+
+  const porTenant = new Map();
+  for (const u of Object.values(users)) {
+    if (!u || !u.tenantId) continue;
+    const telefone = String(u.whatsappId || u.telefone || '').replace(/\D/g, '');
+    if (!telefone) continue;
+    if (!ROLES_LEMBRETE.has(papelDe(u))) continue;
+    if (['inativo', 'bloqueado', 'desativado', 'pendente'].includes(String(u.status || '').toLowerCase())) continue;
+    if (!porTenant.has(String(u.tenantId))) porTenant.set(String(u.tenantId), []);
+    porTenant.get(String(u.tenantId)).push({ user: u, telefone });
+  }
+
+  for (const [tenantId, tenant] of Object.entries(tenants)) {
+    const destinatarios = porTenant.get(tenantId) || [];
+    if (destinatarios.length === 0) continue;
+    if (typeof tenantAtivo === 'function' && !tenantAtivo(tenant)) continue;
+    if (typeof temModulo === 'function' && !temModulo(tenant)) continue;
+    resumo.tenants++;
+
+    const [tarefasSnap, obrasSnap] = await Promise.all([
+      db.ref(`tenants/${tenantId}/tarefas`).once('value'),
+      db.ref(`tenants/${tenantId}/obras`).once('value')
+    ]);
+    const tarefas = tarefasSnap.val();
+    const obras = obrasSnap.val();
+    const templateName = String(tenant?.config?.whatsappTemplateLembrete || TEMPLATE_PADRAO);
+
+    const jaEnviados = new Set();
+    for (const { user, telefone } of destinatarios) {
+      if (jaEnviados.has(telefone)) continue;
+      jaEnviados.add(telefone);
+      const atrasadas = selecionarAtrasadas(tarefas, obras, user, hoje);
+      const msg = montarMensagemLembrete(atrasadas, obras, hoje);
+      if (!msg) { resumo.silencios++; continue; }
+
+      await gravarListaNumerada({ db, tenantId, from: telefone, tarefas: atrasadas, agora });
+
+      // Janela de 24h: sem mensagem recebida registrada ou última há mais
+      // de 24h, proativo só via template aprovado.
+      let ultimaEm = 0;
+      try {
+        const numero = telefone.length > 11 && telefone.startsWith('55') ? telefone.slice(2) : telefone;
+        const ativ = await db.ref(`whatsapp_atividade/${tenantId}/${numero}`).once('value');
+        ultimaEm = Number(ativ.val()?.ultimaMensagemEm || 0);
+      } catch (_) { /* sem atividade: trata como fora da janela */ }
+      const foraJanela = !(ultimaEm > 0 && (agora - ultimaEm) <= JANELA_META_MS);
+
+      await responder(telefone, msg, {
+        tipo: foraJanela ? 'template' : 'text',
+        templateName
+      });
+      resumo.enviados++;
+      if (foraJanela) resumo.templates++;
+    }
+  }
+  return resumo;
+}
+
+module.exports = {
+  LIMITE_LEMBRETE,
+  VALIDADE_LISTA_MS,
+  TEMPLATE_PADRAO,
+  caminhoLista,
+  selecionarAtrasadas,
+  itensNumerados,
+  montarMensagemLembrete,
+  detectarComandoConcluir,
+  gravarListaNumerada,
+  concluirPorNumeros,
+  enviarLembretesTarefasAtrasadas,
+  diasAtraso
+};

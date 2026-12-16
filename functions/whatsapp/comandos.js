@@ -74,6 +74,9 @@ function montarMenuBot(user = {}) {
         '*TAREFA* obra X - descrição',
         '_Ex.: TAREFA Timbumba - rebocar parede_',
         '',
+        '*CONCLUIR* número - encerrar tarefa da lista',
+        '_Ex.: CONCLUIR 1_',
+        '',
         '*PONTO* obra X - nome Presente',
         '_Ex.: PONTO Timbumba - Valdenir Presente_',
         ''
@@ -137,7 +140,7 @@ function montarListaTarefas(tarefas, obras) {
   const ordenadas = [...lista].sort((a, b) =>
     String(a.prazo || '9999').localeCompare(String(b.prazo || '9999')));
   const exibidas = ordenadas.slice(0, LIMITE_LISTA_TAREFAS);
-  const linhas = exibidas.map(t => {
+  const linhas = exibidas.map((t, i) => {
     const nomeObra = nomeObraDeRegistro(t.obra, obras);
     const detalhes = [
       nomeObra,
@@ -145,7 +148,7 @@ function montarListaTarefas(tarefas, obras) {
       formatarPrazo(t.prazo) ? `prazo ${formatarPrazo(t.prazo)}` : '',
       String(t.prior || '').trim() ? `prioridade ${String(t.prior).trim()}` : ''
     ].filter(Boolean).join(' · ');
-    return `• ${String(t.desc || t.titulo).trim()}${detalhes ? ` (${detalhes})` : ''}`;
+    return `${i + 1}) ${String(t.desc || t.titulo).trim()}${detalhes ? ` (${detalhes})` : ''}`;
   });
   const resto = ordenadas.length - exibidas.length;
   return `📋 *Tarefas abertas (${ordenadas.length})*\n${linhas.join('\n')}` +
