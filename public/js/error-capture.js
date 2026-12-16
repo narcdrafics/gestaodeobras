@@ -5,10 +5,9 @@
  * via fetch, sem dependência externa e sem carregar script de terceiro
  * (a CSP continua fechada; só o connect-src libera *.ingest.sentry.io).
  *
- * INERTE enquanto o DSN estiver vazio: nenhum listener envia nada e nenhum
- * comportamento visível muda. Para ativar, o Tony cria o projeto no Sentry
- * (plano gratuito, plataforma JavaScript) e cola o DSN em DSN_PADRAO abaixo
- * (ou define window.OBRA_SENTRY_DSN antes deste script). Passo a passo em
+ * ATIVA com o DSN do projeto Sentry do Tony (organização tony-fhb,
+ * projeto gestaodeobras) em DSN_PADRAO abaixo. window.OBRA_SENTRY_DSN
+ * definido antes deste script sobrescreve; DSN vazio desliga. Detalhes em
  * docs/captura-erros-sentry.md.
  *
  * Sem PII: o evento leva só rota (pathname, sem query), tenant anonimizado
@@ -35,9 +34,9 @@
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (root) {
   'use strict';
 
-  // DSN do projeto Sentry (frontend). Vazio = captura desligada.
-  // Formato: https://<chave-publica>@<host>.ingest.sentry.io/<project-id>
-  var DSN_PADRAO = '';
+  // DSN público do projeto Sentry (tony-fhb/gestaodeobras). Não é senha:
+  // vai no código do site de qualquer forma. Vazio = captura desligada.
+  var DSN_PADRAO = 'https://339384f1ea16c263a2457de8397635ad@o4512608798507008.ingest.us.sentry.io/4512608810172416';
 
   var MAX_EVENTOS_POR_MINUTO = 10;
   var JANELA_DEDUP_MS = 60000;
@@ -154,7 +153,7 @@
       tags: tags
     };
     if (estado.release) evento.release = estado.release;
-    if (loc.hostname) evento.environment = String(loc.hostname);
+    evento.environment = /obrareal\.com$/.test(String(loc.hostname || '')) ? 'production' : (String(loc.hostname || '') || 'production');
     return evento;
   }
 
@@ -247,6 +246,7 @@
     _tenantAnonimizado: tenantAnonimizado,
     _endpointDoDsn: endpointDoDsn,
     _montarEvento: montarEvento,
-    _framesDaStack: framesDaStack
+    _framesDaStack: framesDaStack,
+    _DSN_PADRAO: DSN_PADRAO
   };
 });

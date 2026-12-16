@@ -4,11 +4,10 @@
  * Cliente mínimo próprio: POST para o endpoint "store" do Sentry usando
  * apenas o https nativo do Node — nenhuma dependência nova nas functions.
  *
- * INERTE enquanto a variável de ambiente SENTRY_DSN não estiver definida:
- * captureException vira no-op e nada muda no comportamento dos webhooks.
- * Para ativar, o Tony cria o projeto no Sentry (plano gratuito, plataforma
- * Node.js) e define SENTRY_DSN no ambiente das functions (functions/.env,
- * fora do git, ou parâmetro do deploy). Passo a passo em
+ * ATIVA com o DSN padrão do projeto Sentry do Tony (organização tony-fhb,
+ * projeto gestaodeobras, o mesmo do frontend; a tag origem separa site de
+ * webhook). A variável de ambiente SENTRY_DSN, quando definida, sobrescreve
+ * o padrão — definida vazia, desliga a captura. Detalhes em
  * docs/captura-erros-sentry.md.
  *
  * Sem PII: o evento leva só a origem (kiwify-webhook, whatsapp-webhook),
@@ -18,6 +17,15 @@
 'use strict';
 
 const https = require('node:https');
+
+// DSN público do projeto Sentry (tony-fhb/gestaodeobras). Não é senha.
+const DSN_PADRAO = 'https://339384f1ea16c263a2457de8397635ad@o4512608798507008.ingest.us.sentry.io/4512608810172416';
+
+/** DSN vigente: SENTRY_DSN do ambiente (mesmo vazia) vence o padrão. */
+function dsnVigente(dsn) {
+  if (dsn != null) return dsn;
+  return process.env.SENTRY_DSN != null ? process.env.SENTRY_DSN : DSN_PADRAO;
+}
 
 /** Remove o que pode ser dado pessoal de um texto livre (mensagem/stack). */
 function limparTexto(texto) {
@@ -86,7 +94,8 @@ function montarEvento(erro, contexto = {}) {
         stacktrace: { frames: framesDaStack(erro && erro.stack) }
       }]
     },
-    tags
+    tags,
+    environment: process.env.SENTRY_ENVIRONMENT || 'production'
   };
   if (process.env.SENTRY_RELEASE) evento.release = process.env.SENTRY_RELEASE;
   return evento;
@@ -117,13 +126,13 @@ function transportePadrao(url, corpo) {
 }
 
 /**
- * Captura um erro. Sem SENTRY_DSN no ambiente é no-op (retorna false).
+ * Captura um erro. Com DSN vazio (ambiente ou contexto) é no-op (false).
  * Nunca lança nem rejeita: captura de erro não pode derrubar o webhook.
  * `contexto.transporte` é injetável para teste.
  */
 async function captureException(erro, contexto = {}) {
   try {
-    const endpoint = endpointDoDsn(contexto.dsn != null ? contexto.dsn : process.env.SENTRY_DSN);
+    const endpoint = endpointDoDsn(dsnVigente(contexto.dsn));
     if (!endpoint) return false;
     const evento = montarEvento(erro, contexto);
     const transporte = contexto.transporte || transportePadrao;
@@ -135,7 +144,7 @@ async function captureException(erro, contexto = {}) {
 }
 
 function isEnabled(dsn) {
-  return Boolean(endpointDoDsn(dsn != null ? dsn : process.env.SENTRY_DSN));
+  return Boolean(endpointDoDsn(dsnVigente(dsn)));
 }
 
 module.exports = {
@@ -146,5 +155,6 @@ module.exports = {
   _hashAnonimo: hashAnonimo,
   _endpointDoDsn: endpointDoDsn,
   _montarEvento: montarEvento,
-  _framesDaStack: framesDaStack
+  _framesDaStack: framesDaStack,
+  _DSN_PADRAO: DSN_PADRAO
 };
