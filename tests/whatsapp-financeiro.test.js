@@ -25,7 +25,8 @@ import {
   prepararDraftFinanceiro,
   perguntarDestino,
   resolverEscolhaDestino,
-  confirmarLancamentoFinanceiro
+  confirmarLancamentoFinanceiro,
+  editarDraftFinanceiro
 } from '../functions/whatsapp/fluxo-financeiro.js';
 import { tratarAcaoPendente } from '../functions/whatsapp/fluxo-tarefas.js';
 import { perguntarObra, resolverEscolhaObra } from '../functions/whatsapp/obra-pendente.js';
@@ -509,5 +510,28 @@ describe('WhatsApp financeiro — tipos mapeados e ligação no index', () => {
     expect(indexSrc).toContain("'lancar_financeiro'");
     expect(indexSrc).toContain('dados.financeiro?.obra_nome');
     expect(indexSrc).toContain('extrairComandoFinanceiro(txt');
+  });
+
+  // Tony (16/12/2026): comando em maiúsculas como TAREFA/PONTO/
+  // TRABALHADOR em toda dica de sintaxe; substantivo comum continua
+  // minúsculo e a detecção segue case-insensitive.
+  it('dicas de sintaxe mostram ADIANTAMENTO maiúsculo', async () => {
+    const db = bancoBase();
+    const { draft } = await draftCanonico(db);
+    const preview = montarPreviewFinanceiro(draft);
+    expect(preview).toContain('EDITAR ADIANTAMENTO ao Edmilson de 700');
+    expect(preview).not.toContain('EDITAR adiantamento');
+
+    for (const texto of ['', 'xyz', 'adiantamento ao Edmilson']) {
+      const r = await editarDraftFinanceiro({
+        db, tenantId: 't1', draft, texto, hoje: HOJE
+      });
+      expect(r.ok).toBe(false);
+      expect(r.mensagem).toContain('EDITAR ADIANTAMENTO ao Edmilson de 700');
+      expect(r.mensagem).not.toContain('EDITAR adiantamento');
+    }
+
+    expect(indexSrc).toContain('Envie: ADIANTAMENTO ao <nome> de R$ <valor> obra <obra>');
+    expect(indexSrc).not.toContain('Envie: adiantamento ao');
   });
 });

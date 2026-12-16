@@ -333,7 +333,7 @@ async function confirmarLancamentoFinanceiro({ db, tenantId, draft, user, agora 
 async function editarDraftFinanceiro({ db, tenantId, draft, texto, hoje } = {}) {
   const limpo = String(texto || '').trim();
   if (!limpo) {
-    return { ok: false, mensagem: '✏️ Envie: EDITAR <correção> (ex.: EDITAR adiantamento ao Edmilson de 700)' };
+    return { ok: false, mensagem: '✏️ Envie: EDITAR <correção> (ex.: EDITAR ADIANTAMENTO ao Edmilson de 700)' };
   }
 
   const comando = extrairComandoFinanceiro(limpo, { hoje });
@@ -344,11 +344,11 @@ async function editarDraftFinanceiro({ db, tenantId, draft, texto, hoje } = {}) 
     }
     return {
       ok: false,
-      mensagem: '✏️ Não entendi a correção. Envie: EDITAR <comando corrigido> (ex.: EDITAR adiantamento ao Edmilson de 700)'
+      mensagem: '✏️ Não entendi a correção. Envie: EDITAR <comando corrigido> (ex.: EDITAR ADIANTAMENTO ao Edmilson de 700)'
     };
   }
   if (!(Number(comando.valor) > 0)) {
-    return { ok: false, mensagem: '✏️ A correção precisa do valor (ex.: EDITAR adiantamento ao Edmilson de 700).' };
+    return { ok: false, mensagem: '✏️ A correção precisa do valor (ex.: EDITAR ADIANTAMENTO ao Edmilson de 700).' };
   }
 
   // Obra: mantém a do rascunho, salvo se a correção citar outra ativa.

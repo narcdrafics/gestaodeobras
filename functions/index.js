@@ -704,7 +704,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       if (!(Number(comando.valor) > 0)) {
         await responder(phoneId,
           '💸 Qual o valor do lançamento?\n' +
-          'Envie: adiantamento ao <nome> de R$ <valor> obra <obra>');
+          'Envie: ADIANTAMENTO ao <nome> de R$ <valor> obra <obra>');
         return;
       }
       const obraMatch = await buscarObra();
@@ -712,7 +712,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         const alvo = comando.obra_nome;
         const motivo = alvo ? `Obra "${alvo}" não encontrada.` : 'Não identifiquei a obra.';
         await tratarObraNaoIdentificada(
-          motivo, 'Envie: adiantamento ao <nome> de R$ <valor> obra <obra>');
+          motivo, 'Envie: ADIANTAMENTO ao <nome> de R$ <valor> obra <obra>');
         return;
       }
       const gateEscrita = await podeRegistrarEscrita(db, tenantId, user, obraMatch?.cod);
