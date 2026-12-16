@@ -16,6 +16,12 @@ const crypto = require('crypto');
 
 const { detectarEtapas, detectarPrioridade } = require('./whatsapp/obra-etapas');
 const { identificarObraNoTexto } = require('./whatsapp/obra-texto');
+const {
+  detectarComandoConsulta,
+  montarMenuBot,
+  montarListaTarefas,
+  montarPresencaHoje
+} = require('./whatsapp/comandos');
 const { vincularEtapaOrcamento } = require('./whatsapp/etapa-orcamento');
 const { perguntarObra, resolverEscolhaObra, obrasNoEscopo } = require('./whatsapp/obra-pendente');
 const {
@@ -370,7 +376,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         .replace(/\s{2,}/g, ' ')
         .trim();
 
-      if (txt.match(/^TAREFA\b/i) && !txtUpper.includes('LISTA')) {
+      const comandoConsulta = detectarComandoConsulta(txt);
+      if (comandoConsulta) {
+        dados = { intencao: comandoConsulta === 'menu' ? 'menu' : 'listar_tarefas' };
+        usarGPT = false;
+      } else if (txt.match(/^TAREFA\b/i) && !txtUpper.includes('LISTA')) {
         const isObra = matchTarefa.includes(' - ') ? matchTarefa.split(' - ')[0].trim() : null;
         const titulo = isObra ? matchTarefa.split(' - ').slice(1).join(' - ').trim() : matchTarefa;
         const etapas = detectarEtapas(titulo);
@@ -406,7 +416,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
       } else if (txtUpper === 'PONTO' || txtUpper === 'PRESENÇA') {
         dados = { intencao: 'consultar_ponto' };
         usarGPT = false;
-      } else if (txtUpper.includes('TAREFA') || txtUpper === 'LISTA' || txtUpper === 'MENU') {
+      } else if (txtUpper.includes('TAREFA')) {
         dados = { intencao: 'consultar' };
         usarGPT = false;
       } else {
@@ -571,6 +581,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     }
 
     if (dados.intencao === 'criar_tarefa') {
+      const descricaoVazia = !String(dados.tarefa?.titulo || '').trim();
+      if (descricaoVazia) {
+        await responder(phoneId, '📋 Qual a descrição da tarefa?\nEnvie: TAREFA <Obra> - <descrição>\nPara ver as abertas, envie só *TAREFA*.');
+        return;
+      }
       const obraMatch = await buscarObra();
       if (!obraMatch) {
         const alvo = dados.tarefa?.obra_nome;
@@ -811,18 +826,31 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         });
       }
       const dataFmt = formatarDataBR(dataLanc);
-      await responder(phoneId, `📋 Presença — ${dataFmt}:\n${resultados.join('\n')}`);
+      await responder(phoneId, `📋 Presença — ${dataFmt} · ${obraMatch.nome || ''}:\n${resultados.join('\n')}`);
     } else if (dados.intencao === 'consultar_ponto') {
-      const presencaSnap = await db.ref(`tenants/${tenantId}/presenca`).once('value');
+      const [presencaSnap, obrasSnap] = await Promise.all([
+        db.ref(`tenants/${tenantId}/presenca`).once('value'),
+        db.ref(`tenants/${tenantId}/obras`).once('value')
+      ]);
       const registros = presencaSnap.val() || [];
       const lista = Array.isArray(registros) ? registros : Object.values(registros);
       const doDia = lista.filter(r => r && r.data === dataHojeBR);
-      const dataFmt = formatarDataBR(dataHojeBR);
-      const msg = doDia.length
-        ? `📋 *Presença hoje (${dataFmt})*\n` + doDia.map(r =>
-            `• ${r.nome || '—'} — ${r.presenca || 'Presente'}${r.obra ? ` (${r.obra})` : ''}`).join('\n')
-        : `📋 Nenhuma presença lançada hoje (${dataFmt}).`;
-      await responder(phoneId, msg);
+      await responder(phoneId, montarPresencaHoje(doDia, obrasSnap.val(), formatarDataBR(dataHojeBR)));
+    } else if (dados.intencao === 'menu') {
+      await responder(phoneId, montarMenuBot(user));
+    } else if (dados.intencao === 'listar_tarefas') {
+      const [tarefasSnap, obrasSnap] = await Promise.all([
+        db.ref(`tenants/${tenantId}/tarefas`).once('value'),
+        db.ref(`tenants/${tenantId}/obras`).once('value')
+      ]);
+      const obrasVal = obrasSnap.val() || [];
+      const listaObras = Array.isArray(obrasVal) ? obrasVal : Object.values(obrasVal);
+      const noEscopo = obrasNoEscopo(listaObras, user);
+      const codsEscopo = new Set(noEscopo.map(o => String(o?.cod || '')));
+      const tarefasVal = tarefasSnap.val() || [];
+      const listaTarefas = (Array.isArray(tarefasVal) ? tarefasVal : Object.values(tarefasVal))
+        .filter(t => t && (noEscopo.length === listaObras.length || codsEscopo.has(String(t.obra || ''))));
+      await responder(phoneId, montarListaTarefas(listaTarefas, listaObras));
     } else if (dados.intencao === 'consultar') {
       await processarConsultaGeral(phoneId, tenantId, user, responder);
     }
