@@ -7,8 +7,10 @@
  * ATIVA com o DSN padrão do projeto Sentry do Tony (organização tony-fhb,
  * projeto gestaodeobras, o mesmo do frontend; a tag origem separa site de
  * webhook). A variável de ambiente SENTRY_DSN, quando definida, sobrescreve
- * o padrão — definida vazia, desliga a captura. Detalhes em
- * docs/captura-erros-sentry.md.
+ * o padrão — definida vazia, desliga a captura. Em ambiente de teste
+ * (NODE_ENV=test ou VITEST definido, como a suíte roda) a captura fica
+ * inerte mesmo com DSN: erro simulado de teste não vira alerta real.
+ * Detalhes em docs/captura-erros-sentry.md.
  *
  * Sem PII: o evento leva só a origem (kiwify-webhook, whatsapp-webhook),
  * tenant anonimizado (hash) e a stack com e-mails/telefones/números longos
@@ -20,6 +22,11 @@ const https = require('node:https');
 
 // DSN público do projeto Sentry (tony-fhb/gestaodeobras). Não é senha.
 const DSN_PADRAO = 'https://339384f1ea16c263a2457de8397635ad@o4512608798507008.ingest.us.sentry.io/4512608810172416';
+
+/** Ambiente de teste: a suíte (Vitest) define NODE_ENV=test e VITEST. */
+function emAmbienteDeTeste() {
+  return process.env.NODE_ENV === 'test' || process.env.VITEST != null;
+}
 
 /** DSN vigente: SENTRY_DSN do ambiente (mesmo vazia) vence o padrão. */
 function dsnVigente(dsn) {
@@ -126,12 +133,14 @@ function transportePadrao(url, corpo) {
 }
 
 /**
- * Captura um erro. Com DSN vazio (ambiente ou contexto) é no-op (false).
- * Nunca lança nem rejeita: captura de erro não pode derrubar o webhook.
- * `contexto.transporte` é injetável para teste.
+ * Captura um erro. Com DSN vazio (ambiente ou contexto) é no-op (false),
+ * assim como em ambiente de teste. Nunca lança nem rejeita: captura de
+ * erro não pode derrubar o webhook. `contexto.transporte` é injetável
+ * para teste (fora do ambiente de teste, ou limpando NODE_ENV/VITEST).
  */
 async function captureException(erro, contexto = {}) {
   try {
+    if (emAmbienteDeTeste()) return false;
     const endpoint = endpointDoDsn(dsnVigente(contexto.dsn));
     if (!endpoint) return false;
     const evento = montarEvento(erro, contexto);
@@ -144,6 +153,7 @@ async function captureException(erro, contexto = {}) {
 }
 
 function isEnabled(dsn) {
+  if (emAmbienteDeTeste()) return false;
   return Boolean(endpointDoDsn(dsnVigente(dsn)));
 }
 
@@ -156,5 +166,6 @@ module.exports = {
   _endpointDoDsn: endpointDoDsn,
   _montarEvento: montarEvento,
   _framesDaStack: framesDaStack,
+  _emAmbienteDeTeste: emAmbienteDeTeste,
   _DSN_PADRAO: DSN_PADRAO
 };

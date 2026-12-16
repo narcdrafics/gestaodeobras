@@ -7,7 +7,9 @@
  *
  * ATIVA com o DSN do projeto Sentry do Tony (organização tony-fhb,
  * projeto gestaodeobras) em DSN_PADRAO abaixo. window.OBRA_SENTRY_DSN
- * definido antes deste script sobrescreve; DSN vazio desliga. Detalhes em
+ * definido antes deste script sobrescreve; DSN vazio desliga. Em ambiente
+ * de teste (NODE_ENV=test ou VITEST definido, como a suíte roda em jsdom)
+ * a captura fica inerte mesmo com DSN. Detalhes em
  * docs/captura-erros-sentry.md.
  *
  * Sem PII: o evento leva só rota (pathname, sem query), tenant anonimizado
@@ -37,6 +39,12 @@
   // DSN público do projeto Sentry (tony-fhb/gestaodeobras). Não é senha:
   // vai no código do site de qualquer forma. Vazio = captura desligada.
   var DSN_PADRAO = 'https://339384f1ea16c263a2457de8397635ad@o4512608798507008.ingest.us.sentry.io/4512608810172416';
+
+  /** Ambiente de teste: no navegador não há process; a suíte define os dois. */
+  function emAmbienteDeTeste() {
+    return typeof process !== 'undefined' && !!process.env &&
+      (process.env.NODE_ENV === 'test' || process.env.VITEST != null);
+  }
 
   var MAX_EVENTOS_POR_MINUTO = 10;
   var JANELA_DEDUP_MS = 60000;
@@ -211,7 +219,7 @@
     opcoes = opcoes || {};
     estado.dsn = opcoes.dsn != null ? opcoes.dsn
       : (root && root.OBRA_SENTRY_DSN) || DSN_PADRAO;
-    estado.endpoint = endpointDoDsn(estado.dsn);
+    estado.endpoint = emAmbienteDeTeste() ? null : endpointDoDsn(estado.dsn);
     estado.release = opcoes.release != null ? opcoes.release
       : releaseDoScript(root && root.document);
     estado.fetchImpl = opcoes.fetchImpl || null;
@@ -247,6 +255,7 @@
     _endpointDoDsn: endpointDoDsn,
     _montarEvento: montarEvento,
     _framesDaStack: framesDaStack,
+    _emAmbienteDeTeste: emAmbienteDeTeste,
     _DSN_PADRAO: DSN_PADRAO
   };
 });
