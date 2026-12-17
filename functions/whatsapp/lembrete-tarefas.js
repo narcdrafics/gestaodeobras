@@ -16,8 +16,12 @@
  * Janela de 24h da Meta: fora dela (ou sem mensagem recebida registrada),
  * mensagem proativa só via template aprovado. O nome do template é
  * configuração: `tenants/<id>/config/whatsappTemplateLembrete`, padrão
- * `lembrete_tarefas_atrasadas` (pt_BR, corpo com um parâmetro {{1}} =
- * texto completo da lista). Sem template aprovado na Meta, o envio fora
+ * `lembrete_tarefas_atrasadas` (pt_BR, utilidade; corpo aprovado:
+ * "⏰ *Tarefas atrasadas*\n{{1}}\nPara encerrar, responda *CONCLUIR* +
+ * número (ex.: CONCLUIR 1 ou CONCLUIR 1, 3)."). Parâmetro de template
+ * NÃO aceita quebra de linha/tab/espaços múltiplos: {{1}} é só a lista
+ * achatada numa linha (ver montarParametroTemplate). Sem template
+ * aprovado na Meta, o envio fora
  * da janela é recusado pela Graph API e fica no log — nunca fingimos
  * que enviou.
  *
@@ -123,6 +127,38 @@ function montarMensagemLembrete(atrasadas, obras, hoje) {
   return `⏰ *Tarefas atrasadas (${atrasadas.length})*\n\n${linhas.join('\n')}` +
     (resto > 0 ? `\n…e mais ${resto}. Veja todas no app.` : '') +
     '\n\nPara encerrar, responda *CONCLUIR* + número (ex.: CONCLUIR 1 ou CONCLUIR 1, 3).';
+}
+
+/**
+ * Parâmetro {{1}} do template aprovado: SÓ a lista, achatada numa linha.
+ * A Graph API recusa parâmetro com quebra de linha, tab ou espaços
+ * múltiplos; título e instrução de encerramento vivem no corpo aprovado
+ * do template, não no parâmetro. Teto de caracteres para o corpo total
+ * caber no limite do template; o excedente vira aviso de resto.
+ */
+const LIMITE_PARAMETRO_TEMPLATE = 850;
+function montarParametroTemplate(atrasadas, obras, hoje) {
+  if (!atrasadas || atrasadas.length === 0) return null;
+  const exibidas = atrasadas.slice(0, LIMITE_LEMBRETE);
+  const itens = exibidas.map((t, i) => {
+    const nomeObra = nomeObraDeRegistro(t.obra, obras);
+    const dias = diasAtraso(t.prazo, hoje);
+    const detalhe = [
+      nomeObra,
+      `prazo ${formatarPrazo(t.prazo)}`,
+      dias === 1 ? '1 dia de atraso' : `${dias} dias de atraso`
+    ].filter(Boolean).join(' · ');
+    return `${i + 1}) ${formatarTextoTarefa(t.desc || t.titulo)} (${detalhe})`;
+  });
+  let resto = atrasadas.length - exibidas.length;
+  let parametro = itens.join(' · ');
+  while (parametro.length > LIMITE_PARAMETRO_TEMPLATE && itens.length > 1) {
+    itens.pop();
+    resto++;
+    parametro = itens.join(' · ');
+  }
+  if (resto > 0) parametro += ` · …e mais ${resto}. Veja todas no app.`;
+  return parametro.replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -294,10 +330,11 @@ async function enviarLembretesTarefasAtrasadas({
       } catch (_) { /* sem atividade: trata como fora da janela */ }
       const foraJanela = !(ultimaEm > 0 && (agora - ultimaEm) <= JANELA_META_MS);
 
-      await responder(telefone, msg, {
-        tipo: foraJanela ? 'template' : 'text',
-        templateName
-      });
+      await responder(
+        telefone,
+        foraJanela ? montarParametroTemplate(atrasadas, obras, hoje) : msg,
+        { tipo: foraJanela ? 'template' : 'text', templateName }
+      );
       resumo.enviados++;
       if (foraJanela) resumo.templates++;
     }
@@ -313,6 +350,7 @@ module.exports = {
   selecionarAtrasadas,
   itensNumerados,
   montarMensagemLembrete,
+  montarParametroTemplate,
   detectarComandoConcluir,
   gravarListaNumerada,
   concluirPorNumeros,

@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   selecionarAtrasadas,
   montarMensagemLembrete,
+  montarParametroTemplate,
   detectarComandoConcluir,
   concluirPorNumeros,
   enviarLembretesTarefasAtrasadas,
@@ -151,6 +152,24 @@ describe('lembrete — comando CONCLUIR por número', () => {
   });
 });
 
+describe('lembrete — parâmetro do template', () => {
+  it('achata descrição com quebra/tab/espaços e respeita o teto', () => {
+    const sujas = [
+      { cod: 'TF101', obra: 'OB001', desc: 'Rebocar\nparede\t casa   5', status: 'Pendente', prazo: '2026-12-10' },
+      ...Array.from({ length: 20 }, (_, i) => ({
+        cod: `TF2${i}`, obra: 'OB002', desc: `Tarefa longa numero ${i} com descricao bem comprida para estourar o teto do parametro`,
+        status: 'Pendente', prazo: '2026-12-11'
+      }))
+    ];
+    const parametro = montarParametroTemplate(sujas, OBRAS, HOJE);
+    expect(parametro).not.toMatch(/[\n\t]/);
+    expect(parametro).not.toMatch(/ {2,}/);
+    expect(parametro.length).toBeLessThanOrEqual(900);
+    expect(parametro).toContain('…e mais');
+    expect(montarParametroTemplate([], OBRAS, HOJE)).toBeNull();
+  });
+});
+
 describe('lembrete — job das 8h', () => {
   function cenario() {
     return fakeDb({
@@ -197,6 +216,11 @@ describe('lembrete — job das 8h', () => {
     });
     expect(enviados[0].opts.tipo).toBe('template');
     expect(enviados[0].opts.templateName).toBe('lembrete_tarefas_atrasadas');
+    expect(enviados[0].msg).not.toMatch(/[\n\t]/);
+    expect(enviados[0].msg).not.toMatch(/ {2,}/);
+    expect(enviados[0].msg).toContain('1) Rebocar parede casa 5');
+    expect(enviados[0].msg).toContain('2) Pintar fachada');
+    expect(enviados[0].msg).not.toContain('CONCLUIR');
   });
 
   it('tenant sem módulo ou inativo não recebe', async () => {
