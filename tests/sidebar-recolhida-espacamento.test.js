@@ -11,10 +11,10 @@ const css = fs.readFileSync(path.join(process.cwd(), 'public/css/app.css'), 'utf
 describe('sidebar recolhida — espacamento', () => {
   it('item recolhido compacto: margem 2px e padding 8px (46px por item)', () => {
     expect(css).toContain(
-      '.app-shell-ux .sidebar.collapsed .nav-item { margin: 2px 8px; padding: 8px 0; min-height: 0; line-height: 1; }'
+      '.app-shell-ux .sidebar.collapsed .nav-item { justify-content: center; gap: 0; text-align: center; margin: 2px 8px; padding: 8px 0; min-height: 0; line-height: 1; }'
     );
     expect(css).toContain(
-      '.sidebar.collapsed .nav-item { justify-content: center; margin: 2px 8px; padding: 8px 0; }'
+      '.sidebar.collapsed .nav-item { justify-content: center; gap: 0; text-align: center; margin: 2px 8px; padding: 8px 0; }'
     );
     expect(css).not.toContain('.sidebar.collapsed .nav-item { margin: 4px 8px; padding: 10px 0; }');
   });

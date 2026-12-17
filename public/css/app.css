@@ -273,7 +273,7 @@ body.light-mode .nav-item:hover { background: rgba(0,0,0,0.05); }
   .sidebar.collapsed { width: 70px; overflow-x: hidden; }
   .sidebar.collapsed .nav-section, 
   .sidebar.collapsed .nav-item span:not(.ico) { display: none !important; }
-  .sidebar.collapsed .nav-item { justify-content: center; margin: 2px 8px; padding: 8px 0; }
+  .sidebar.collapsed .nav-item { justify-content: center; gap: 0; text-align: center; margin: 2px 8px; padding: 8px 0; }
   .sidebar.collapsed .nav-section span:last-child { display: none !important; } /* Seta do grupo */
   
   .layout { transition: margin-left 0.3s ease; }
@@ -2445,8 +2445,12 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
    (margem 2px + padding 8px + icone 26px = 46px por item). Antes margem
    4px + padding 10px = 54px espalhava os icones pela altura toda. */
 .app-shell-ux .sidebar.collapsed { width: 76px; }
-.app-shell-ux .sidebar.collapsed .nav-item { margin: 2px 8px; padding: 8px 0; min-height: 0; line-height: 1; }
-.app-shell-ux .sidebar.collapsed .nav-item .ico { width: 26px; height: 26px; min-width: 26px; }
+/* gap:0 + text-align:center: sem o gap da expandida nem dependencia
+   exclusiva do flex — icone (ativo incluido) sempre no eixo central.
+   O desalinhamento de 16/12/2026 vinha do JS abrir grupo com
+   display:block inline, derrubando o flex; corrigido no app_core. */
+.app-shell-ux .sidebar.collapsed .nav-item { justify-content: center; gap: 0; text-align: center; margin: 2px 8px; padding: 8px 0; min-height: 0; line-height: 1; }
+.app-shell-ux .sidebar.collapsed .nav-item .ico { width: 26px; height: 26px; min-width: 26px; margin: 0 auto; }
 
 .app-shell-ux .main {
   width: 100%;
