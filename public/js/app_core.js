@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261215001';
+const HTML_CACHE_VERSION = '20261216001';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -740,7 +740,7 @@ function readNavGroupState() {
 function setNavGroupState(cls, open, persist) {
   document.querySelectorAll('.' + cls).forEach(item => {
     if (item.dataset.hiddenByRole === '1') return;
-    item.style.display = open ? 'block' : 'none';
+    item.style.display = open ? '' : 'none';
   });
   const icon = document.getElementById(NAV_GROUPS[cls]);
   if (icon) icon.textContent = open ? 'expand_more' : 'chevron_right';
@@ -762,7 +762,7 @@ window.toggleGroup = function (cls, icn) {
     return;
   }
 
-  items.forEach(item => { item.style.display = nextOpen ? 'block' : 'none'; });
+  items.forEach(item => { item.style.display = nextOpen ? '' : 'none'; });
   const icon = document.getElementById(icn);
   if (icon) icon.textContent = nextOpen ? 'expand_more' : 'chevron_right';
 };
