@@ -3656,11 +3656,14 @@ function renderEstoque() {
     ? DB.estoque.map((e, i) => {
       const saldo = window.calcSaldo(e);
       const s = window.estoqueStatus(e);
+      const minimo = parseFloat(e.min) || 0;
+      const entrada = parseFloat(e.entrada) || 0;
+      const saida = parseFloat(e.saida) || 0;
       return `<tr data-idx="${i}">
-          <td><span class="cod">${e.cod || '—'}</span></td><td>${e.mat}</td><td>${e.unid}</td>
-          <td>${obName(e.obra)}</td><td>${e.min}</td><td>${e.entrada}</td><td>${e.saida}</td>
-          <td><b style="color:${saldo <= e.min ? 'var(--red)' : saldo <= e.min * 1.5 ? 'var(--orange)' : 'var(--green)'}">${saldo}</b></td>
-          <td>${fmt(e.custo)}</td><td>${fmt(saldo * e.custo)}</td>
+          <td><span class="cod">${e.cod || '—'}</span></td><td>${e.mat || '—'}</td><td>${e.unid || '—'}</td>
+          <td>${obName(e.obra)}</td><td>${minimo}</td><td>${entrada}</td><td>${saida}</td>
+          <td><b style="color:${saldo <= minimo ? 'var(--red)' : saldo <= minimo * 1.5 ? 'var(--orange)' : 'var(--green)'}">${saldo}</b></td>
+          <td>${fmt(e.custo)}</td><td>${fmt(saldo * (parseFloat(e.custo) || 0))}</td>
           <td>${statusBadge(s)}</td>
           <td>
             <button class="btn btn-secondary btn-sm" onclick="editEstoque(${i})" title="Editar material" aria-label="Editar material" style="margin-right:8px"><span class="material-symbols-outlined md-16">edit</span> Editar</button>
@@ -3678,7 +3681,7 @@ function renderEstoqueKpis() {
   if (!sumEl) return;
   const today = new Date().toISOString().slice(0, 10);
   const itens = (DB.estoque || []).length;
-  const alertas = (DB.estoque || []).filter(e => window.calcSaldo(e) <= e.min).length;
+  const alertas = (DB.estoque || []).filter(e => window.calcSaldo(e) <= (parseFloat(e.min) || 0)).length;
   const valor = (DB.estoque || []).reduce((acc, e) => acc + (window.calcSaldo(e) * (e.custo || 0)), 0);
   const movsHoje = (DB.movEstoque || []).filter(m => m.data === today).length;
   sumEl.innerHTML = `
@@ -3733,7 +3736,7 @@ function filtrarTabelaEstoque() {
       const idx = row.dataset.idx;
       if (idx !== undefined && DB.estoque[idx]) {
         const e = DB.estoque[idx];
-        matchStatus = window.calcSaldo(e) <= e.min;
+        matchStatus = window.calcSaldo(e) <= (parseFloat(e.min) || 0);
       }
     } else if (_estFiltroStatus === 'zerado') {
       const idx = row.dataset.idx;
@@ -3751,10 +3754,10 @@ window.filtrarTabelaEstoque = filtrarTabelaEstoque;
 function renderMovEstoque() {
   safeSetInner('movest-tbody', DB.movEstoque.length
     ? DB.movEstoque.map((m, i) => `<tr>
-        <td>${fmtDate(m.data)}</td><td><span class="cod">${m.codMat}</span></td><td>${m.mat}</td>
+        <td>${fmtDate(m.data)}</td><td><span class="cod">${m.codMat || '—'}</span></td><td>${m.mat || '—'}</td>
         <td>${obName(m.obra)}</td>
-        <td><span class="badge ${m.tipo === 'Entrada' ? 'badge-green' : m.tipo === 'Saída' ? 'badge-orange' : m.tipo === 'Retorno' ? 'badge-blue' : m.tipo.includes('Entrada') ? 'badge-blue' : 'badge-purple'}">${m.tipo}</span></td>
-        <td>${m.qtd}</td><td>${m.frente || '—'}</td><td>${m.retirado || '—'}</td>
+        <td><span class="badge ${m.tipo === 'Entrada' ? 'badge-green' : m.tipo === 'Saída' ? 'badge-orange' : m.tipo === 'Retorno' ? 'badge-blue' : (m.tipo || '').includes('Entrada') ? 'badge-blue' : 'badge-purple'}">${m.tipo || '—'}</span></td>
+        <td>${parseFloat(m.qtd) || 0}</td><td>${m.frente || '—'}</td><td>${m.retirado || '—'}</td>
         <td>${m.autor || '—'}</td><td>${m.nf || '—'}</td>
         <td>${fmt(m.vunit)}</td><td>${fmt(m.vtotal)}</td><td>${m.obs || '—'}</td>
         <td>
@@ -9531,12 +9534,12 @@ async function editEstoque(idx) {
   await openModal('modal-estoque');
   document.getElementById('es-edit-idx').value = idx;
   const e = DB.estoque[idx];
-  document.getElementById('es-cod').value = e.cod;
-  document.getElementById('es-mat').value = e.mat;
-  document.getElementById('es-unid').value = e.unid;
-  document.getElementById('es-obra').value = e.obra;
-  document.getElementById('es-min').value = e.min;
-  document.getElementById('es-entrada').value = e.entrada;
+  document.getElementById('es-cod').value = e.cod || '';
+  document.getElementById('es-mat').value = e.mat || '';
+  document.getElementById('es-unid').value = e.unid || '';
+  document.getElementById('es-obra').value = e.obra || '';
+  document.getElementById('es-min').value = parseFloat(e.min) || 0;
+  document.getElementById('es-entrada').value = parseFloat(e.entrada) || 0;
   setMoneyInput('es-custo', e.custo);
   document.getElementById('es-obs').value = e.obs || '';
 }
@@ -9560,7 +9563,7 @@ async function saveMovEstoque() {
     // 1. Dar baixa na Origem
     if (e) {
       if (qtd > window.calcSaldo(e)) { toast('Qtd. maior que saldo na Origem!', 'error'); return; }
-      e.saida += qtd;
+      e.saida = (parseFloat(e.saida) || 0) + qtd;
     }
 
     // 2. Localizar/Criar no Destino
@@ -9573,7 +9576,7 @@ async function saveMovEstoque() {
       };
       DB.estoque.push(eDest);
     }
-    eDest.entrada += qtd;
+    eDest.entrada = (parseFloat(eDest.entrada) || 0) + qtd;
 
     // 3. Registrar Movimento de SAÍDA (Origem)
     const dataSaida = {
@@ -9605,8 +9608,8 @@ async function saveMovEstoque() {
   } else {
     // Normal Entrada/Saida/Retorno Logic
     if (e) {
-      if (tipo === 'Entrada' || tipo === 'Retorno') e.entrada += qtd;
-      else { if (qtd > window.calcSaldo(e)) { toast('Qtd. maior que saldo!', 'error'); return; } e.saida += qtd; }
+      if (tipo === 'Entrada' || tipo === 'Retorno') e.entrada = (parseFloat(e.entrada) || 0) + qtd;
+      else { if (qtd > window.calcSaldo(e)) { toast('Qtd. maior que saldo!', 'error'); return; } e.saida = (parseFloat(e.saida) || 0) + qtd; }
     }
     const data = {
       data: document.getElementById('mv-data').value,
