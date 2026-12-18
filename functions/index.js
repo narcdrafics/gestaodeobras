@@ -653,7 +653,11 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         obra: obraMatch,
         descricao: formatarTextoTarefa(dados.tarefa.titulo),
         etapa: melhorEtapa,
-        prioridade: detectarPrioridade(textoEtapa) || catalogo?.prioridade || 'Média'
+        prioridade: detectarPrioridade(textoEtapa) || catalogo?.prioridade || 'Média',
+        // Prazo citado no comando ("amanhã", "até sexta", "20/12") vira
+        // campo; sem citação, a prévia pergunta (PRAZO/SEM PRAZO).
+        hoje: dataHojeBR,
+        textoPrazo: dados._textoOriginal || txt
       };
       const draft = montarDraft({ pedido, user, from, textoOriginal: dados._textoOriginal || txt });
       await db.ref(`tarefas_pendentes/${tenantId}/${chaveRemetente(from)}`).set(draft);

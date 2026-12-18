@@ -181,7 +181,8 @@ const ETAPAS = [
       'piscina', 'churrasqueira', 'área gourmet', 'pergolado',
       'deck', 'deck de madeira', 'iluminação externa',
       'drenagem', 'sistema de drenagem', 'canaleta',
-      'limpeza de obra', 'limpeza final', 'entulho'
+      'limpeza', 'limpeza de obra', 'limpeza final', 'limpeza pós-obra',
+      'faxina', 'entulho'
     ]
   }
 ];
