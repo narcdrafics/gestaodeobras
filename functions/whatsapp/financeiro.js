@@ -21,6 +21,8 @@
  *     avisa isso para o usuário conferir antes de confirmar)
  */
 
+const { removerObraDaDescricao } = require('./obra-texto');
+
 const { chaveRemetente } = require('./tarefas');
 
 function norm(str) {
@@ -523,7 +525,9 @@ function montarDraftFinanceiro({ comando, destino, obra, user, from, textoOrigin
       ? `trab:${destinoFinal.cod}`
       : (destinoFinal.kind === 'empreiteiro' ? `emp:${destinoFinal.nome}` : ''),
     forn: destinoFinal.nome || comando?.nomeDestino || '',
-    descricao: comando?.descricao || 'Lançamento',
+    // Descrição vinda do GPT pode repetir a obra já identificada no fim
+    // (o comando local já remove o trecho antes de montar a descrição).
+    descricao: removerObraDaDescricao(comando?.descricao || '', obra?.nome) || 'Lançamento',
     obra: obra ? String(obra.cod || obra._id || '') : '',
     obraNome: obra ? String(obra.nome || '').trim() : '',
     etapa: comando?.etapa || '',

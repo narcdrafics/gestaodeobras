@@ -22,6 +22,7 @@
 const {
   chaveRemetente,
   atualizarDraftComDescricao,
+  atualizarDraftComPrazo,
   montarPreviewDraft,
   draftExpirado,
   proximoCodigoTarefa,
@@ -86,7 +87,9 @@ async function tratarAcaoPendente({
     // SIM/OK/NÃO sem rascunho seguem o fluxo normal; comandos explícitos
     // recebem uma explicação curta em vez de cair no GPT.
     if (!acao.forte) return false;
-    const msg = acao.acao === 'editar'
+    const msg = acao.acao === 'prazo'
+      ? '❓ Não há tarefa pendente para definir prazo. Peça a tarefa primeiro (ex.: _Timbumba - fazer reboco_).'
+      : acao.acao === 'editar'
       ? '❓ Não há tarefa pendente para editar. Peça a tarefa primeiro (ex.: _Timbumba - fazer reboco_).'
       : acao.acao === 'cancelar'
         ? '❓ Não há tarefa pendente para cancelar.'
@@ -102,6 +105,22 @@ async function tratarAcaoPendente({
       : draft.tipo === 'financeiro'
         ? '❌ Lançamento descartado. Nada foi salvo.'
         : '❌ Tarefa descartada. Nada foi salvo.');
+    return true;
+  }
+
+  if (acao.acao === 'prazo') {
+    if (draft.tipo !== 'tarefa') {
+      await responder(phoneId, '📅 Prazo só vale para tarefa pendente de confirmação.');
+      return true;
+    }
+    const atualizado = atualizarDraftComPrazo(draft, acao.prazoTexto, hoje);
+    if (!atualizado) {
+      await responder(phoneId,
+        '📅 Não entendi o prazo. Envie *PRAZO amanhã*, *PRAZO 20/12*, *PRAZO sexta* ou *SEM PRAZO*.');
+      return true;
+    }
+    await draftRef.set(atualizado);
+    await responder(phoneId, montarPreviewDraft(atualizado));
     return true;
   }
 
@@ -140,7 +159,7 @@ async function tratarAcaoPendente({
         { cod: draft.obra, nome: draft.obraNome }
       );
     } catch (_) { /* sem vínculo: catálogo */ }
-    const atualizado = atualizarDraftComDescricao(draft, acao.novaDescricao, vinculo);
+    const atualizado = atualizarDraftComDescricao(draft, acao.novaDescricao, vinculo, hoje);
     if (!atualizado) {
       await responder(phoneId, '✏️ Envie: EDITAR <nova descrição da tarefa>');
       return true;

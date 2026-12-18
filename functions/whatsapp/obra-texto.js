@@ -40,4 +40,63 @@ function identificarObraNoTexto(texto, listaAtivas) {
   return melhor;
 }
 
-module.exports = { identificarObraNoTexto, normTexto };
+// Remove da descrição o trecho que só nomeia a obra já identificada
+// ("...casa 4 obra timbumba" -> "...casa 4"; "Timbumba - rebocar" ->
+// "rebocar"). Só corta no início (com separador) ou no fim: menção no
+// meio de uma frase com outro sentido ("levar material da Timbumba para
+// a casa 4") fica intacta. Comparação sem acento/caixa, nome completo.
+const PREP_OBRA = new Set(['na', 'no', 'nas', 'nos', 'em', 'da', 'do', 'das', 'dos', 'a', 'ao', 'para', 'pra']);
+const SEPARADOR = /^[-\u2013\u2014:;,]+$/;
+
+function tokenNorm(token) {
+  return normTexto(token).replace(/[^a-z0-9]/g, '');
+}
+
+function removerObraDaDescricao(descricao, nomeObra) {
+  const texto = String(descricao == null ? '' : descricao).trim();
+  const nomeTokens = String(nomeObra == null ? '' : nomeObra)
+    .trim().split(/\s+/).map(tokenNorm).filter(Boolean);
+  if (!texto || !nomeTokens.length) return texto;
+
+  let tokens = texto.split(/\s+/);
+  const casaEm = (inicio) => {
+    const norms = tokens.map(tokenNorm);
+    return nomeTokens.every((t, i) => norms[inicio + i] === t);
+  };
+
+  let mudou = true;
+  while (mudou) {
+    mudou = false;
+    const norms = tokens.map(tokenNorm);
+    // Fim: [preposição] [obra] <nome> | [-] <nome solto>
+    if (tokens.length > nomeTokens.length && casaEm(tokens.length - nomeTokens.length)) {
+      let corte = tokens.length - nomeTokens.length;
+      if (corte > 0 && norms[corte - 1] === 'obra') corte--;
+      if (corte > 0 && PREP_OBRA.has(norms[corte - 1])) corte--;
+      if (corte > 0 && SEPARADOR.test(tokens[corte - 1])) corte--;
+      if (corte > 0) { tokens = tokens.slice(0, corte); mudou = true; continue; }
+    }
+    // Início: [obra] <nome> seguido de separador ("Timbumba - rebocar").
+    const inicio = norms[0] === 'obra' ? 1 : 0;
+    if (tokens.length > inicio + nomeTokens.length && casaEm(inicio)) {
+      const depois = tokens[inicio + nomeTokens.length];
+      const ultimoNome = tokens[inicio + nomeTokens.length - 1];
+      if (SEPARADOR.test(depois)) {
+        tokens = tokens.slice(inicio + nomeTokens.length + 1);
+        mudou = true; continue;
+      }
+      if (/[-\u2013\u2014:;,]$/.test(ultimoNome)) {
+        tokens = tokens.slice(inicio + nomeTokens.length);
+        mudou = true; continue;
+      }
+    }
+  }
+
+  const limpo = tokens.join(' ')
+    .replace(/[\s\-\u2013\u2014:;,.!?]+$/, '')
+    .replace(/^[\s\-\u2013\u2014:;,.!?]+/, '')
+    .trim();
+  return limpo || texto;
+}
+
+module.exports = { identificarObraNoTexto, normTexto, removerObraDaDescricao };

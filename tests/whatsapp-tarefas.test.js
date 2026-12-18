@@ -64,7 +64,9 @@ describe('WhatsApp — prévia e confirmação', () => {
       prioridade: 'Média'
     });
     expect(preview).toContain('Timbumba');
-    expect(preview).toContain('Colocação de pedras na escada casa 5 obra timbumba');
+    // A obra identificada não duplica dentro da descrição (print 18/12/2026).
+    expect(preview).toContain('Colocação de pedras na escada casa 5');
+    expect(preview).not.toContain('casa 5 obra timbumba');
     expect(preview).toContain('Nada foi salvo ainda.');
   });
 
@@ -171,7 +173,9 @@ describe('WhatsApp — rascunho e gravação', () => {
       origem: 'WhatsApp'
     });
     expect(montarMensagemTarefaSalva(tarefa, { nome: 'Timbumba' }))
-      .toMatch(/Tarefa salva.*TF002.*Fazer reboco.*Timbumba/s);
+      .toMatch(/Tarefa salva.*Fazer reboco.*Timbumba/s);
+    // Código interno não vai para o usuário (print 18/12/2026: TF007).
+    expect(montarMensagemTarefaSalva(tarefa, { nome: 'Timbumba' })).not.toContain('TF002');
   });
 });
 
