@@ -2,18 +2,17 @@
 <html lang="pt-BR">
 <head>
 <!-- Consentimento de cookies (LGPD / Consent Mode v2) — antes do GTM -->
-<script src="js/cookie-consent.js?v=40fdad90"></script>
+<script src="js/cookie-consent.js?v=4420adc7"></script>
 <!-- Captura de erros (Sentry); ver docs/captura-erros-sentry.md -->
 <script src="js/error-capture.js?v=10785b69"></script>
 
 <!-- Google Tag Manager -->
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PRDC97BH"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-</script>
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-PRDC97BH');</script>
+<!-- End Google Tag Manager -->
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -145,6 +144,10 @@
     </style>
 </head>
 <body class="light-mode">
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PRDC97BH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
 
     <div class="thank-you-card">
         <div class="success-icon"><span class="material-symbols-outlined" style="font-size:34px;">check</span></div>
@@ -195,16 +198,36 @@
         if (PLANOS_VALIDOS.indexOf(planoParam) === -1) planoParam = '';
         var s1Param = String(params.get('s1') || '').toLowerCase().trim();
         if (PLANOS_VALIDOS.indexOf(s1Param) === -1) s1Param = '';
-        var checkout = null;
-        try {
-          var bruto = localStorage.getItem('obra_last_checkout');
-          if (bruto) {
+        function parseCheckoutSalvo(bruto) {
+          if (!bruto) return null;
+          try {
             var parsed = JSON.parse(bruto);
             if (parsed && (!parsed.ts || (Date.now() - Number(parsed.ts)) < 6 * 60 * 60 * 1000)) {
-              checkout = parsed;
+              return parsed;
             }
-          }
+          } catch (e) { /* registro inválido */ }
+          return null;
+        }
+        var checkout = null;
+        try {
+          checkout = parseCheckoutSalvo(localStorage.getItem('obra_last_checkout'));
         } catch (e) { /* storage opcional */ }
+        if (!checkout) {
+          // O checkout é aberto no subdomínio do tenant; o cookie em
+          // .obrareal.com atravessa para esta origem.
+          try {
+            var prefixoCheckout = 'obra_last_checkout=';
+            var cookiesCheckout = String(document.cookie || '').split(';');
+            for (var ic = 0; ic < cookiesCheckout.length; ic++) {
+              var cookieCheckout = cookiesCheckout[ic].trim();
+              if (cookieCheckout.indexOf(prefixoCheckout) !== 0) continue;
+              var brutoCookie = cookieCheckout.slice(prefixoCheckout.length);
+              try { brutoCookie = decodeURIComponent(brutoCookie); } catch (e2) { /* valor cru */ }
+              checkout = parseCheckoutSalvo(brutoCookie);
+              break;
+            }
+          } catch (e) { /* cookie opcional */ }
+        }
 
         var prodEl = document.getElementById('obrigado-produto');
         var descEl = document.getElementById('obrigado-desc');
@@ -269,15 +292,24 @@
           var vPedido = String(params.get(chavesPedido[i]) || '').trim();
           if (vPedido) { pedidoId = vPedido; break; }
         }
-        // Deduplica o evento de compra em recarregamentos da página.
+        // Deduplica o evento de compra em recarregamentos da página. A
+        // identidade preferida é o código do pedido; sem ele, o timestamp
+        // do checkout registrado ao abrir a Kiwify. localStorage (não só a
+        // sessão da aba) para reload/nova aba não re-dispararem.
         var compraJaContada = false;
-        try {
-          if (checkout && checkout.ts) {
-            var chaveCompra = 'obra_purchase_tracked_' + checkout.ts;
-            compraJaContada = sessionStorage.getItem(chaveCompra) === '1';
-            if (!compraJaContada) sessionStorage.setItem(chaveCompra, '1');
+        var identidadeCompra = pedidoId || (checkout && checkout.ts ? 'checkout_' + checkout.ts : '');
+        if (identidadeCompra) {
+          var chaveCompra = 'obra_purchase_tracked_' + identidadeCompra;
+          try {
+            compraJaContada = localStorage.getItem(chaveCompra) === '1';
+            if (!compraJaContada) localStorage.setItem(chaveCompra, '1');
+          } catch (e) {
+            try {
+              compraJaContada = sessionStorage.getItem(chaveCompra) === '1';
+              if (!compraJaContada) sessionStorage.setItem(chaveCompra, '1');
+            } catch (e2) { /* storage opcional */ }
           }
-        } catch (e) { /* storage opcional */ }
+        }
 
         if (!compraJaContada) {
           var eventoCompra = {

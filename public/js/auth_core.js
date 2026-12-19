@@ -217,6 +217,47 @@ function montarRegistroAceite(email, uid) {
 }
 window.montarRegistroAceite = montarRegistroAceite;
 
+// ================== CONVERSÃO sign_up ==================
+// O evento só conta quando a empresa/tenant foi criada. Criar apenas o
+// usuário no Auth e cancelar o onboarding não é cadastro concluído.
+// Convite e perfil restaurado do passaporte global não passam pelo ramo de
+// auto-onboarding e, portanto, não disparam sign_up aqui.
+function marcarSignUpPendente(method, uid, email) {
+  if (method !== 'email' && method !== 'google') return;
+  window._signUpPendente = {
+    method,
+    uid: uid || null,
+    email: email ? String(email).trim().toLowerCase() : null
+  };
+}
+
+function metodoCadastro(firebaseUser) {
+  const pendente = window._signUpPendente;
+  const email = firebaseUser && firebaseUser.email
+    ? String(firebaseUser.email).trim().toLowerCase()
+    : null;
+  if (pendente && (!pendente.uid || pendente.uid === firebaseUser.uid) &&
+      (!pendente.email || pendente.email === email)) {
+    return pendente.method;
+  }
+  const provedores = (firebaseUser && firebaseUser.providerData) || [];
+  if (provedores.some((p) => p && p.providerId === 'google.com')) return 'google';
+  if (provedores.some((p) => p && p.providerId === 'password')) return 'email';
+  return null;
+}
+
+function registrarSignUpAposEmpresa(firebaseUser) {
+  if (!firebaseUser || !firebaseUser.uid) return false;
+  if (window._signUpEmpresaRegistradaUid === firebaseUser.uid) return false;
+  const method = metodoCadastro(firebaseUser);
+  if (!method) return false;
+  window._signUpEmpresaRegistradaUid = firebaseUser.uid;
+  window._signUpPendente = null;
+  if (typeof obrTrack === 'function') obrTrack('sign_up', { method });
+  return true;
+}
+window.registrarSignUpAposEmpresa = registrarSignUpAposEmpresa;
+
 // ================== GOOGLE LOGIN ==================
 function doGoogleLogin() {
   hideLoginError();
@@ -231,8 +272,8 @@ function doGoogleLogin() {
   firebase.auth().languageCode = 'pt';
 
   firebase.auth().signInWithPopup(provider).then((result) => {
-    if (result.additionalUserInfo && result.additionalUserInfo.isNewUser && typeof obrTrack === 'function') {
-      obrTrack('sign_up', { method: 'google' });
+    if (result.additionalUserInfo && result.additionalUserInfo.isNewUser) {
+      marcarSignUpPendente('google', result.user && result.user.uid, result.user && result.user.email);
     }
     handleAuthSuccess(result.user);
   }).catch((err) => {
@@ -266,14 +307,17 @@ function doEmailSignup() {
   if (pass.length < 6) { showLoginError('A senha deve ter pelo menos 6 caracteres.'); return; }
   if (!exigirAceiteTermos()) return;
   marcarAceiteTermosPendente();
+  marcarSignUpPendente('email', null, email);
 
   firebase.auth().createUserWithEmailAndPassword(email, pass).then((userCredential) => {
-    if (typeof obrTrack === 'function') obrTrack('sign_up', { method: 'email' });
     // Optionally set display name if needed using Profile Update
     userCredential.user.updateProfile({ displayName: name }).finally(() => {
       handleAuthSuccess(userCredential.user, name);
     });
-  }).catch(handleAuthError);
+  }).catch((err) => {
+    window._signUpPendente = null;
+    handleAuthError(err);
+  });
 }
 
 // ================== CENTRAL AUTH HANDLER ==================
@@ -455,6 +499,12 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
         return;
       }
 
+      // A empresa já foi criada pelo onboarding: este é o ponto de conversão.
+      // Se a gravação do perfil falhar depois, o próximo login restaura o
+      // acesso sem duplicar o evento nesta sessão.
+      newTenantSlug = onboarding.slug;
+      registrarSignUpAposEmpresa(firebaseUser);
+
       // Conecta o usuário à empresa recém-criada
       userProfile = {
         uid,
@@ -475,7 +525,6 @@ async function handleAuthSuccess(firebaseUser, fallbackName) {
         showLoginError('Sua empresa foi criada, mas não foi possível concluir o acesso. Entre novamente para finalizar.');
         return;
       }
-      newTenantSlug = onboarding.slug;
       console.log('[AuthTrace] Empresa criada. Slug:', newTenantSlug);
     }
 
