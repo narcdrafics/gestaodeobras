@@ -2,18 +2,17 @@
 <html lang="pt-BR" class="scroll-smooth">
 <head>
 <!-- Consentimento de cookies (LGPD / Consent Mode v2) — antes do GTM -->
-<script src="js/cookie-consent.js?v=40fdad90"></script>
+<script src="js/cookie-consent.js?v=4420adc7"></script>
 <!-- Captura de erros (Sentry); ver docs/captura-erros-sentry.md -->
 <script src="js/error-capture.js?v=10785b69"></script>
 
 <!-- Google Tag Manager -->
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PRDC97BH"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-</script>
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-PRDC97BH');</script>
+<!-- End Google Tag Manager -->
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -36,6 +35,10 @@
   <link rel="stylesheet" href="css/landing.css?v=20261213001">
 </head>
 <body class="bg-paper font-sans text-graphite-900 antialiased selection:bg-safety-500 selection:text-safety-ink">
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PRDC97BH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
 
 <!-- Header Nav -->
 <header id="header" class="sticky top-0 z-40 bg-graphite-900/95 backdrop-blur border-b border-white/5 transition-colors duration-200">
@@ -576,7 +579,7 @@
 <!-- Scripts Core -->
 <script src="js/slug.js?v=b80fc445"></script>
 <script src="js/plan_features.js?v=5a35e2d0"></script>
-<script src="js/plans.js?v=8b8a0d26"></script>
+<script src="js/plans.js?v=5681040d"></script>
 <script>
 (function() {
   var slug = document.getElementById('slug');

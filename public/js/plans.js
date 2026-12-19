@@ -129,6 +129,51 @@
   }
   window.buildKiwifyCheckoutUrl = buildKiwifyCheckoutUrl;
 
+  // Registra o checkout aberto para a página de obrigado identificar a
+  // compra e deduplicar purchase_confirmed em reload. O app mora no
+  // subdomínio do tenant e o retorno cai em obrareal.com (outra origem),
+  // então além do localStorage grava cookie em .obrareal.com.
+  function registrarUltimoCheckout(info, destino) {
+    if (!info || !destino) return null;
+    var hostname = '';
+    var protocol = '';
+    try {
+      hostname = String(window.location && window.location.hostname || '').toLowerCase();
+      protocol = String(window.location && window.location.protocol || '');
+    } catch (e) { /* ambiente sem location */ }
+    var noDominioObraReal = hostname === 'obrareal.com' || hostname.slice(-13) === '.obrareal.com';
+    var record = {
+      plano: info.planoBase,
+      nomePlano: info.nome,
+      preco: info.dados.preco + info.dados.periodo,
+      tenantId: destino,
+      ts: Date.now(),
+      loginUrl: (/^[a-z0-9-]+$/i.test(destino) && noDominioObraReal)
+        ? 'https://' + destino + '.obrareal.com/login'
+        : 'login'
+    };
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem('obra_last_checkout', JSON.stringify(record));
+      }
+    } catch (e) { /* storage opcional */ }
+    try {
+      if (typeof document !== 'undefined' && document && noDominioObraReal) {
+        var partes = [
+          'obra_last_checkout=' + encodeURIComponent(JSON.stringify(record)),
+          'Domain=.obrareal.com',
+          'Path=/',
+          'Max-Age=' + (6 * 60 * 60),
+          'SameSite=Lax'
+        ];
+        if (protocol === 'https:') partes.push('Secure');
+        document.cookie = partes.join('; ');
+      }
+    } catch (e) { /* cookie opcional */ }
+    return record;
+  }
+  window.registrarUltimoCheckout = registrarUltimoCheckout;
+
   /**
    * Abre o checkout do plano escolhido, passando o tenantId como
    * external_reference para o webhook identificar a conta.
@@ -171,6 +216,7 @@
       return;
     }
 
+    registrarUltimoCheckout(info, destino);
     if (opcoes && opcoes.sameTab) {
       window.location.href = checkout.url;
       return;

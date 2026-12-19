@@ -2,8 +2,10 @@
  * ObraReal — consentimento de cookies (LGPD / Google Consent Mode v2).
  *
  * Carregado antes do GTM para que o estado padrão (denied) exista antes de
- * qualquer tag do Google ser avaliada. A escolha do usuário fica em
- * localStorage na chave "obrareal-cookie-consent".
+ * qualquer tag do Google ser avaliada. A escolha do usuário fica em cookie
+ * no domínio .obrareal.com (vale na landing e nos subdomínios de tenant),
+ * com espelho em localStorage na chave "obrareal-cookie-consent" para
+ * migração suave de quem já tinha escolhido antes do cookie compartilhado.
  *
  * UMD simples: no navegador expõe window.ObraCookieConsent e inicializa;
  * em testes/CommonJS exporta a API sem tocar no DOM automaticamente.
@@ -32,6 +34,8 @@
   'use strict';
 
   var STORAGE_KEY = 'obrareal-cookie-consent';
+  var COOKIE_NAME = STORAGE_KEY;
+  var COOKIE_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
   var BANNER_ID = 'obrareal-cookie-banner';
   var STYLE_ID = 'obrareal-cookie-consent-styles';
   var VERSION = 1;
@@ -135,16 +139,7 @@
     return clone(payload);
   }
 
-  function readChoiceRecord() {
-    var storage = getStorage();
-    if (!storage) return null;
-
-    var raw = null;
-    try {
-      raw = storage.getItem(STORAGE_KEY);
-    } catch (error) {
-      return null;
-    }
+  function parseChoiceRecord(raw) {
     if (!raw) return null;
 
     if (raw === 'accepted' || raw === 'denied') {
@@ -172,6 +167,101 @@
     }
   }
 
+  function buildChoiceRecord(choice, updatedAt) {
+    var accepted = choice === 'accepted';
+    return {
+      version: VERSION,
+      choice: choice,
+      analytics: accepted,
+      analytics_storage: accepted ? 'granted' : 'denied',
+      ad_storage: accepted ? 'granted' : 'denied',
+      ad_user_data: accepted ? 'granted' : 'denied',
+      ad_personalization: accepted ? 'granted' : 'denied',
+      updatedAt: updatedAt || new Date().toISOString()
+    };
+  }
+
+  function cookieDomainForHostname(hostname) {
+    var host = String(hostname || '').toLowerCase();
+    return (host === 'obrareal.com' || host.slice(-13) === '.obrareal.com')
+      ? '.obrareal.com'
+      : null;
+  }
+
+  function writeConsentCookie(record) {
+    var doc = getDocument();
+    if (!doc || !record) return false;
+    try {
+      var parts = [
+        COOKIE_NAME + '=' + encodeURIComponent(JSON.stringify(record)),
+        'Path=/',
+        'Max-Age=' + COOKIE_MAX_AGE_SECONDS,
+        'SameSite=Lax'
+      ];
+      var location = root && root.location ? root.location : null;
+      var domain = cookieDomainForHostname(location && location.hostname);
+      if (domain) parts.push('Domain=' + domain);
+      if (location && location.protocol === 'https:') parts.push('Secure');
+      doc.cookie = parts.join('; ');
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function readCookieChoiceRecord() {
+    var doc = getDocument();
+    if (!doc || !doc.cookie) return null;
+    var prefix = COOKIE_NAME + '=';
+    var cookies = String(doc.cookie).split(';');
+    for (var i = 0; i < cookies.length; i += 1) {
+      var cookie = cookies[i].trim();
+      if (cookie.indexOf(prefix) !== 0) continue;
+      var raw = cookie.slice(prefix.length);
+      try { raw = decodeURIComponent(raw); } catch (error) { /* usa o valor cru */ }
+      return parseChoiceRecord(raw);
+    }
+    return null;
+  }
+
+  function syncLocalChoice(record) {
+    var storage = getStorage();
+    if (!storage || !record) return;
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(
+        buildChoiceRecord(record.choice, record.updatedAt)
+      ));
+    } catch (error) {
+      // Modo privado/quota: o cookie compartilhado continua valendo.
+    }
+  }
+
+  function readLocalChoiceRecord() {
+    var storage = getStorage();
+    if (!storage) return null;
+    try {
+      return parseChoiceRecord(storage.getItem(STORAGE_KEY));
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function readChoiceRecord() {
+    // O cookie .obrareal.com é a fonte compartilhada entre origens. Se ele
+    // ainda não existe, migra a escolha antiga do localStorage desta origem
+    // sem mostrar o banner de novo.
+    var cookieRecord = readCookieChoiceRecord();
+    if (cookieRecord) {
+      syncLocalChoice(cookieRecord);
+      return cookieRecord;
+    }
+    var localRecord = readLocalChoiceRecord();
+    if (localRecord) {
+      writeConsentCookie(buildChoiceRecord(localRecord.choice, localRecord.updatedAt));
+    }
+    return localRecord;
+  }
+
   function getStoredChoice() {
     var record = readChoiceRecord();
     return record ? record.choice : null;
@@ -180,27 +270,9 @@
   function saveChoice(choice) {
     if (choice !== 'accepted' && choice !== 'denied') return null;
 
-    var accepted = choice === 'accepted';
-    var record = {
-      version: VERSION,
-      choice: choice,
-      analytics: accepted,
-      analytics_storage: accepted ? 'granted' : 'denied',
-      ad_storage: accepted ? 'granted' : 'denied',
-      ad_user_data: accepted ? 'granted' : 'denied',
-      ad_personalization: accepted ? 'granted' : 'denied',
-      updatedAt: new Date().toISOString()
-    };
-
-    var storage = getStorage();
-    if (storage) {
-      try {
-        storage.setItem(STORAGE_KEY, JSON.stringify(record));
-      } catch (error) {
-        // Modo privado/quota: a escolha ainda vale para a sessão em memória.
-      }
-    }
-
+    var record = buildChoiceRecord(choice);
+    syncLocalChoice(record);
+    writeConsentCookie(record);
     return record;
   }
 
@@ -400,6 +472,9 @@
 
   return {
     STORAGE_KEY: STORAGE_KEY,
+    COOKIE_NAME: COOKIE_NAME,
+    COOKIE_MAX_AGE_SECONDS: COOKIE_MAX_AGE_SECONDS,
+    cookieDomainForHostname: cookieDomainForHostname,
     CONSENT_DEFAULT: CONSENT_DEFAULT,
     CONSENT_GRANTED: CONSENT_GRANTED,
     CONSENT_DENIED: CONSENT_DENIED,

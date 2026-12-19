@@ -32,6 +32,7 @@ describe('consentimento de cookies — Consent Mode', () => {
   beforeEach(() => {
     window.dataLayer = [];
     localStorage.clear();
+    document.cookie = `${consent.COOKIE_NAME}=; Max-Age=0; Path=/`;
     document.body.innerHTML = '';
     const style = document.getElementById('obrareal-cookie-consent-styles');
     if (style) style.remove();
@@ -165,7 +166,8 @@ describe('consentimento de cookies — Consent Mode', () => {
       expect(consentIndex, rel).toBeGreaterThan(-1);
       expect(gtmIndex, rel).toBeGreaterThan(-1);
       expect(consentIndex, rel).toBeLessThan(gtmIndex);
-      expect(html, rel).toContain("window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });");
+      expect(html, rel).toContain("w[l].push({'gtm.start':");
+      expect(html, rel).toContain("})(window,document,'script','dataLayer','GTM-PRDC97BH');");
       expect(html, rel).toContain('data-cookie-preferences');
     }
   });

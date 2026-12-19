@@ -2,18 +2,17 @@
 <html lang="pt-BR">
 <head>
 <!-- Consentimento de cookies (LGPD / Consent Mode v2) — antes do GTM -->
-<script src="js/cookie-consent.js?v=40fdad90"></script>
+<script src="js/cookie-consent.js?v=4420adc7"></script>
 <!-- Captura de erros (Sentry); ver docs/captura-erros-sentry.md -->
 <script src="js/error-capture.js?v=10785b69"></script>
 
 <!-- Google Tag Manager -->
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PRDC97BH"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-</script>
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-PRDC97BH');</script>
+<!-- End Google Tag Manager -->
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -195,6 +194,10 @@
   </script>
 </head>
 <body class="bg-paper font-sans text-graphite-900 antialiased selection:bg-safety-500 selection:text-safety-ink">
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PRDC97BH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
 
 <!-- Firebase App SDK -->
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
@@ -373,10 +376,10 @@
 <!-- Scripts Core de Autenticação, Onboarding de Slug e Regras de Negócio -->
 <script src="js/utils.module.js?v=cbc33041"></script>
 <script src="js/plan_features.js?v=5a35e2d0"></script>
-<script src="js/plans.js?v=8b8a0d26"></script>
+<script src="js/plans.js?v=5681040d"></script>
 <script src="js/slug.js?v=b80fc445"></script>
 <script defer src="js/data_core.js?v=8f61857e"></script>
-<script defer src="js/auth_core.js?v=a13f5e97"></script>
+<script defer src="js/auth_core.js?v=c2092db4"></script>
 <script defer src="js/slug_onboarding.js?v=6a717111"></script>
 <script>
   // CTAs "Testar grátis" abrem o cadastro direto por ?mode=signup (ou login#signup legado).

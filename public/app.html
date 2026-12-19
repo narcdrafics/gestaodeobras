@@ -2,18 +2,17 @@
 <html lang="pt-BR">
 <head>
 <!-- Consentimento de cookies (LGPD / Consent Mode v2) — antes do GTM -->
-<script src="js/cookie-consent.js?v=40fdad90"></script>
+<script src="js/cookie-consent.js?v=4420adc7"></script>
 <!-- Captura de erros (Sentry); ver docs/captura-erros-sentry.md -->
 <script src="js/error-capture.js?v=10785b69"></script>
 
 <!-- Google Tag Manager -->
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PRDC97BH"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-</script>
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-PRDC97BH');</script>
+<!-- End Google Tag Manager -->
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -35,6 +34,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
 <body class="app-shell-ux">
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PRDC97BH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
 <script>
 // Tema do usuario sem flash (pacote 5 da auditoria de UX): aplica a
 // preferencia salva (perfil na sessao ou copia local por uid) antes de
@@ -232,11 +235,11 @@ window.shareScreen = async function() {
 <script src="js/estoque.module.js?v=729fe488"></script>
 
 <script defer src="js/plan_features.js?v=5a35e2d0"></script>
-<script defer src="js/plans.js?v=8b8a0d26"></script>
+<script defer src="js/plans.js?v=5681040d"></script>
 <script defer src="js/pix_logic.js?v=f65f47e6"></script>
 <script defer src="js/pix_ui.js?v=75d5f65c"></script>
 <script defer src="js/data_core.js?v=8f61857e"></script>
-<script defer src="js/auth_core.js?v=a13f5e97"></script>
+<script defer src="js/auth_core.js?v=c2092db4"></script>
     <script defer src="js/app_core.js?v=ca1214ce"></script>
 <script defer src="js/whatsapp_admin.js?v=66af318a"></script>
 <script defer src="js/aprovacoes_ui.js?v=4f86b9e9"></script>
