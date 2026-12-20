@@ -3,9 +3,17 @@
  *
  * Lembrete diário de tarefas atrasadas (pedido do Tony, 16/12/2026):
  * toda manhã às 8h (America/Fortaleza) cada usuário com número vinculado
- * e autoridade de escrita no bot recebe SÓ as tarefas atrasadas do escopo
+ * e autoridade de escrita no bot recebe as tarefas atrasadas do escopo
  * dele, numeradas; responder "CONCLUIR 1" (ou "1, 3") encerra pelo
- * WhatsApp. Sem atrasadas, silêncio.
+ * WhatsApp. Sem nada a lembrar, silêncio.
+ *
+ * Desde 20/12/2026 (decisão do Tony) entram também as abertas SEM prazo
+ * há 3 dias ou mais, pela data de criação (`criacao`): tarefa sem prazo
+ * nunca ficava "atrasada" e o lembrete não enxergava a base real dele
+ * (7 tarefas, todas sem prazo). Atrasadas primeiro, sem prazo depois;
+ * a numeração e o "CONCLUIR n" valem para as duas classes. Tarefa sem
+ * data de criação confiável não entra na classe sem prazo (sem inventar
+ * idade).
  *
  * A lista numerada persiste em `whatsapp_lembrete_tarefas/<tenant>/<fone>`
  * (nó deny-all nas rules, só o servidor lê/grava) com validade de 24h —
@@ -35,6 +43,7 @@ const { nomeObraDeRegistro, normCmd } = require('./comandos');
 const { formatarTextoTarefa } = require('./texto-tarefa');
 
 const LIMITE_LEMBRETE = 15;
+const DIAS_SEM_PRAZO_LEMBRETE = 3;
 const VALIDADE_LISTA_MS = 24 * 60 * 60 * 1000;
 const JANELA_META_MS = 24 * 60 * 60 * 1000;
 const TEMPLATE_PADRAO = 'lembrete_tarefas_atrasadas';
@@ -60,11 +69,52 @@ function prazoValido(prazo) {
   return /^\d{4}-\d{2}-\d{2}/.test(String(prazo || ''));
 }
 
+function diasEntre(de, ate) {
+  const iso = (v) => (typeof v === 'number' && Number.isFinite(v)
+    ? new Date(v).toISOString()
+    : String(v || ''));
+  const a = Date.parse(`${iso(de).slice(0, 10)}T00:00:00Z`);
+  const b = Date.parse(`${iso(ate).slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return Math.round((b - a) / 86400000);
+}
+
 function diasAtraso(prazo, hoje) {
-  const a = Date.parse(`${String(prazo).slice(0, 10)}T00:00:00Z`);
-  const b = Date.parse(`${String(hoje).slice(0, 10)}T00:00:00Z`);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
-  return Math.max(0, Math.round((b - a) / 86400000));
+  const dias = diasEntre(prazo, hoje);
+  return dias === null ? 0 : Math.max(0, dias);
+}
+
+/** Idade em dias pela criação registrada; null sem data confiável. */
+function idadeDias(tarefa, hoje) {
+  return diasEntre(tarefa?.criacao || tarefa?.criadoEm, hoje);
+}
+
+/**
+ * Classe da tarefa no lembrete: 'atrasada' (prazo vencido),
+ * 'sem-prazo' (sem prazo válido e aberta há 3+ dias) ou null (fora).
+ */
+function classeLembrete(tarefa, hoje) {
+  if (!tarefa) return null;
+  if (prazoValido(tarefa.prazo)) {
+    return String(tarefa.prazo).slice(0, 10) < String(hoje).slice(0, 10)
+      ? 'atrasada'
+      : null;
+  }
+  const idade = idadeDias(tarefa, hoje);
+  return idade !== null && idade >= DIAS_SEM_PRAZO_LEMBRETE ? 'sem-prazo' : null;
+}
+
+/** Atrasadas primeiro (prazo mais antigo), depois sem prazo (criação mais antiga). */
+function ordenarParaLembrete(tarefas, hoje) {
+  const ordem = { atrasada: 0, 'sem-prazo': 1 };
+  return [...tarefas].sort((a, b) => {
+    const ca = classeLembrete(a, hoje);
+    const cb = classeLembrete(b, hoje);
+    if (ordem[ca] !== ordem[cb]) return (ordem[ca] ?? 2) - (ordem[cb] ?? 2);
+    const da = ca === 'atrasada' ? String(a.prazo) : String(a.criacao || a.criadoEm || '');
+    const db = cb === 'atrasada' ? String(b.prazo) : String(b.criacao || b.criadoEm || '');
+    return da.localeCompare(db);
+  });
 }
 
 function formatarPrazo(prazo) {
@@ -73,11 +123,11 @@ function formatarPrazo(prazo) {
 }
 
 /**
- * Tarefas atrasadas do escopo: prazo vencido (antes de hoje), status
- * diferente de Concluída, obra dentro do escopo de quem recebe.
- * Ordenadas pelo prazo mais antigo primeiro.
+ * Tarefas do lembrete no escopo: atrasadas (prazo vencido) e abertas
+ * sem prazo há 3+ dias, status diferente de Concluída, obra dentro do
+ * escopo de quem recebe. Ordenadas atrasadas -> sem prazo.
  */
-function selecionarAtrasadas(tarefas, obras, user, hoje) {
+function selecionarParaLembrete(tarefas, obras, user, hoje) {
   const listaObras = listaDe(obras).filter(Boolean);
   const noEscopo = obrasNoEscopo(listaObras, user);
   const escopoTotal = noEscopo.length === listaObras.length;
@@ -87,16 +137,20 @@ function selecionarAtrasadas(tarefas, obras, user, hoje) {
     if (o._id) refsEscopo.add(String(o._id));
     if (o.nome) refsEscopo.add(normCmd(o.nome));
   }
-  return listaDe(tarefas)
+  const selecionadas = listaDe(tarefas)
     .filter(t => t
       && normCmd(t.status) !== 'concluida'
       && String(t.desc || t.titulo || '').trim()
-      && prazoValido(t.prazo)
-      && String(t.prazo).slice(0, 10) < String(hoje).slice(0, 10)
+      && classeLembrete(t, hoje) !== null
       && (escopoTotal
         || refsEscopo.has(String(t.obra || ''))
-        || refsEscopo.has(normCmd(t.obra))))
-    .sort((a, b) => String(a.prazo).localeCompare(String(b.prazo)));
+        || refsEscopo.has(normCmd(t.obra))));
+  return ordenarParaLembrete(selecionadas, hoje);
+}
+
+/** Nome antigo mantido para compatibilidade; seleção é a do lembrete. */
+function selecionarAtrasadas(tarefas, obras, user, hoje) {
+  return selecionarParaLembrete(tarefas, obras, user, hoje);
 }
 
 /** Itens numerados que serão persistidos (número -> tarefa). */
@@ -109,22 +163,52 @@ function itensNumerados(tarefas, limite = LIMITE_LEMBRETE) {
   }));
 }
 
-/** Mensagem das 8h. Devolve null sem atrasadas (silêncio). */
-function montarMensagemLembrete(atrasadas, obras, hoje) {
-  if (!atrasadas || atrasadas.length === 0) return null;
-  const exibidas = atrasadas.slice(0, LIMITE_LEMBRETE);
-  const linhas = exibidas.map((t, i) => {
-    const nomeObra = nomeObraDeRegistro(t.obra, obras);
-    const dias = diasAtraso(t.prazo, hoje);
-    const detalhe = [
-      nomeObra,
-      `prazo ${formatarPrazo(t.prazo)}`,
-      dias === 1 ? '1 dia de atraso' : `${dias} dias de atraso`
-    ].filter(Boolean).join(' · ');
-    return `${i + 1}) ${formatarTextoTarefa(t.desc || t.titulo)} (${detalhe})`;
+/** Linha numerada de uma tarefa do lembrete, com o rótulo da classe. */
+function linhaLembrete(tarefa, indice, obras, hoje) {
+  const nomeObra = nomeObraDeRegistro(tarefa.obra, obras);
+  let rotulo;
+  if (classeLembrete(tarefa, hoje) === 'atrasada') {
+    const dias = diasAtraso(tarefa.prazo, hoje);
+    rotulo = `prazo ${formatarPrazo(tarefa.prazo)} · ` +
+      (dias === 1 ? '1 dia de atraso' : `${dias} dias de atraso`);
+  } else {
+    const idade = idadeDias(tarefa, hoje) || 0;
+    rotulo = idade === 1 ? 'sem prazo há 1 dia' : `sem prazo há ${idade} dias`;
+  }
+  const detalhe = [nomeObra, rotulo].filter(Boolean).join(' · ');
+  return `${indice + 1}) ${formatarTextoTarefa(tarefa.desc || tarefa.titulo)} (${detalhe})`;
+}
+
+function prepararLembrete(tarefas, hoje) {
+  const validas = (tarefas || []).filter(t => classeLembrete(t, hoje) !== null);
+  return ordenarParaLembrete(validas, hoje);
+}
+
+/** Mensagem das 8h. Devolve null sem nada a lembrar (silêncio). */
+function montarMensagemLembrete(tarefas, obras, hoje) {
+  const ordenadas = prepararLembrete(tarefas, hoje);
+  if (ordenadas.length === 0) return null;
+  const exibidas = ordenadas.slice(0, LIMITE_LEMBRETE);
+  const classes = new Set(ordenadas.map(t => classeLembrete(t, hoje)));
+  const classesExibidas = new Set(exibidas.map(t => classeLembrete(t, hoje)));
+  const titulo = classes.size > 1
+    ? `⏰ *Tarefas para encerrar (${ordenadas.length})*`
+    : classes.has('sem-prazo')
+      ? `⏰ *Tarefas sem prazo há ${DIAS_SEM_PRAZO_LEMBRETE}+ dias (${ordenadas.length})*`
+      : `⏰ *Tarefas atrasadas (${ordenadas.length})*`;
+  const linhas = [];
+  let classeAnterior = null;
+  exibidas.forEach((t, i) => {
+    const classe = classeLembrete(t, hoje);
+    if (classesExibidas.size > 1 && classe !== classeAnterior) {
+      if (linhas.length > 0) linhas.push('');
+      linhas.push(classe === 'atrasada' ? '*Atrasadas:*' : `*Sem prazo há ${DIAS_SEM_PRAZO_LEMBRETE}+ dias:*`);
+    }
+    classeAnterior = classe;
+    linhas.push(linhaLembrete(t, i, obras, hoje));
   });
-  const resto = atrasadas.length - exibidas.length;
-  return `⏰ *Tarefas atrasadas (${atrasadas.length})*\n\n${linhas.join('\n')}` +
+  const resto = ordenadas.length - exibidas.length;
+  return `${titulo}\n\n${linhas.join('\n')}` +
     (resto > 0 ? `\n…e mais ${resto}. Veja todas no app.` : '') +
     '\n\nPara encerrar, responda *CONCLUIR* + número (ex.: CONCLUIR 1 ou CONCLUIR 1, 3).';
 }
@@ -133,24 +217,30 @@ function montarMensagemLembrete(atrasadas, obras, hoje) {
  * Parâmetro {{1}} do template aprovado: SÓ a lista, achatada numa linha.
  * A Graph API recusa parâmetro com quebra de linha, tab ou espaços
  * múltiplos; título e instrução de encerramento vivem no corpo aprovado
- * do template, não no parâmetro. Teto de caracteres para o corpo total
- * caber no limite do template; o excedente vira aviso de resto.
+ * do template, não no parâmetro. O corpo fixo diz "Tarefas atrasadas",
+ * então o parâmetro carrega os rótulos de grupo quando há sem prazo —
+ * sem quebrar o template aprovado. Teto de caracteres para o corpo
+ * total caber no limite do template; o excedente vira aviso de resto.
  */
 const LIMITE_PARAMETRO_TEMPLATE = 850;
-function montarParametroTemplate(atrasadas, obras, hoje) {
-  if (!atrasadas || atrasadas.length === 0) return null;
-  const exibidas = atrasadas.slice(0, LIMITE_LEMBRETE);
+function montarParametroTemplate(tarefas, obras, hoje) {
+  const ordenadas = prepararLembrete(tarefas, hoje);
+  if (ordenadas.length === 0) return null;
+  const exibidas = ordenadas.slice(0, LIMITE_LEMBRETE);
+  const classes = new Set(ordenadas.map(t => classeLembrete(t, hoje)));
+  let classeAnterior = null;
   const itens = exibidas.map((t, i) => {
-    const nomeObra = nomeObraDeRegistro(t.obra, obras);
-    const dias = diasAtraso(t.prazo, hoje);
-    const detalhe = [
-      nomeObra,
-      `prazo ${formatarPrazo(t.prazo)}`,
-      dias === 1 ? '1 dia de atraso' : `${dias} dias de atraso`
-    ].filter(Boolean).join(' · ');
-    return `${i + 1}) ${formatarTextoTarefa(t.desc || t.titulo)} (${detalhe})`;
+    const classe = classeLembrete(t, hoje);
+    let prefixo = '';
+    if (classe !== classeAnterior && !(classes.size === 1 && classe === 'atrasada')) {
+      prefixo = classe === 'atrasada'
+        ? 'Atrasadas: '
+        : `Sem prazo há ${DIAS_SEM_PRAZO_LEMBRETE}+ dias: `;
+    }
+    classeAnterior = classe;
+    return prefixo + linhaLembrete(t, i, obras, hoje);
   });
-  let resto = atrasadas.length - exibidas.length;
+  let resto = ordenadas.length - exibidas.length;
   let parametro = itens.join(' · ');
   while (parametro.length > LIMITE_PARAMETRO_TEMPLATE && itens.length > 1) {
     itens.pop();
@@ -270,7 +360,7 @@ async function concluirPorNumeros({
 /**
  * Job das 8h: para cada tenant ativo com o módulo, cada usuário vinculado
  * (users/<email>.telefone|whatsappId) com papel de escrita recebe as
- * atrasadas do escopo dele. Sem atrasadas, silêncio.
+ * atrasadas e sem prazo há 3+ dias do escopo dele. Sem nada, silêncio.
  * `responder(para, msg, { tipo, templateName })` é o envio da Graph API.
  */
 async function enviarLembretesTarefasAtrasadas({
@@ -314,11 +404,11 @@ async function enviarLembretesTarefasAtrasadas({
     for (const { user, telefone } of destinatarios) {
       if (jaEnviados.has(telefone)) continue;
       jaEnviados.add(telefone);
-      const atrasadas = selecionarAtrasadas(tarefas, obras, user, hoje);
-      const msg = montarMensagemLembrete(atrasadas, obras, hoje);
+      const selecionadas = selecionarParaLembrete(tarefas, obras, user, hoje);
+      const msg = montarMensagemLembrete(selecionadas, obras, hoje);
       if (!msg) { resumo.silencios++; continue; }
 
-      await gravarListaNumerada({ db, tenantId, from: telefone, tarefas: atrasadas, agora });
+      await gravarListaNumerada({ db, tenantId, from: telefone, tarefas: selecionadas, agora });
 
       // Janela de 24h: sem mensagem recebida registrada ou última há mais
       // de 24h, proativo só via template aprovado.
@@ -332,7 +422,7 @@ async function enviarLembretesTarefasAtrasadas({
 
       await responder(
         telefone,
-        foraJanela ? montarParametroTemplate(atrasadas, obras, hoje) : msg,
+        foraJanela ? montarParametroTemplate(selecionadas, obras, hoje) : msg,
         { tipo: foraJanela ? 'template' : 'text', templateName }
       );
       resumo.enviados++;
@@ -344,10 +434,13 @@ async function enviarLembretesTarefasAtrasadas({
 
 module.exports = {
   LIMITE_LEMBRETE,
+  DIAS_SEM_PRAZO_LEMBRETE,
   VALIDADE_LISTA_MS,
   TEMPLATE_PADRAO,
   caminhoLista,
   selecionarAtrasadas,
+  selecionarParaLembrete,
+  classeLembrete,
   itensNumerados,
   montarMensagemLembrete,
   montarParametroTemplate,
