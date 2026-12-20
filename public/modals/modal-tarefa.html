@@ -2,11 +2,11 @@
 <div class="modal-header"><span class="modal-title"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">task</span>Nova Tarefa</span><button class="modal-close" onclick="closeModal('modal-tarefa')" aria-label="Fechar"><span class="material-symbols-outlined md-18">close</span></button></div>
 <div class="form-grid">
   <div class="form-group"><label class="form-label">Cód.</label><input class="form-control" id="tf-cod" placeholder="TF001" readonly></div>
-  <div class="form-group"><label class="form-label">Obra *</label><select class="form-control" id="tf-obra"></select></div>
+  <div class="form-group"><label class="form-label">Obra *</label><select class="form-control" id="tf-obra" onchange="popularResponsaveisTarefa()"></select></div>
   <div class="form-group"><label class="form-label">Etapa</label><input class="form-control" id="tf-etapa" placeholder="Alvenaria"></div>
   <div class="form-group"><label class="form-label">Frente Serviço</label><input class="form-control" id="tf-frente" placeholder="Alvenaria ext."></div>
   <div class="form-group form-full"><label class="form-label">Descrição *</label><input class="form-control" id="tf-desc" oninput="renderTarefaPhotoPreview()" placeholder="Usada como legenda das fotos"></div>
-  <div class="form-group"><label class="form-label">Responsável</label><input class="form-control" id="tf-resp" placeholder="Equipe Pedreiros"></div>
+  <div class="form-group"><label class="form-label">Responsável</label><input class="form-control" id="tf-resp" list="tf-resp-list" placeholder="Equipe Pedreiros"><datalist id="tf-resp-list"></datalist></div>
   <div class="form-group"><label class="form-label">Prioridade</label>
     <select class="form-control" id="tf-prior"><option>Alta</option><option>Média</option><option>Baixa</option></select></div>
   <div class="form-group"><label class="form-label">Status</label>
