@@ -45,6 +45,7 @@ jobs:
         run: |
           set -o pipefail
           npx --yes firebase-tools@15 deploy --only functions --project controle-obras-c889d --non-interactive 2>&1 | tee "/deploy.log" || {
-            grep -iE "error|permission|denied|403" "/deploy.log" | head -5 | while IFS= read -r line; do echo "::error::"; done
+            tail -20 "/deploy.log" | tr "
+" "|" | cut -c1-900 | sed "s/^/::error::/"
             exit 1
           }
