@@ -45,6 +45,8 @@ jobs:
           echo "::notice::estrutura do secret: bytes=$(wc -c < "$RUNNER_TEMP/firebase-sa.json")"
           jq -rc 'if type=="object" then keys else type end' "$RUNNER_TEMP/firebase-sa.json" > "$RUNNER_TEMP/keys.txt" 2>/dev/null || echo JSON-INVALIDO > "$RUNNER_TEMP/keys.txt"
           echo "::notice::campos do secret: $(cat "$RUNNER_TEMP/keys.txt")"
+          F="$RUNNER_TEMP/firebase-sa.json"
+          echo "::notice::formato: linhas=$(wc -l < "$F") comeca_chave=$([ "$(head -c1 "$F")" = "{" ] && echo sim || echo nao) termina_chave=$([ "$(tail -c1 "$F")" = "}" ] && echo sim || echo nao) tem_client_email=$(grep -qc client_email "$F" && echo sim || echo nao) tem_private_key=$(grep -qc "BEGIN PRIVATE KEY" "$F" && echo sim || echo nao) tem_type_service=$(grep -qc service_account "$F" && echo sim || echo nao)"
       - name: Deploy functions
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
