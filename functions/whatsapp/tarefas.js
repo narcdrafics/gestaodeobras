@@ -34,7 +34,7 @@ function limparDescricao(texto) {
 }
 
 // ==================== PRAZO ====================
-// Tarefa sem prazo nunca entra no lembrete de atrasadas, então a prévia
+// Tarefa sem prazo só entra no lembrete depois de 3 dias aberta, então a prévia
 // pergunta o prazo antes de salvar. O parser é pequeno de propósito:
 // hoje/amanhã/depois de amanhã, dia da semana e dd/mm[/aaaa] — no texto
 // original ("rebocar amanhã", "até sexta") ou na resposta PRAZO <...>/SEM
@@ -194,7 +194,7 @@ function montarPreviewTarefa(pedido = {}) {
   } else if (prazoDefinido) {
     linhas.push('📅 *Prazo:* sem prazo');
   } else {
-    linhas.push('📅 *Prazo:* não informado — sem prazo ela não entra no lembrete de atrasadas');
+    linhas.push('📅 *Prazo:* não informado — sem prazo ela só entra no lembrete depois de 3 dias aberta');
   }
 
   linhas.push(

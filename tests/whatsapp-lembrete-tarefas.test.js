@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   selecionarAtrasadas,
+  selecionarParaLembrete,
   montarMensagemLembrete,
   montarParametroTemplate,
   detectarComandoConcluir,
@@ -258,5 +259,95 @@ describe('lembrete — fiação', () => {
   it('template: components dentro do objeto template (formato da Graph API)', () => {
     const trecho = indexSrc.slice(indexSrc.indexOf("tipo === 'template'"), indexSrc.indexOf("tipo === 'template'") + 500);
     expect(trecho).toMatch(/template:\s*\{[\s\S]*?components/);
+  });
+});
+
+describe('lembrete — sem prazo há 3+ dias (decisão 20/12/2026)', () => {
+  const MISTAS = [
+    { cod: 'TF201', obra: 'OB001', desc: 'Sem prazo nova', status: 'Pendente', prazo: '', criacao: '2026-12-14' },
+    { cod: 'TF202', obra: 'OB001', desc: 'Limpeza portirary casa 4', status: 'Pendente', prazo: '', criacao: '2026-12-13' },
+    { cod: 'TF203', obra: 'OB001', desc: 'Sem prazo antiga', status: 'Em andamento', prazo: '', criacao: '2026-12-11' },
+    { cod: 'TF204', obra: 'OB001', desc: 'Sem prazo concluída', status: 'Concluída', prazo: '', criacao: '2026-12-01' },
+    { cod: 'TF205', obra: 'OB001', desc: 'Sem prazo sem criação', status: 'Pendente', prazo: '' },
+    { cod: 'TF206', obra: 'OB002', desc: 'Pintar fachada', status: 'Pendente', prazo: '2026-12-15', criacao: '2026-12-01' },
+    { cod: 'TF207', obra: 'OB001', desc: 'Rebocar parede casa 5', status: 'Pendente', prazo: '2026-12-10', criacao: '2026-12-01' },
+    { cod: 'TF208', obra: 'OB001', desc: 'Atrasada concluída', status: 'Concluída', prazo: '2026-12-01', criacao: '2026-11-01' }
+  ];
+
+  it('2 dias fora, 3 dias dentro; concluída fora nas duas classes; sem criação fora', () => {
+    const lista = selecionarParaLembrete(MISTAS, OBRAS, { role: 'admin' }, HOJE);
+    expect(lista.map(t => t.cod)).toEqual(['TF207', 'TF206', 'TF203', 'TF202']);
+  });
+
+  it('ordenação: atrasadas (prazo mais antigo) antes das sem prazo (criação mais antiga)', () => {
+    const embaralhadas = [MISTAS[1], MISTAS[5], MISTAS[2], MISTAS[6]];
+    const lista = selecionarParaLembrete(embaralhadas, OBRAS, { role: 'admin' }, HOJE);
+    expect(lista.map(t => t.cod)).toEqual(['TF207', 'TF206', 'TF203', 'TF202']);
+  });
+
+  it('mensagem com as duas classes separa grupos e rotula a idade', () => {
+    const msg = montarMensagemLembrete(
+      selecionarParaLembrete(MISTAS, OBRAS, { role: 'admin' }, HOJE), OBRAS, HOJE);
+    expect(msg).toContain('Tarefas para encerrar (4)');
+    expect(msg).toContain('*Atrasadas:*');
+    expect(msg).toContain('1) Rebocar parede casa 5 (Timbumba · prazo 10/12 · 6 dias de atraso)');
+    expect(msg).toContain('*Sem prazo há 3+ dias:*');
+    expect(msg).toContain('3) Sem prazo antiga (Timbumba · sem prazo há 5 dias)');
+    expect(msg).toContain('4) Limpeza portirary casa 4 (Timbumba · sem prazo há 3 dias)');
+    expect(msg).toContain('CONCLUIR');
+  });
+
+  it('só sem prazo: título não chama de atrasadas', () => {
+    const lista = selecionarParaLembrete([MISTAS[2]], OBRAS, { role: 'admin' }, HOJE);
+    const msg = montarMensagemLembrete(lista, OBRAS, HOJE);
+    expect(msg).toContain('Tarefas sem prazo há 3+ dias (1)');
+    expect(msg).not.toContain('Tarefas atrasadas');
+  });
+
+  it('parâmetro do template carrega os rótulos, uma linha só e dentro do teto', () => {
+    const parametro = montarParametroTemplate(
+      selecionarParaLembrete(MISTAS, OBRAS, { role: 'admin' }, HOJE), OBRAS, HOJE);
+    expect(parametro).toContain('Atrasadas: 1) Rebocar parede casa 5');
+    expect(parametro).toContain('Sem prazo há 3+ dias: 3) Sem prazo antiga (Timbumba · sem prazo há 5 dias)');
+    expect(parametro).not.toMatch(/[\n\t]/);
+    expect(parametro).not.toMatch(/ {2,}/);
+
+    const muitas = Array.from({ length: 20 }, (_, i) => ({
+      cod: `TF3${i}`, obra: 'OB001',
+      desc: `Tarefa sem prazo numero ${i} com descricao bem comprida para estourar o teto`,
+      status: 'Pendente', prazo: '', criacao: '2026-12-01'
+    }));
+    const cheio = montarParametroTemplate(muitas, OBRAS, HOJE);
+    expect(cheio).toContain('Sem prazo há 3+ dias: 1)');
+    expect(cheio).not.toMatch(/[\n\t]/);
+    expect(cheio).not.toMatch(/ {2,}/);
+    expect(cheio.length).toBeLessThanOrEqual(900);
+    expect(cheio).toContain('…e mais');
+  });
+
+  it('CONCLUIR n fecha tarefa sem prazo da lista numerada', async () => {
+    const db = fakeDb({
+      tenants: { t1: { tarefas: JSON.parse(JSON.stringify(MISTAS)), obras: OBRAS } },
+      whatsapp_lembrete_tarefas: {
+        t1: {
+          '98999990000': {
+            itens: [
+              { n: 1, cod: 'TF207', obra: 'OB001', desc: 'Rebocar parede casa 5' },
+              { n: 2, cod: 'TF203', obra: 'OB001', desc: 'Sem prazo antiga' }
+            ],
+            enviadaEm: 1000,
+            expiraEm: 1000 + 24 * 3600 * 1000
+          }
+        }
+      }
+    });
+    const msg = await concluirPorNumeros({
+      db, tenantId: 't1', from: '98999990000', user: { nome: 'Tony', role: 'admin' },
+      numeros: [2], hoje: HOJE, agora: 2000, podeRegistrarEscrita: async () => ({ ok: true })
+    });
+    expect(msg).toContain('2) Sem prazo antiga');
+    const t = db.store.tenants.t1.tarefas.find(x => x.cod === 'TF203');
+    expect(t.status).toBe('Concluída');
+    expect(t.concluidaVia).toBe('WhatsApp');
   });
 });
