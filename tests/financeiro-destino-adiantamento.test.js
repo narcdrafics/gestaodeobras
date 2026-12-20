@@ -50,7 +50,7 @@ describe('financeiro — destino do valor persiste', () => {
     const edit = trecho(appSrc, 'async function editFinanceiro(', 'function calcFinDiff(');
     const bloco = edit.length > 200 ? edit
       : appSrc.slice(appSrc.indexOf('async function editFinanceiro('), appSrc.indexOf('async function editFinanceiro(') + 6000);
-    expect(bloco).toContain('popularDestinoFinanceiro()');
+    expect(bloco).toContain('popularDestinoFinanceiro(desejado)');
     expect(bloco).toContain("let desejado = f.destino || '';");
     expect(bloco).toContain("'trab:' + t.cod");
   });

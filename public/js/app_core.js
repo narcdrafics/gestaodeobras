@@ -1936,31 +1936,67 @@ function finEntradaPaga(f) {
   return !!f && (f.status === 'Pago' || f.status === 'Parcial' || f.pgtoStatus === 'Pago');
 }
 
-function popularDestinoFinanceiro() {
+function popularDestinoFinanceiro(incluirValor) {
   const sel = document.getElementById('fn-destino');
   if (!sel) return;
   const atual = sel.value;
   const esc = window.escHtml || ((v) => String(v == null ? '' : v));
-  const trab = (DB.trabalhadores || []).filter(t => t && normNome(t.status) !== 'inativo');
+  // Destino é da obra do lançamento: trabalhador vinculado à obra e
+  // empreiteiro do orçamento daquela obra — nunca o cadastro inteiro.
+  const obra = document.getElementById('fn-obra')?.value || '';
+  const trab = trabalhadoresDaObraTela(obra).filter(t => t &&
+    normNome(t.status) !== 'inativo' &&
+    (typeof trabNoEscopoAtual !== 'function' || trabNoEscopoAtual(t)) &&
+    (!obra || !window.trabNaObra || window.trabNaObra(t, obra)));
   const nomesTrab = new Set(trab.map(t => normNome(t.nome)));
   const empreiteiros = [...new Set((DB.orcamento || [])
+    .filter(o => !obra || (o && o.obra === obra))
     .map(o => String(o && o.empreiteiro || '').trim())
     .filter(nome => nome && !nomesTrab.has(normNome(nome))))];
   let html = '<option value="">— Avulso (sem vínculo) —</option>';
   if (trab.length) {
-    html += '<optgroup label="Trabalhadores">' + trab.map(t =>
+    html += '<optgroup label="Trabalhadores da obra">' + trab.map(t =>
       `<option value="trab:${esc(t.cod)}">${esc(t.nome)}${t.funcao ? ' — ' + esc(t.funcao) : ''}</option>`
     ).join('') + '</optgroup>';
   }
   if (empreiteiros.length) {
-    html += '<optgroup label="Empreiteiros do orçamento">' + empreiteiros.map(nome =>
+    html += '<optgroup label="Empreiteiros do orçamento da obra">' + empreiteiros.map(nome =>
       `<option value="emp:${esc(nome)}">${esc(nome)}</option>`
     ).join('') + '</optgroup>';
   }
+  // Edição de lançamento legado cujo destino não está mais vinculado à
+  // obra: mantém a opção para não apagar o vínculo em silêncio ao salvar.
+  const manter = incluirValor || '';
+  if (manter && !html.includes(`value="${esc(manter)}"`)) {
+    const rotulo = manter.startsWith('trab:')
+      ? ((DB.trabalhadores || []).find(t => String(t.cod) === manter.slice(5)) || {}).nome || manter.slice(5)
+      : manter.replace(/^emp:/, '');
+    html += `<option value="${esc(manter)}">${esc(rotulo)} (vínculo atual)</option>`;
+  }
   sel.innerHTML = html;
-  if (atual && [...sel.options].some(o => o.value === atual)) sel.value = atual;
+  // Seleção que não pertence à obra nova é limpa (volta para avulso).
+  sel.value = atual && [...sel.options].some(o => o.value === atual) ? atual : '';
 }
 window.popularDestinoFinanceiro = popularDestinoFinanceiro;
+
+// Trocar a obra do lançamento recarrega destino e etapas daquela obra.
+function onFinObraChange() {
+  popularDestinoFinanceiro();
+  popularEtapasFinanceiro();
+}
+window.onFinObraChange = onFinObraChange;
+
+function popularEtapasFinanceiro() {
+  const dl = document.getElementById('fn-etapas-list');
+  if (!dl) return;
+  const obra = document.getElementById('fn-obra')?.value || '';
+  const etapas = [...new Set((DB.orcamento || [])
+    .filter(o => o && (!obra || o.obra === obra))
+    .map(o => o.etapa).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const esc = window.escHtml || ((v) => String(v == null ? '' : v));
+  dl.innerHTML = etapas.map(e => `<option value="${esc(e)}">`).join('');
+}
+window.popularEtapasFinanceiro = popularEtapasFinanceiro;
 
 function onFinDestinoChange() {
   const sel = document.getElementById('fn-destino');
@@ -1975,6 +2011,71 @@ function onFinDestinoChange() {
   }
 }
 window.onFinDestinoChange = onFinDestinoChange;
+
+// Sugestões de etapa do orçamento: só etapas já usadas na obra selecionada.
+function popularEtapasOrcamento() {
+  const dl = document.getElementById('oc-etapas-list');
+  if (!dl) return;
+  const obra = document.getElementById('oc-obra')?.value || '';
+  const etapas = [...new Set((DB.orcamento || [])
+    .filter(o => o && (!obra || o.obra === obra))
+    .map(o => o.etapa).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const esc = window.escHtml || ((v) => String(v == null ? '' : v));
+  dl.innerHTML = etapas.map(e => `<option value="${esc(e)}">`).join('');
+}
+window.popularEtapasOrcamento = popularEtapasOrcamento;
+
+// Sugestões de etapa da compra: etapas do orçamento da obra selecionada.
+function popularEtapasCompra() {
+  const dl = document.getElementById('cp-etapas-list');
+  if (!dl) return;
+  const obra = document.getElementById('cp-obra')?.value || '';
+  const etapas = [...new Set((DB.orcamento || [])
+    .filter(o => o && (!obra || o.obra === obra))
+    .map(o => o.etapa).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const esc = window.escHtml || ((v) => String(v == null ? '' : v));
+  dl.innerHTML = etapas.map(e => `<option value="${esc(e)}">`).join('');
+}
+window.popularEtapasCompra = popularEtapasCompra;
+
+// Responsável da tarefa: sugestões de trabalhadores/equipes da obra.
+function popularResponsaveisTarefa() {
+  const dl = document.getElementById('tf-resp-list');
+  if (!dl) return;
+  const obra = document.getElementById('tf-obra')?.value || '';
+  const trabalhadores = trabalhadoresDaObraTela(obra).filter(t => t &&
+    normNome(t.status) !== 'inativo' &&
+    (typeof trabNoEscopoAtual !== 'function' || trabNoEscopoAtual(t)) &&
+    (!obra || !window.trabNaObra || window.trabNaObra(t, obra)));
+  const nomes = [...new Set([
+    ...trabalhadores.map(t => t.equipe).filter(e => e && e !== 'Própria'),
+    ...trabalhadores.map(t => t.nome).filter(Boolean)
+  ])].sort((a, b) => a.localeCompare(b));
+  const esc = window.escHtml || ((v) => String(v == null ? '' : v));
+  dl.innerHTML = nomes.map(n => `<option value="${esc(n)}">`).join('');
+}
+window.popularResponsaveisTarefa = popularResponsaveisTarefa;
+
+// Material da movimentação legada: só itens de estoque da obra de origem.
+function popularMateriaisMovEstoque(incluirCod) {
+  const msel = document.getElementById('mv-mat');
+  if (!msel) return;
+  const atual = msel.value;
+  const obra = document.getElementById('mv-obra')?.value || '';
+  const esc = window.escHtml || ((v) => String(v == null ? '' : v));
+  const itens = (DB.estoque || []).filter(e => e && (!obra || e.obra === obra));
+  let html = itens.map(e =>
+    `<option value="${esc(e.cod)}">${esc(e.cod)} — ${esc(e.mat)} (${esc(e.obra)})</option>`).join('');
+  const manter = incluirCod || atual;
+  if (manter && !itens.some(e => String(e.cod) === String(manter))) {
+    const legado = (DB.estoque || []).find(e => String(e.cod) === String(manter));
+    if (legado) html += `<option value="${esc(legado.cod)}">${esc(legado.cod)} — ${esc(legado.mat)} (${esc(legado.obra)})</option>`;
+  }
+  msel.innerHTML = html || '<option value="">Nenhum material nesta obra</option>';
+  msel.value = atual && [...msel.options].some(o => o.value === atual) ? atual : (msel.options[0]?.value || '');
+  if (typeof fillMatInfo === 'function') fillMatInfo();
+}
+window.popularMateriaisMovEstoque = popularMateriaisMovEstoque;
 
 function renderTrabalhadores() {
   const currentMonth = new Date().toISOString().substring(0, 7); // ISO YYYY-MM
@@ -3196,7 +3297,7 @@ function renderTarefas() {
   const respSel = document.getElementById('tar-resp-filter');
   if (respSel) {
     const atual = respSel.value;
-    const responsaveis = [...new Set((DB.tarefas || []).map(t => t && t.resp).filter(Boolean))].sort();
+    const responsaveis = [...new Set((DB.tarefas || []).filter(t => t && (!obraFilter || t.obra === obraFilter)).map(t => t.resp).filter(Boolean))].sort();
     respSel.innerHTML = '<option value="">Todos responsáveis</option>'
       + responsaveis.map(r => `<option value="${String(r).replace(/"/g, '&quot;')}">${r}</option>`).join('');
     if (responsaveis.includes(atual)) respSel.value = atual;
@@ -5660,8 +5761,8 @@ function populateMedicaoFiltroEtapas() {
   const sel = document.getElementById('med-filter-etapa');
   if (!sel) return;
   const etapas = new Set();
-  medicaoBudgetLines(obra).forEach(o => { if (o.etapa) etapas.add(o.etapa); });
-  (DB.medicao || []).filter(m => m && m.obra === obra).forEach(m => { if (m.etapa) etapas.add(m.etapa); });
+  (obra ? medicaoBudgetLines(obra) : (DB.orcamento || [])).forEach(o => { if (o && o.etapa) etapas.add(o.etapa); });
+  (DB.medicao || []).filter(m => m && (!obra || m.obra === obra)).forEach(m => { if (m.etapa) etapas.add(m.etapa); });
   medicaoOptions(sel, [...etapas].sort((a, b) => a.localeCompare(b)), sel.value, 'Todas as etapas');
 }
 
@@ -8051,10 +8152,12 @@ async function openModal(id) {
       if (fFile) fFile.value = '';
       renderTarefaPhotoPreview();
     }
+    popularResponsaveisTarefa();
   }
   if (id === 'modal-compra') {
     document.getElementById('cp-num').value = nextCod(DB.compras, 'PC');
     document.getElementById('cp-data').value = today;
+    popularEtapasCompra();
   }
   if (id === 'modal-financeiro') {
     const fnEditIdx = document.getElementById('fn-edit-idx') ? parseInt(document.getElementById('fn-edit-idx').value) : -1;
@@ -8065,6 +8168,7 @@ async function openModal(id) {
       if (destinoNovo) destinoNovo.value = '';
     }
     popularDestinoFinanceiro();
+    popularEtapasFinanceiro();
   }
   if (id === 'modal-presenca') {
     const prEditIdx = document.getElementById('pr-edit-idx') ? parseInt(document.getElementById('pr-edit-idx').value) : -1;
@@ -8103,24 +8207,16 @@ async function openModal(id) {
   }
   if (id === 'modal-movest') {
     document.getElementById('mv-data').value = today;
-    const msel = document.getElementById('mv-mat');
-    if (msel) {
-      msel.innerHTML = DB.estoque.map(e => `<option value="${e.cod}">${e.cod} — ${e.mat} (${e.obra})</option>`).join('');
-      fillMatInfo();
-    }
+    popularMateriaisMovEstoque();
   }
   if (id === 'modal-orcamento') {
-    const dl = m.querySelector('#oc-etapas-list');
-    if (dl) {
-      const etapas = [...new Set((DB.orcamento || []).map(o => o && o.etapa).filter(Boolean))];
-      dl.innerHTML = etapas.map(e => `<option value="${medicaoEsc(e)}">`).join('');
-    }
     const ocEditIdx = parseEditIdx(document.getElementById('oc-edit-idx')?.value);
     const filtroObra = document.getElementById('orc-filtro-obra')?.value;
     const selObra = m.querySelector('#oc-obra');
     if (ocEditIdx === -1 && filtroObra && selObra && [...selObra.options].some(o => o.value === filtroObra)) {
       selObra.value = filtroObra;
     }
+    popularEtapasOrcamento();
   }
   if (id === 'modal-medicao') {
     const mdEditIdx = document.getElementById('md-edit-idx') ? parseInt(document.getElementById('md-edit-idx').value) : -1;
@@ -9647,9 +9743,10 @@ async function editMovEstoque(idx) {
     await openModal('modal-movest');
     document.getElementById('mv-edit-idx').value = idx;
     document.getElementById('mv-data').value = m.data;
+    document.getElementById('mv-obra').value = m.obra;
+    popularMateriaisMovEstoque(m.codMat);
     document.getElementById('mv-mat').value = m.codMat;
     document.getElementById('mv-matname').value = m.mat;
-    document.getElementById('mv-obra').value = m.obra;
     if (m.tipo.includes('Transferência')) {
       document.getElementById('mv-tipo').value = 'Transferência';
       window.toggleDestinoMov && window.toggleDestinoMov();
@@ -9676,9 +9773,10 @@ async function editMovEstoque(idx) {
     await openModal('modal-movest');
     document.getElementById('mv-edit-idx').value = idx;
     document.getElementById('mv-data').value = m.data;
+    document.getElementById('mv-obra').value = m.obra;
+    popularMateriaisMovEstoque(m.codMat);
     document.getElementById('mv-mat').value = m.codMat;
     document.getElementById('mv-matname').value = m.mat;
-    document.getElementById('mv-obra').value = m.obra;
     document.getElementById('mv-tipo').value = m.tipo;
     document.getElementById('mv-qtd').value = m.qtd;
     document.getElementById('mv-obs').value = m.obs || '';
@@ -9951,7 +10049,6 @@ async function editFinanceiro(idx) {
   // pelo nome do beneficiário (trabalhador ou empreiteiro do orçamento).
   const destinoSel = document.getElementById('fn-destino');
   if (destinoSel) {
-    popularDestinoFinanceiro();
     let desejado = f.destino || '';
     if (!desejado) {
       const t = f.trab
@@ -9959,6 +10056,7 @@ async function editFinanceiro(idx) {
         : (DB.trabalhadores || []).find(x => normNome(x.nome) === normNome(f.forn));
       desejado = t ? 'trab:' + t.cod : (f.forn ? 'emp:' + f.forn : '');
     }
+    popularDestinoFinanceiro(desejado);
     destinoSel.value = [...destinoSel.options].some(o => o.value === desejado) ? desejado : '';
   }
   calcFinDiff(); // Atualiza o campo Diferença ao abrir

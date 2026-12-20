@@ -2,8 +2,8 @@
 <div class="modal-header"><span class="modal-title"><span class="material-symbols-outlined md-18" style="vertical-align:middle;margin-right:6px;">account_balance_wallet</span>Novo Lançamento Financeiro</span><button class="modal-close" onclick="closeModal('modal-financeiro')" aria-label="Fechar"><span class="material-symbols-outlined md-18">close</span></button></div>
 <div class="form-grid">
   <div class="form-group"><label class="form-label">Data *</label><input type="date" class="form-control" id="fn-data"></div>
-  <div class="form-group"><label class="form-label">Obra *</label><select class="form-control" id="fn-obra"></select></div>
-  <div class="form-group"><label class="form-label">Etapa</label><input class="form-control" id="fn-etapa" placeholder="Alvenaria"></div>
+  <div class="form-group"><label class="form-label">Obra *</label><select class="form-control" id="fn-obra" onchange="onFinObraChange()"></select></div>
+  <div class="form-group"><label class="form-label">Etapa</label><input class="form-control" id="fn-etapa" list="fn-etapas-list" placeholder="Alvenaria"><datalist id="fn-etapas-list"></datalist></div>
   <div class="form-group"><label class="form-label">Tipo Custo</label>
     <select class="form-control" id="fn-tipo"><option>Diarista</option><option>CLT</option><option>Empreiteiro</option><option>Material</option><option>Adiantamento</option><option>Desconto</option><option>Ajuste</option><option>Equipamento</option><option>Geral</option></select>
   </div>
