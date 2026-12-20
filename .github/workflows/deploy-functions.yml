@@ -38,7 +38,18 @@ jobs:
       - name: Write service account credentials
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CONTROLE_OBRAS_C889D }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+          python3 - <<'PYEOF'
+          import json, os, pathlib
+          f = pathlib.Path(os.environ['RUNNER_TEMP']) / 'firebase-sa.json'
+          raw = f.read_text().strip()
+          if not raw.startswith('{'):
+              raw = '{' + raw + '}'
+          data = json.loads(raw)
+          f.write_text(json.dumps(data))
+          print('credencial normalizada e JSON valido')
+          PYEOF
       - name: Identidade da credencial do CI (diagnostico)
         run: |
           echo "::notice::client_email da SA do secret: $(jq -r .client_email "$RUNNER_TEMP/firebase-sa.json")"
