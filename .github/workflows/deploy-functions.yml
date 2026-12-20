@@ -44,8 +44,9 @@ jobs:
           import json, os, pathlib
           f = pathlib.Path(os.environ['RUNNER_TEMP']) / 'firebase-sa.json'
           raw = f.read_text().strip()
+          raw = raw.replace('\u201c', '"').replace('\u201d', '"').replace('\u2018', "'").replace('\u2019', "'")
           if not raw.startswith('{'):
-              raw = '{' + raw + '}'
+              raw = '{' + raw.rstrip().rstrip(',') + '}'
           data = json.loads(raw)
           f.write_text(json.dumps(data))
           print('credencial normalizada e JSON valido')
