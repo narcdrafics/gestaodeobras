@@ -876,10 +876,23 @@ function setRestrictions(user) {
     const userNameSpan = document.createElement('span');
     userNameSpan.id = 'active-user-badge';
     userNameSpan.className = 'active-user-badge';
-    userNameSpan.style.fontSize = '12px';
-    userNameSpan.style.color = 'var(--text2)';
-    userNameSpan.style.fontWeight = '500';
-    userNameSpan.innerHTML = `<span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">account_circle</span>${user.name} <span style="opacity:0.6;font-size:10px">(${(user.role || 'admin').toUpperCase()})</span>`;
+    // Nome de quem esta logado, visivel tambem no smartphone (o CSS mobile
+    // mostra so icone + nome, com reticencias; o papel fica no desktop e no
+    // title). Sem nome cadastrado cai para e-mail/username e, em ultimo caso,
+    // "Usuario" — nunca "undefined". Nome via textContent: sem HTML injetado.
+    const nomeUsuario = String(user.name || user.email || user.username || '').trim() || 'Usuário';
+    const papelUsuario = String(user.role || 'admin').toUpperCase();
+    userNameSpan.title = `${nomeUsuario} (${papelUsuario})`;
+    const iconeUsuario = document.createElement('span');
+    iconeUsuario.className = 'material-symbols-outlined md-16 active-user-icon';
+    iconeUsuario.textContent = 'account_circle';
+    const nomeSpan = document.createElement('span');
+    nomeSpan.className = 'active-user-name';
+    nomeSpan.textContent = nomeUsuario;
+    const papelSpan = document.createElement('span');
+    papelSpan.className = 'active-user-role';
+    papelSpan.textContent = `(${papelUsuario})`;
+    userNameSpan.append(iconeUsuario, nomeSpan, papelSpan);
 
     // Adiciona o nome antes da data, e o botão sair por último
     if (headerDate) {
