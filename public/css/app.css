@@ -596,9 +596,27 @@ textarea.form-control { height: auto; min-height: 76px; line-height: 1.5; resize
   .header-btn-share .share-text {
     display: none;
   }
+  /* Nome de quem esta logado tambem no smartphone: icone + nome truncado,
+     sem o papel (fica no title). Largura limitada para nao empurrar os
+     botoes de compartilhar/sair nem gerar overflow. */
   #active-user-badge {
-    display: none !important;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    max-width: 32vw;
+    padding: 0 2px;
+    border-left: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text2);
+    white-space: nowrap;
   }
+  #active-user-badge .active-user-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #active-user-badge .active-user-role { display: none; }
   .header-logout-btn {
     padding: 6px 10px !important;
     margin-left: 0 !important;
@@ -2334,7 +2352,16 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
   padding: 0 10px;
   border-left: 1px solid var(--ux-line);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
+.app-shell-ux .active-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-shell-ux .active-user-role { opacity: .6; font-size: 10px; }
 .app-shell-ux .header-logout-btn,
 .app-shell-ux .header-badge-btn {
   height: 36px;
@@ -2502,7 +2529,13 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
   .app-shell-ux .header-right { gap: 6px; }
   .app-shell-ux .header-btn-share { padding: 6px 10px; }
   .app-shell-ux .header-btn-share .share-text { display: none; }
-  .app-shell-ux .active-user-badge { display: none !important; }
+  .app-shell-ux .active-user-badge {
+    display: inline-flex !important;
+    max-width: 32vw;
+    padding: 0 2px;
+    border-left: none;
+  }
+  .app-shell-ux .active-user-role { display: none; }
   .app-shell-ux .sidebar { left: -276px; }
   .app-shell-ux .sidebar.open { left: 0; }
   /* O botão flutuante de suporte (e-mail) ocupa 70px no canto inferior direito em
