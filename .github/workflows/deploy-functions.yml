@@ -41,8 +41,7 @@ jobs:
         run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
       - name: Identidade da credencial do CI (diagnostico)
         run: |
-          echo "client_email da SA do secret:"
-          jq -r .client_email "$RUNNER_TEMP/firebase-sa.json"
+          echo "::notice::client_email da SA do secret: $(jq -r .client_email "$RUNNER_TEMP/firebase-sa.json")"
       - name: Deploy functions
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
