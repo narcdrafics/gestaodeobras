@@ -1,0 +1,49 @@
+name: Deploy functions to Firebase
+
+# Deploy de Cloud Functions pelo CI: o IP do VPS foi bloqueado pelo
+# Cloud Storage (HTTP 403 de geolocalizacao) e os runners do GitHub
+# nao tem esse problema. Dispara manualmente (workflow_dispatch) ou
+# em push na main que toque functions/ — push so de hosting nao
+# redeploya functions.
+'on':
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'functions/**'
+      - '.github/workflows/deploy-functions.yml'
+
+concurrency:
+  group: deploy-functions
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy_functions:
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install functions dependencies
+        run: npm ci --prefix functions
+      - name: Write service account credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CONTROLE_OBRAS_C889D }}
+        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+      - name: Deploy functions
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: >-
+          npx --yes firebase-tools@15 deploy
+          --only functions
+          --project controle-obras-c889d
+          --non-interactive
