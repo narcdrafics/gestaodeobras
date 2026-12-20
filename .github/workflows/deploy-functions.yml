@@ -44,8 +44,7 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         run: |
           set -o pipefail
-          npx --yes firebase-tools@15 deploy --only functions --project controle-obras-c889d --non-interactive 2>&1 | tee "/deploy.log" || {
-            tail -20 "/deploy.log" | tr "
-" "|" | cut -c1-900 | sed "s/^/::error::/"
+          npx --yes firebase-tools@15 deploy --only functions --project controle-obras-c889d --non-interactive 2>&1 | tee "$RUNNER_TEMP/deploy.log" || {
+            printf '::error::%s\n' "$(tail -c 900 "$RUNNER_TEMP/deploy.log" | tr '\n' '|')"
             exit 1
           }
