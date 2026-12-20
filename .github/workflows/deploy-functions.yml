@@ -46,7 +46,10 @@ jobs:
           raw = f.read_text().strip()
           raw = raw.replace('\u201c', '"').replace('\u201d', '"').replace('\u2018', "'").replace('\u2019', "'")
           if not raw.startswith('{'):
-              raw = '{' + raw.rstrip().rstrip(',') + '}'
+              body = raw.rstrip().rstrip(',')
+              if not body.endswith('"'):
+                  body += '"'
+              raw = '{' + body + '}'
           try:
               data = json.loads(raw)
           except json.JSONDecodeError as e:
