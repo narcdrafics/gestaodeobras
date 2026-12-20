@@ -47,7 +47,11 @@ jobs:
           raw = raw.replace('\u201c', '"').replace('\u201d', '"').replace('\u2018', "'").replace('\u2019', "'")
           if not raw.startswith('{'):
               raw = '{' + raw.rstrip().rstrip(',') + '}'
-          data = json.loads(raw)
+          try:
+              data = json.loads(raw)
+          except json.JSONDecodeError as e:
+              print(f'::error::JSON do secret invalido: {e.msg} linha={e.lineno} coluna={e.colno} pos={e.pos} total={len(raw)}')
+              raise SystemExit(1)
           f.write_text(json.dumps(data))
           print('credencial normalizada e JSON valido')
           PYEOF
