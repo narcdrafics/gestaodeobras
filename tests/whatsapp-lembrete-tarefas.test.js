@@ -65,8 +65,8 @@ describe('lembrete de tarefas atrasadas — seleção e mensagem', () => {
   it('mensagem numerada com obra, prazo, dias de atraso e instrução', () => {
     const msg = montarMensagemLembrete(selecionarAtrasadas(TAREFAS, OBRAS, {}, HOJE), OBRAS, HOJE);
     expect(msg).toContain('Tarefas atrasadas (2)');
-    expect(msg).toContain('1) Rebocar parede casa 5 (Timbumba · prazo 10/12 · 6 dias de atraso)');
-    expect(msg).toContain('2) Pintar fachada (Obra Pindaí · prazo 15/12 · 1 dia de atraso)');
+    expect(msg).toContain('1. Rebocar parede casa 5 (Timbumba · prazo 10/12, 6d de atraso)');
+    expect(msg).toContain('2. Pintar fachada (Obra Pindaí · prazo 15/12, 1d de atraso)');
     expect(msg).toContain('CONCLUIR');
     expect(msg).not.toContain('OB001');
   });
@@ -221,8 +221,8 @@ describe('lembrete — job das 8h', () => {
     expect(enviados[0].opts.templateName).toBe('lembrete_tarefas_atrasadas');
     expect(enviados[0].msg).not.toMatch(/[\n\t]/);
     expect(enviados[0].msg).not.toMatch(/ {2,}/);
-    expect(enviados[0].msg).toContain('1) Rebocar parede casa 5');
-    expect(enviados[0].msg).toContain('2) Pintar fachada');
+    expect(enviados[0].msg).toContain('1. Rebocar parede casa 5');
+    expect(enviados[0].msg).toContain('2. Pintar fachada');
     expect(enviados[0].msg).not.toContain('CONCLUIR');
   });
 
@@ -292,10 +292,10 @@ describe('lembrete — sem prazo há 3+ dias (decisão 20/12/2026)', () => {
       selecionarParaLembrete(MISTAS, OBRAS, { role: 'admin' }, HOJE), OBRAS, HOJE);
     expect(msg).toContain('Tarefas para encerrar (4)');
     expect(msg).toContain('*Atrasadas:*');
-    expect(msg).toContain('1) Rebocar parede casa 5 (Timbumba · prazo 10/12 · 6 dias de atraso)');
+    expect(msg).toContain('1. Rebocar parede casa 5 (Timbumba · prazo 10/12, 6d de atraso)');
     expect(msg).toContain('*Sem prazo há 3+ dias:*');
-    expect(msg).toContain('3) Sem prazo antiga (Timbumba · sem prazo há 5 dias)');
-    expect(msg).toContain('4) Limpeza portirary casa 4 (Timbumba · sem prazo há 3 dias)');
+    expect(msg).toContain('3. Sem prazo antiga (Timbumba · 5d)');
+    expect(msg).toContain('4. Limpeza portirary casa 4 (Timbumba · 3d)');
     expect(msg).toContain('CONCLUIR');
   });
 
@@ -309,8 +309,8 @@ describe('lembrete — sem prazo há 3+ dias (decisão 20/12/2026)', () => {
   it('parâmetro do template carrega os rótulos, uma linha só e dentro do teto', () => {
     const parametro = montarParametroTemplate(
       selecionarParaLembrete(MISTAS, OBRAS, { role: 'admin' }, HOJE), OBRAS, HOJE);
-    expect(parametro).toContain('Atrasadas: 1) Rebocar parede casa 5');
-    expect(parametro).toContain('Sem prazo há 3+ dias: 3) Sem prazo antiga (Timbumba · sem prazo há 5 dias)');
+    expect(parametro).toContain('Atrasadas: 1. Rebocar parede casa 5');
+    expect(parametro).toContain('Sem prazo: 3. Sem prazo antiga (Timbumba · 5d)');
     expect(parametro).not.toMatch(/[\n\t]/);
     expect(parametro).not.toMatch(/ {2,}/);
 
@@ -320,7 +320,7 @@ describe('lembrete — sem prazo há 3+ dias (decisão 20/12/2026)', () => {
       status: 'Pendente', prazo: '', criacao: '2026-12-01'
     }));
     const cheio = montarParametroTemplate(muitas, OBRAS, HOJE);
-    expect(cheio).toContain('Sem prazo há 3+ dias: 1)');
+    expect(cheio).toContain('Sem prazo · Timbumba: 1.');
     expect(cheio).not.toMatch(/[\n\t]/);
     expect(cheio).not.toMatch(/ {2,}/);
     expect(cheio.length).toBeLessThanOrEqual(900);

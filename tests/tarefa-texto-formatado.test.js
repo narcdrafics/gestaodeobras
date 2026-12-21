@@ -79,7 +79,7 @@ describe('notificação diária — mesma forma', () => {
       [{ cod: 'OB001', nome: 'Timbumba' }],
       '2026-12-16'
     );
-    expect(msg).toContain('1) Comprar cimento');
+    expect(msg).toContain('1. Comprar cimento');
   });
 });
 
