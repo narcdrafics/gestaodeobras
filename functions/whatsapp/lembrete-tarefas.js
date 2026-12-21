@@ -37,7 +37,7 @@
  * do chamador (testável).
  */
 
-const { chaveRemetente } = require('./tarefas');
+const { chaveTelefone, variantesTelefone } = require('../whatsapp_auth');
 const { obrasNoEscopo } = require('./obra-pendente');
 const { nomeObraDeRegistro, normCmd } = require('./comandos');
 const { formatarTextoTarefa } = require('./texto-tarefa');
@@ -52,7 +52,40 @@ const TEMPLATE_PADRAO = 'lembrete_tarefas_atrasadas';
 const ROLES_LEMBRETE = new Set(['admin', 'super_admin', 'engenheiro', 'rh']);
 
 function caminhoLista(tenantId, from) {
-  return `whatsapp_lembrete_tarefas/${tenantId}/${chaveRemetente(from)}`;
+  // Chave canônica (sem nono dígito): a lista gravada a partir do
+  // cadastro (com 9) é achada pelo "CONCLUIR n" que chega pelo wa_id
+  // (sem 9), e vice-versa. Antes cada formato gravava numa chave.
+  return `whatsapp_lembrete_tarefas/${tenantId}/${chaveTelefone(from) || 'desconhecido'}`;
+}
+
+/**
+ * Destino do envio proativo no formato que a Meta entrega: o wa_id
+ * real persistido no inbound quando conhecido; sem ele, 55 + chave
+ * canônica (remove o nono dígito só na variante que variantesTelefone
+ * reconhece). Enviar para cadastro com 9 de número registrado sem 9
+ * é aceito pela Graph API e falha na entrega em silêncio (21/12/2026).
+ */
+function destinoLembrete(telefone, atividade) {
+  const waId = String(atividade?.waId || '').replace(/\D/g, '');
+  if (waId.length >= 12 && waId.length <= 13 && waId.startsWith('55')) return waId;
+  const chave = chaveTelefone(telefone);
+  return chave ? `55${chave}` : String(telefone || '').replace(/\D/g, '');
+}
+
+/** Atividade mais recente entre a chave canônica e as variantes legadas. */
+async function lerAtividade(db, tenantId, telefone) {
+  const chaves = [...new Set([chaveTelefone(telefone), ...variantesTelefone(telefone)].filter(Boolean))];
+  let melhor = null;
+  for (const chave of chaves) {
+    try {
+      const snap = await db.ref(`whatsapp_atividade/${tenantId}/${chave}`).once('value');
+      const valor = snap.val();
+      if (valor && (!melhor || Number(valor.ultimaMensagemEm || 0) > Number(melhor.ultimaMensagemEm || 0))) {
+        melhor = valor;
+      }
+    } catch (_) { /* sem atividade: trata como fora da janela */ }
+  }
+  return melhor;
 }
 
 function papelDe(user = {}) {
@@ -282,8 +315,21 @@ async function gravarListaNumerada({ db, tenantId, from, tarefas, agora = Date.n
 async function concluirPorNumeros({
   db, tenantId, from, user, numeros, hoje, agora = Date.now(), podeRegistrarEscrita
 }) {
-  const snap = await db.ref(caminhoLista(tenantId, from)).once('value');
-  const lista = snap.val();
+  let snap = await db.ref(caminhoLista(tenantId, from)).once('value');
+  let lista = snap.val();
+  if (!lista) {
+    // Listas gravadas antes da chave canônica (cadastro com 9 ou wa_id
+    // cru) ainda valem por 24h: procura nas chaves legadas.
+    const legadas = [...new Set([
+      ...variantesTelefone(from),
+      String(from == null ? '' : from).replace(/\D/g, '')
+    ].filter(Boolean))];
+    for (const chave of legadas) {
+      snap = await db.ref(`whatsapp_lembrete_tarefas/${tenantId}/${chave}`).once('value');
+      lista = snap.val();
+      if (lista) break;
+    }
+  }
   const itens = Array.isArray(lista?.itens) ? lista.itens : [];
   if (!lista || itens.length === 0 || agora > Number(lista.expiraEm || 0)) {
     return '📋 Não tenho uma lista numerada válida para você (ela vale por 24h). ' +
@@ -372,7 +418,7 @@ async function enviarLembretesTarefasAtrasadas({
   ]);
   const tenants = tenantsSnap.val() || {};
   const users = usersSnap.val() || {};
-  const resumo = { tenants: 0, enviados: 0, silencios: 0, templates: 0 };
+  const resumo = { tenants: 0, enviados: 0, silencios: 0, templates: 0, falhas: 0 };
 
   const porTenant = new Map();
   for (const u of Object.values(users)) {
@@ -402,8 +448,9 @@ async function enviarLembretesTarefasAtrasadas({
 
     const jaEnviados = new Set();
     for (const { user, telefone } of destinatarios) {
-      if (jaEnviados.has(telefone)) continue;
-      jaEnviados.add(telefone);
+      const chave = chaveTelefone(telefone) || telefone;
+      if (jaEnviados.has(chave)) continue;
+      jaEnviados.add(chave);
       const selecionadas = selecionarParaLembrete(tarefas, obras, user, hoje);
       const msg = montarMensagemLembrete(selecionadas, obras, hoje);
       if (!msg) { resumo.silencios++; continue; }
@@ -411,22 +458,26 @@ async function enviarLembretesTarefasAtrasadas({
       await gravarListaNumerada({ db, tenantId, from: telefone, tarefas: selecionadas, agora });
 
       // Janela de 24h: sem mensagem recebida registrada ou última há mais
-      // de 24h, proativo só via template aprovado.
-      let ultimaEm = 0;
-      try {
-        const numero = telefone.length > 11 && telefone.startsWith('55') ? telefone.slice(2) : telefone;
-        const ativ = await db.ref(`whatsapp_atividade/${tenantId}/${numero}`).once('value');
-        ultimaEm = Number(ativ.val()?.ultimaMensagemEm || 0);
-      } catch (_) { /* sem atividade: trata como fora da janela */ }
+      // de 24h, proativo só via template aprovado. A atividade é lida
+      // pela chave canônica (e variantes legadas), a mesma que o inbound
+      // grava — antes lia pelo cadastro com 9 e nunca casava.
+      const atividade = await lerAtividade(db, tenantId, telefone);
+      const ultimaEm = Number(atividade?.ultimaMensagemEm || 0);
       const foraJanela = !(ultimaEm > 0 && (agora - ultimaEm) <= JANELA_META_MS);
 
-      await responder(
-        telefone,
+      const resultado = await responder(
+        destinoLembrete(telefone, atividade),
         foraJanela ? montarParametroTemplate(selecionadas, obras, hoje) : msg,
         { tipo: foraJanela ? 'template' : 'text', templateName }
       );
-      resumo.enviados++;
-      if (foraJanela) resumo.templates++;
+      // Só conta como enviado com aceite da Graph API: recusa vira
+      // falha no resumo, nunca "enviados" fingido.
+      if (resultado && resultado.ok) {
+        resumo.enviados++;
+        if (foraJanela) resumo.templates++;
+      } else {
+        resumo.falhas++;
+      }
     }
   }
   return resumo;
@@ -438,6 +489,7 @@ module.exports = {
   VALIDADE_LISTA_MS,
   TEMPLATE_PADRAO,
   caminhoLista,
+  destinoLembrete,
   selecionarAtrasadas,
   selecionarParaLembrete,
   classeLembrete,

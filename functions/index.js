@@ -61,7 +61,7 @@ const {
   perguntarDestino,
   resolverEscolhaDestino
 } = require('./whatsapp/fluxo-financeiro');
-const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado } = require('./whatsapp_auth');
+const { handleWhatsappWebhook, urlAudioPermitida, LIMITE_AUDIO, DOMINIO_GRAPH, verificarEstado, chaveTelefone, variantesTelefone } = require('./whatsapp_auth');
 const { getStorage } = require('firebase-admin/storage');
 const { handleKiwifyWebhook, reconciliarPagamentosPendentes } = require('./kiwify');
 const { atualizarBillingStatesJob } = require('./billing');
@@ -901,24 +901,31 @@ function telefoneE164(valor) {
   return digitos;
 }
 
+/**
+ * Envia pela Graph API e devolve { ok, messageId, erro }: quem chama
+ * (lembrete das 8h) só conta "enviado" com ok. Aceite da Graph API
+ * ainda não é entrega — o status final chega no callback do webhook
+ * (logado em whatsapp_auth). Log sem número completo nem conteúdo.
+ */
 async function responderWhatsApp(para, msg, { tipo = 'text', templateName = 'relatorio_diario' } = {}) {
   const accessToken = META_ACCESS_TOKEN.value();
   const phoneNumberId = META_PHONE_NUMBER_ID.value();
+  const mascarado = `•••${String(para == null ? '' : para).replace(/\D/g, '').slice(-4)}`;
 
   if (!accessToken || !phoneNumberId) {
     console.error('❌ Falta configuração da Meta (Token ou PhoneID)');
-    return;
+    return { ok: false, messageId: null, erro: 'sem_configuracao_meta' };
   }
 
   if (!msg) {
-    console.warn('⚠️ Tentativa de enviar mensagem vazia para:', para);
-    return;
+    console.warn(`⚠️ Tentativa de enviar mensagem vazia para ${mascarado}`);
+    return { ok: false, messageId: null, erro: 'mensagem_vazia' };
   }
 
   const destino = telefoneE164(para);
   if (!destino) {
-    console.warn('⚠️ Destino de WhatsApp inválido:', para);
-    return;
+    console.warn(`⚠️ Destino de WhatsApp inválido: ${mascarado}`);
+    return { ok: false, messageId: null, erro: 'destino_invalido' };
   }
 
   let payload = null;
@@ -945,20 +952,21 @@ async function responderWhatsApp(para, msg, { tipo = 'text', templateName = 'rel
           text: { body: msg }
         };
 
-    console.log(`📤 Enviando para ${para} via ${cleanPhoneId}...`);
-
-    await axios.post(url, payload, {
+    const resposta = await axios.post(url, payload, {
       headers: {
         'Authorization': `Bearer ${accessToken.trim()}`,
         'Content-Type': 'application/json'
       }
     });
-    console.log(`✅ Resposta enviada para ${para}:`, msg.substring(0, 200));
+    const messageId = resposta?.data?.messages?.[0]?.id || null;
+    console.log(`✅ WhatsApp aceito pela Meta para ${mascarado} (${tipo}) id=${messageId || '-'}`);
+    return { ok: true, messageId, erro: null };
   } catch (error) {
-    console.error('❌ Erro Meta API:', error.response?.data || error.message);
-    if (error.response?.data && payload) {
-      console.error('Payload enviado:', JSON.stringify(payload, null, 2));
-    }
+    const erroMeta = error.response?.data?.error;
+    const codigo = erroMeta?.code != null ? String(erroMeta.code) : '';
+    const titulo = String(erroMeta?.message || error.message || 'erro').slice(0, 160);
+    console.error(`❌ Erro Meta API para ${mascarado} (${tipo})${codigo ? ` codigo=${codigo}` : ''}: ${titulo}`);
+    return { ok: false, messageId: null, erro: codigo || titulo };
   }
 }
 
@@ -1026,8 +1034,11 @@ exports.dailyReport = onSchedule({
         `Para detalhes, responda *MENU*.`;
 
       // Janela de 24h da Meta: relatório proativo fora da janela exige Template.
-      const ultimaMsgAdminSnap = await db.ref(`whatsapp_atividade/${tenantId}/${telefoneE164(tenant.adminPhone)}`).once('value');
-      const ultimaMsgEm = Number(ultimaMsgAdminSnap.val()?.ultimaMensagemEm || 0);
+      let ultimaMsgEm = 0;
+      for (const chave of [...new Set([chaveTelefone(tenant.adminPhone), ...variantesTelefone(tenant.adminPhone)].filter(Boolean))]) {
+        const snapAtiv = await db.ref(`whatsapp_atividade/${tenantId}/${chave}`).once('value');
+        ultimaMsgEm = Math.max(ultimaMsgEm, Number(snapAtiv.val()?.ultimaMensagemEm || 0));
+      }
       const foraJanela = ultimaMsgEm > 0 && (Date.now() - ultimaMsgEm) > 24 * 60 * 60 * 1000;
 
       await responderWhatsApp(tenant.adminPhone, msg, {

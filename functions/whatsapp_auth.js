@@ -79,6 +79,24 @@ function variantesTelefone(valor) {
 }
 
 /**
+ * Chave ÚNICA de um número para nós por telefone (atividade, lista
+ * numerada): DDD + assinante SEM o nono dígito quando a variante é
+ * reconhecida por variantesTelefone. Cadastro com 9 (11 dígitos),
+ * wa_id sem 9 (12 dígitos com o 55) e cadastro sem 9 (10 dígitos) do
+ * MESMO número caem na mesma chave — sem isso a lista do lembrete
+ * gravava sob uma chave e o "CONCLUIR n" (que chega pelo wa_id)
+ * procurava em outra. Fixo não é afetado: só remove o 9 quando o
+ * assinante resultante começa em 6-9 (parece celular).
+ */
+function chaveTelefone(valor) {
+  const numero = normalizarTelefone(valor);
+  if (!numero) return '';
+  const variantes = variantesTelefone(numero);
+  // A variante mais curta é a sem nono dígito; sem variante, ela mesma.
+  return variantes.reduce((menor, v) => (v.length < menor.length ? v : menor), numero);
+}
+
+/**
  * Normaliza `telefonesPermitidos`, que o painel grava em formatos variados:
  * array, string separada por vírgula/ponto-e-vírgula/quebra de linha, ou um
  * único número formatado. Sem isso, "11999999999, 11888888888" virava um
@@ -217,12 +235,20 @@ function trialEncerrado(tenant) {
  * Falhas aqui nunca podem derrubar o webhook.
  */
 async function registrarAtividade(db, tenantId, telefone, status, extra = {}) {
-  const numero = normalizarTelefone(telefone);
+  const numero = chaveTelefone(telefone);
   if (!db || !tenantId || !numero) return;
+  // wa_id real como a Meta registra o número (com ou sem o nono dígito):
+  // é o destino que entrega no envio proativo. Cadastro com 9 de quem
+  // está registrado sem 9 é aceito pela Graph API e morre na entrega.
+  const digitos = String(telefone == null ? '' : telefone).replace(/\D/g, '');
+  const waId = digitos.length >= 12 && digitos.length <= 13 && digitos.startsWith('55')
+    ? digitos
+    : '';
   try {
     await db.ref(`whatsapp_atividade/${tenantId}/${numero}`).update({
       ultimaMensagemEm: Date.now(),
       ultimoStatus: String(status || '').slice(0, 40),
+      ...(waId ? { waId } : {}),
       ...extra
     });
   } catch (err) {
@@ -306,6 +332,43 @@ async function enviarBoasVindasSePrimeiroContato(db, from, responder) {
 }
 
 /**
+ * Callbacks de status da Meta (sent/delivered/read/failed) de mensagens
+ * que NÓS enviamos. Sem logar isso, "enviado" no log do job não prova
+ * entrega: a Graph API aceita destino com nono dígito de número
+ * registrado sem ele e a falha (ex.: 131026) só aparece aqui.
+ * Não loga número do destinatário nem conteúdo — só id, status e erro.
+ */
+function extrairStatusCallbacks(body) {
+  if (!body || body.object !== 'whatsapp_business_account') return [];
+  const callbacks = [];
+  for (const entry of Array.isArray(body.entry) ? body.entry : []) {
+    for (const mudanca of (entry && Array.isArray(entry.changes)) ? entry.changes : []) {
+      const statuses = mudanca && mudanca.value && mudanca.value.statuses;
+      for (const st of Array.isArray(statuses) ? statuses : []) {
+        if (!st || !st.status) continue;
+        const erro = Array.isArray(st.errors) && st.errors[0] ? st.errors[0] : null;
+        callbacks.push({
+          id: String(st.id || ''),
+          status: String(st.status),
+          erroCodigo: erro && erro.code != null ? String(erro.code) : '',
+          erroTitulo: erro ? String(erro.title || erro.message || '').slice(0, 120) : ''
+        });
+      }
+    }
+  }
+  return callbacks;
+}
+
+function logarStatusCallbacks(body) {
+  for (const cb of extrairStatusCallbacks(body)) {
+    const erro = cb.erroCodigo ? ` erro=${cb.erroCodigo}${cb.erroTitulo ? ` (${cb.erroTitulo})` : ''}` : '';
+    const linha = `[WhatsApp] Status de entrega: id=${cb.id || '-'} status=${cb.status}${erro}`;
+    if (cb.status === 'failed') console.error(linha);
+    else console.log(linha);
+  }
+}
+
+/**
  * Orquestrador HTTP. `processar` e `responder` são injetados por index.js para
  * manter a lógica de negócio (GPT, tarefas, envio pela Graph) fora deste módulo.
  */
@@ -332,6 +395,7 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
     // Callbacks de status (entregue/lido) não têm `messages`: responder 200
     // evita que a Meta fique reenviando um evento que não é para o bot.
     if (req.body && req.body.object === 'whatsapp_business_account') {
+      logarStatusCallbacks(req.body);
       return res.status(200).send('EVENT_IGNORED');
     }
     return res.status(404).send('Not Found');
@@ -478,6 +542,8 @@ module.exports = {
   validarAssinatura,
   normalizarTelefone,
   variantesTelefone,
+  chaveTelefone,
+  extrairStatusCallbacks,
   normalizarListaTelefones,
   validarOrigem,
   extrairMensagem,

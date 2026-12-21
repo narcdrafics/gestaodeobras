@@ -192,15 +192,17 @@ describe('lembrete — job das 8h', () => {
     const enviados = [];
     const resumo = await enviarLembretesTarefasAtrasadas({
       db, hoje: HOJE, agora: 6000,
-      responder: async (para, msg, opts) => enviados.push({ para, msg, opts }),
+      responder: async (para, msg, opts) => { enviados.push({ para, msg, opts }); return { ok: true, messageId: 'wamid.teste' }; },
       temModulo: () => true,
       tenantAtivo: () => true
     });
     expect(enviados.length).toBe(1);
-    expect(enviados[0].para).toBe('98999990000');
+    expect(enviados[0].para).toBe('559899990000'); // cadastro com 9 -> destino sem nono dígito
+    expect(resumo.enviados).toBe(1);
+    expect(resumo.falhas).toBe(0);
     expect(enviados[0].opts.tipo).toBe('text'); // dentro da janela de 24h
     expect(resumo.silencios).toBe(1); // t2 sem atrasadas
-    const lista = db.store.whatsapp_lembrete_tarefas.t1['98999990000'];
+    const lista = db.store.whatsapp_lembrete_tarefas.t1['9899990000']; // chave canônica sem o 9
     expect(lista.itens.map(i => i.cod)).toEqual(['TF001', 'TF002']);
     expect(lista.expiraEm).toBe(6000 + 24 * 3600 * 1000);
   });
@@ -211,7 +213,7 @@ describe('lembrete — job das 8h', () => {
     const enviados = [];
     await enviarLembretesTarefasAtrasadas({
       db, hoje: HOJE, agora: 6000,
-      responder: async (para, msg, opts) => enviados.push({ para, msg, opts }),
+      responder: async (para, msg, opts) => { enviados.push({ para, msg, opts }); return { ok: true, messageId: 'wamid.teste' }; },
       temModulo: () => true,
       tenantAtivo: () => true
     });

@@ -441,7 +441,7 @@ describe('WhatsApp — handler HTTP', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toBe('OK');
     expect(processou).toBe(true);
-    const atividade = db.dados.whatsapp_atividade.alpha['11999999999'];
+    const atividade = db.dados.whatsapp_atividade.alpha['1199999999'];
     expect(atividade.ultimoStatus).toBe('processada');
     expect(atividade.ultimaMensagemEm).toBeGreaterThan(0);
   });
@@ -475,7 +475,7 @@ describe('WhatsApp — handler HTTP', () => {
     expect(respostas[0].texto).toContain('teste terminou');
     expect(respostas[0].texto).toContain('Pro');
     expect(db.dados.whatsapp_messages[chaveDedup('wamid.abc123')].status).toBe('rejected');
-    expect(db.dados.whatsapp_atividade.alpha['11999999999'].ultimoStatus).toBe('trial_encerrado');
+    expect(db.dados.whatsapp_atividade.alpha['1199999999'].ultimoStatus).toBe('trial_encerrado');
   });
 
   it('responde e cancela quando o billing está somente leitura', async () => {
@@ -498,7 +498,7 @@ describe('WhatsApp — handler HTTP', () => {
     expect(res.body).toBe('TENANT_BLOCKED');
     expect(processou).toBe(false);
     expect(respostas[0].texto).toContain('suspensa');
-    expect(db.dados.whatsapp_atividade.alpha['11999999999'].ultimoStatus).toBe('tenant_bloqueado');
+    expect(db.dados.whatsapp_atividade.alpha['1199999999'].ultimoStatus).toBe('tenant_bloqueado');
   });
 
   it('confirma com 200 callbacks de status sem chamar o processamento', async () => {
