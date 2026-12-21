@@ -41,6 +41,7 @@ const { chaveTelefone, variantesTelefone } = require('../whatsapp_auth');
 const { obrasNoEscopo } = require('./obra-pendente');
 const { nomeObraDeRegistro, normCmd } = require('./comandos');
 const { formatarTextoTarefa } = require('./texto-tarefa');
+const { removerObraDaDescricao } = require('./obra-texto');
 
 const LIMITE_LEMBRETE = 15;
 const DIAS_SEM_PRAZO_LEMBRETE = 3;
@@ -196,20 +197,41 @@ function itensNumerados(tarefas, limite = LIMITE_LEMBRETE) {
   }));
 }
 
-/** Linha numerada de uma tarefa do lembrete, com o rótulo da classe. */
-function linhaLembrete(tarefa, indice, obras, hoje) {
-  const nomeObra = nomeObraDeRegistro(tarefa.obra, obras);
-  let rotulo;
+/**
+ * Rótulo compacto da idade (formatação 21/12/2026, a partir do print
+ * real): "19d" para sem prazo; atrasada mantém a data do prazo, que é
+ * a informação acionável: "prazo 10/12, 6d de atraso". Nada de repetir
+ * "sem prazo há X dias" item a item — o grupo já diz a classe.
+ */
+function rotuloCompacto(tarefa, hoje) {
   if (classeLembrete(tarefa, hoje) === 'atrasada') {
-    const dias = diasAtraso(tarefa.prazo, hoje);
-    rotulo = `prazo ${formatarPrazo(tarefa.prazo)} · ` +
-      (dias === 1 ? '1 dia de atraso' : `${dias} dias de atraso`);
-  } else {
-    const idade = idadeDias(tarefa, hoje) || 0;
-    rotulo = idade === 1 ? 'sem prazo há 1 dia' : `sem prazo há ${idade} dias`;
+    return `prazo ${formatarPrazo(tarefa.prazo)}, ${diasAtraso(tarefa.prazo, hoje)}d de atraso`;
   }
-  const detalhe = [nomeObra, rotulo].filter(Boolean).join(' · ');
-  return `${indice + 1}) ${formatarTextoTarefa(tarefa.desc || tarefa.titulo)} (${detalhe})`;
+  return `${idadeDias(tarefa, hoje) || 0}d`;
+}
+
+/** Obras distintas (nome resolvido) entre as tarefas exibidas. */
+function obrasExibidas(exibidas, obras) {
+  return [...new Set(exibidas
+    .map(t => nomeObraDeRegistro(t.obra, obras))
+    .filter(Boolean))];
+}
+
+/**
+ * Linha numerada compacta: "1. Descrição (19d)". A obra só entra item
+ * a item quando a lista mistura obras; com obra única ela é nomeada
+ * uma vez no cabeçalho/prefixo (ver montarMensagemLembrete e
+ * montarParametroTemplate). Menção à obra no fim da descrição
+ * ("... casa 4 obra timbumba") sai da exibição — dado gravado intacto.
+ */
+function linhaLembrete(tarefa, indice, obras, hoje, mostrarObra = false) {
+  const nomeObra = nomeObraDeRegistro(tarefa.obra, obras);
+  const descBruta = String(tarefa.desc || tarefa.titulo || '');
+  const desc = formatarTextoTarefa(
+    removerObraDaDescricao(descBruta, nomeObra) || descBruta);
+  const detalhe = [mostrarObra ? nomeObra : '', rotuloCompacto(tarefa, hoje)]
+    .filter(Boolean).join(' · ');
+  return `${indice + 1}. ${desc} (${detalhe})`;
 }
 
 function prepararLembrete(tarefas, hoje) {
@@ -217,7 +239,7 @@ function prepararLembrete(tarefas, hoje) {
   return ordenarParaLembrete(validas, hoje);
 }
 
-/** Mensagem das 8h. Devolve null sem nada a lembrar (silêncio). */
+/** Mensagem das 8h (texto livre, dentro da janela). Null = silêncio. */
 function montarMensagemLembrete(tarefas, obras, hoje) {
   const ordenadas = prepararLembrete(tarefas, hoje);
   if (ordenadas.length === 0) return null;
@@ -229,6 +251,8 @@ function montarMensagemLembrete(tarefas, obras, hoje) {
     : classes.has('sem-prazo')
       ? `⏰ *Tarefas sem prazo há ${DIAS_SEM_PRAZO_LEMBRETE}+ dias (${ordenadas.length})*`
       : `⏰ *Tarefas atrasadas (${ordenadas.length})*`;
+  const nomesObras = obrasExibidas(exibidas, obras);
+  const obraUnica = nomesObras.length === 1 ? nomesObras[0] : '';
   const linhas = [];
   let classeAnterior = null;
   exibidas.forEach((t, i) => {
@@ -238,10 +262,12 @@ function montarMensagemLembrete(tarefas, obras, hoje) {
       linhas.push(classe === 'atrasada' ? '*Atrasadas:*' : `*Sem prazo há ${DIAS_SEM_PRAZO_LEMBRETE}+ dias:*`);
     }
     classeAnterior = classe;
-    linhas.push(linhaLembrete(t, i, obras, hoje));
+    linhas.push(linhaLembrete(t, i, obras, hoje, !obraUnica));
   });
   const resto = ordenadas.length - exibidas.length;
-  return `${titulo}\n\n${linhas.join('\n')}` +
+  return `${titulo}` +
+    (obraUnica ? `\nObra: ${obraUnica}` : '') +
+    `\n\n${linhas.join('\n')}` +
     (resto > 0 ? `\n…e mais ${resto}. Veja todas no app.` : '') +
     '\n\nPara encerrar, responda *CONCLUIR* + número (ex.: CONCLUIR 1 ou CONCLUIR 1, 3).';
 }
@@ -261,26 +287,40 @@ function montarParametroTemplate(tarefas, obras, hoje) {
   if (ordenadas.length === 0) return null;
   const exibidas = ordenadas.slice(0, LIMITE_LEMBRETE);
   const classes = new Set(ordenadas.map(t => classeLembrete(t, hoje)));
+  const nomesObras = obrasExibidas(exibidas, obras);
+  const obraUnica = nomesObras.length === 1 ? nomesObras[0] : '';
+  // Prefixo único: classe (quando não é só atrasada, que o corpo do
+  // template já anuncia) e obra única nomeada uma vez só.
+  // Ex.: "Sem prazo · Timbumba: 1. ... (19d) ▪ 2. ... (15d)".
+  // Sem marcação *negrito* dentro do parâmetro: sem teste real não dá
+  // para garantir que a Meta renderiza em vez de mostrar os asteriscos.
+  let prefixo = '';
+  if (classes.size === 1 && classes.has('sem-prazo')) {
+    prefixo = obraUnica ? `Sem prazo · ${obraUnica}: ` : 'Sem prazo: ';
+  } else if (classes.size === 1 && obraUnica) {
+    prefixo = `${obraUnica}: `;
+  } else if (obraUnica) {
+    prefixo = `${obraUnica} — `;
+  }
   let classeAnterior = null;
   const itens = exibidas.map((t, i) => {
     const classe = classeLembrete(t, hoje);
-    let prefixo = '';
-    if (classe !== classeAnterior && !(classes.size === 1 && classe === 'atrasada')) {
-      prefixo = classe === 'atrasada'
-        ? 'Atrasadas: '
-        : `Sem prazo há ${DIAS_SEM_PRAZO_LEMBRETE}+ dias: `;
+    let rotuloGrupo = '';
+    if (classes.size > 1 && classe !== classeAnterior) {
+      rotuloGrupo = classe === 'atrasada' ? 'Atrasadas: ' : 'Sem prazo: ';
     }
     classeAnterior = classe;
-    return prefixo + linhaLembrete(t, i, obras, hoje);
+    return rotuloGrupo + linhaLembrete(t, i, obras, hoje, !obraUnica);
   });
   let resto = ordenadas.length - exibidas.length;
-  let parametro = itens.join(' · ');
+  const montar = () => prefixo + itens.join(' ▪ ');
+  let parametro = montar();
   while (parametro.length > LIMITE_PARAMETRO_TEMPLATE && itens.length > 1) {
     itens.pop();
     resto++;
-    parametro = itens.join(' · ');
+    parametro = montar();
   }
-  if (resto > 0) parametro += ` · …e mais ${resto}. Veja todas no app.`;
+  if (resto > 0) parametro += ` ▪ …e mais ${resto}. Veja todas no app.`;
   return parametro.replace(/\s+/g, ' ').trim();
 }
 
