@@ -197,7 +197,8 @@ describe('confirmação de descarte de modais', () => {
     const fechamentos = appSrc.match(/fecharModalSalvo\('modal-[a-z-]+'\)/g) || [];
     // 20 + 2 da entrada de estoque (desviado p/ aprovação e sucesso),
     // que entrou no sistema padrão no pacote 3 da auditoria de UX.
-    expect(fechamentos.length).toBe(22);
+    // + 1 da submissão de correção de medição (22/12/2026).
+    expect(fechamentos.length).toBe(23);
     expect(appSrc).not.toMatch(/closeModal\('modal-[a-z-]+'\)/);
     // clique fora fecha pelo id aberto, passando pela confirmação
     expect(appSrc).toContain('closeModal(_modalAbertoId)');

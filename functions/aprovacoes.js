@@ -33,7 +33,8 @@ const MODULO_POR_TIPO = {
   financeiro_status: 'financeiro',
   orcamento_fechamento: 'orcamento',
   compra_criacao: 'compras',
-  medicao_fechamento: 'medicao'
+  medicao_fechamento: 'medicao',
+  medicao_correcao: 'medicao'
 };
 const STATUS_PAGAMENTO = new Set(['Pago', 'Parcial', 'Pendente', 'Atrasado']);
 const CAMPOS_COMPRAS_PRIVADOS = ['forn', 'pixkey', 'vunit', 'vtotal', 'vorc', 'prazo'];
@@ -46,7 +47,8 @@ const TIPOS_APROVACAO = new Set([
   'financeiro_status',
   'orcamento_fechamento',
   'compra_criacao',
-  'medicao_fechamento'
+  'medicao_fechamento',
+  'medicao_correcao'
 ]);
 
 // ==================== FUNÇÕES PURAS (testáveis) ====================
@@ -111,6 +113,9 @@ function deveExpirar(aprovacao, agora) {
 function papelPodeDecidir(papel, aprovacao, modulos) {
   const role = normalizarRole(papel);
   if (ehAdmin(role)) return true;
+  // Correção de medição é decisão só do admin (regra do Tony, 22/12/2026):
+  // nem RH com módulo, nem engenheiro decidem.
+  if (aprovacao && aprovacao.tipo === 'medicao_correcao') return false;
   if (role === 'rh' && modulos && modulos.aprovacoes === true) {
     const modulo = MODULO_POR_TIPO[aprovacao && aprovacao.tipo];
     return !!modulo && modulos[modulo] === true;
@@ -777,6 +782,103 @@ function efeitosMedicao(payload, estado, base, aprovacao, agora) {
   };
 }
 
+
+// ==================== CORREÇÃO DE MEDIÇÃO ====================
+// Encarregado/engenheiro submete correção (quantidade, data, foto, etapa);
+// só admin decide. A medição original não muda até a aprovação. Medição já
+// paga/compensada NÃO trava: vai pro admin e, aprovada, a compensação de
+// adiantamento é recalculada contra o estado atual (FIFO, líquido nunca
+// negativo), como no fechamento.
+
+const CAMPOS_CORRECAO_MEDICAO = [
+  'semana', 'data', 'etapa', 'subEtapa', 'frente', 'equipe', 'servico',
+  'orcKey', 'serviceId', 'unid', 'qprev', 'vunit', 'qreal', 'photos', 'photoUrl'
+];
+
+function efeitosMedicaoCorrecao(payload, estado, base, aprovacao, agora) {
+  const indice = Number(payload.indice);
+  if (!indiceValido(estado.medicao, indice)) throw new Error('medicao_inexistente');
+  const medicao = comoArray(estado.medicao);
+  const antes = { ...medicao[indice] };
+  const depois = (payload.depois && typeof payload.depois === 'object') ? payload.depois : {};
+
+  // Integridade: se a medição mudou desde a submissão, a correção está
+  // velha — não aplica por cima de uma edição mais nova.
+  const snapshot = (payload.antes && typeof payload.antes === 'object') ? payload.antes : null;
+  if (snapshot) {
+    const divergiu = ['qreal', 'semana', 'etapa', 'servico'].some(campo =>
+      snapshot[campo] != null && String(snapshot[campo]) !== String(antes[campo] == null ? '' : antes[campo]));
+    if (divergiu) throw new Error('medicao_alterada_desde_solicitacao');
+  }
+
+  const item = { ...antes };
+  CAMPOS_CORRECAO_MEDICAO.forEach(campo => {
+    if (depois[campo] !== undefined) item[campo] = depois[campo];
+  });
+  // Correção não muda de obra nem de status de pagamento: isso é outra decisão.
+  item.obra = antes.obra;
+  item.pgtoStatus = antes.pgtoStatus || 'Pendente';
+
+  item.qreal = Number(item.qreal) || 0;
+  if (!(item.qreal > 0)) throw new Error('correcao_sem_quantidade');
+  item.vunit = Number(item.vunit) || 0;
+  item.qprev = Number(item.qprev) || 0;
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(item.semana || item.data || ''))) {
+    throw new Error('correcao_sem_data');
+  }
+  const fotos = (Array.isArray(item.photos) ? item.photos : [])
+    .filter(u => typeof u === 'string' && u && !u.startsWith('data:'))
+    .slice(0, 6);
+  item.photos = fotos;
+  item.photoUrl = fotos[0] || '';
+
+  // qant/qacum/vtotal recalculados no servidor, excluindo a própria medição.
+  const chaveNova = chaveServicoMedicaoServidor(item);
+  item.qant = medicao.reduce((acc, m, i) => {
+    if (!m || i === indice || String(m.obra || '') !== String(item.obra || '')) return acc;
+    if (aprovacaoMedicaoServidor(m) === 'Rejeitada') return acc;
+    return chaveServicoMedicaoServidor(m) === chaveNova
+      ? acc + Math.max(0, numeroCompensacao(m.qreal)) : acc;
+  }, 0);
+  item.qacum = item.qant + item.qreal;
+  item.vtotal = centavosServidor(item.qreal * item.vunit);
+
+  if (item.pgtoStatus === 'Pago' || item.pgtoStatus === 'Quitado') {
+    item.pgtoStatus = 'Pago';
+    const aplicada = aplicarCompensacaoMedicaoServidor(estado, item, indice, 0);
+    if (!aplicada) {
+      // Sem valor a compensar (ex.: vunit zerado): líquido é o total.
+      delete item.compensado;
+      delete item.compensadoDe;
+      item.liquido = item.vtotal;
+      item.valpago = item.vtotal;
+    }
+  } else if (item.pgtoStatus === 'Parcial') {
+    delete item.compensado;
+    delete item.compensadoDe;
+    delete item.liquido;
+    item.valpago = Math.min(Math.max(0, numeroCompensacao(antes.valpago)), item.vtotal);
+  } else {
+    delete item.compensado;
+    delete item.compensadoDe;
+    delete item.liquido;
+    item.valpago = 0;
+  }
+
+  item.ultimaCorrecao = {
+    em: agora,
+    solicitadoPor: aprovacao.solicitadoPor || '',
+    decididoPor: aprovacao.decididoPor || '',
+    motivo: String(payload.motivo || '').slice(0, 500)
+  };
+  medicao[indice] = item;
+  return {
+    updates: { [`${base}/medicao`]: medicao },
+    antes, depois: item,
+    resumo: `Correção de medição — ${item.servico || item.obra || ''} (${item.semana || item.data || ''})`.trim()
+  };
+}
+
 /**
  * Executa a operação contra um snapshot do tenant e devolve um mapa de updates.
  * Não faz I/O: tudo é calculado para ser gravado depois num update atômico.
@@ -793,6 +895,7 @@ function construirEfeitos(db, tenantId, aprovacao, estado, agora) {
     case 'orcamento_fechamento': return efeitosOrcamento(p, estado, base, aprovacao, agora);
     case 'compra_criacao': return efeitosCompra(p, estado, base, tenantId, aprovacao, agora);
     case 'medicao_fechamento': return efeitosMedicao(p, estado, base, aprovacao, agora);
+    case 'medicao_correcao': return efeitosMedicaoCorrecao(p, estado, base, aprovacao, agora);
     default: throw new Error('tipo_nao_implementado');
   }
 }
@@ -1141,6 +1244,7 @@ module.exports = {
   comoArray,
   construirEfeitos,
   aplicarCompensacaoMedicaoServidor,
+  efeitosMedicaoCorrecao,
   compensadoDoAdiantamentoServidor,
   aplicarAprovacaoPorId,
   aoEscreverAprovacao,
