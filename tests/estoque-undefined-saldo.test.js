@@ -26,7 +26,7 @@ describe("estoque — sem undefined, saldo e status do saldo real", () => {
   it("renderEstoque nao imprime campo bruto: entrada/saida/minimo com fallback 0", () => {
     expect(js).toContain("const entrada = parseFloat(e.entrada) || 0;");
     expect(js).toContain("const saida = parseFloat(e.saida) || 0;");
-    expect(js).toContain("<td>${minimo}</td><td>${entrada}</td><td>${saida}</td>");
+    expect(js).toContain("<td data-label=\"Estq. Mín.\">${minimo}</td><td data-label=\"Qtd. Entrada\">${entrada}</td><td data-label=\"Qtd. Saída\">${saida}</td>");
     expect(js).not.toContain("<td>${e.min}</td><td>${e.entrada}</td><td>${e.saida}</td>");
   });
 

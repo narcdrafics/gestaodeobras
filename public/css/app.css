@@ -4062,76 +4062,82 @@ body.rel-page-active .suporte-float { display: none !important; }
   .lote-col-acoes .btn { padding: 4px 8px; font-size: 11px; white-space: nowrap; }
 }
 
-/* Trabalhadores no celular: a tabela tem 8 colunas e min-width de 900px,
-   então deve rolar na horizontal. As regras globais de "cards" para
-   .table-wrap transformavam cada linha em um card de 900px, com rótulos
-   sobrepostos e cores do tema escuro dentro da página clara. */
+/* Trabalhadores, Movimentacao de estoque e Super admin no celular: cards
+   (padrao Tarefas/Presenca/Compras), nao tabela larga rolada de lado.
+   O Tony gravou em 22/12/2026 a Movimentacao de Estoque (~14 colunas,
+   min-width de 1380px) no celular: cabecalhos cortados e o estado vazio
+   deslocado dentro da area rolavel. Trabalhadores (900px) e Super admin
+   (820px) tinham o mesmo defeito por desenho (blocos que forcavam
+   display: table + scroll horizontal). Agora as tres usam as regras
+   globais RESPONSIVE CARDS: sem o reset do min-width, cada card teria a
+   largura da tabela; os data-labels ja existem nas celulas de conteudo
+   (Movimentacao/Estoque/Admin/Super admin ganharam os deles nesta
+   correcao) e a celula de acoes, sem rotulo, vira o rodape do card. */
 @media (max-width: 768px) {
-  .trabalhadores-page .trb-table-wrap table { display: table; }
-  .trabalhadores-page .trb-table-wrap thead { display: table-header-group; }
-  .trabalhadores-page .trb-table-wrap tbody { display: table-row-group; }
-  .trabalhadores-page .trb-table-wrap tr {
-    display: table-row; margin: 0; padding: 0; overflow: visible;
-    border: 0; border-radius: 0; background: transparent;
+  .trabalhadores-page .trb-table-wrap,
+  .movestoque-page .mv-table-wrap,
+  .master-page .table-wrap {
+    overflow-x: visible; background: transparent; border: 0;
+    border-radius: 0; padding: 12px;
   }
+  .trabalhadores-page .trb-table-wrap table,
+  .movestoque-page .mv-table-wrap table,
+  .master-page .table-wrap table { min-width: 0; }
+  .trabalhadores-page .trb-table-wrap tr,
+  .movestoque-page .mv-table-wrap tr,
+  .master-page .table-wrap tr { margin-bottom: 12px; }
   .trabalhadores-page .trb-table-wrap td,
-  .trabalhadores-page .trb-table-wrap td:last-child {
-    display: table-cell; width: auto; min-height: 0; position: static;
-    padding: 11px 14px; text-align: left; vertical-align: middle;
-    background: transparent; border-bottom: 1px solid var(--ux-line);
-    word-break: normal;
+  .movestoque-page .mv-table-wrap td,
+  .master-page .table-wrap td { min-height: 0; padding: 10px 14px; }
+  /* Nome/material em destaque no topo do card. */
+  .trabalhadores-page .trb-table-wrap td[data-label="Nome / Função"] b,
+  .movestoque-page .mv-table-wrap td[data-label="Material"] b {
+    font-size: 14px; color: var(--ux-ink);
   }
-  .trabalhadores-page .trb-table-wrap .cod { white-space: nowrap; }
-  .trabalhadores-page .trb-table-wrap td::before { content: none; display: none; }
-  .trabalhadores-page .trb-table-wrap td:empty { display: table-cell; }
-  /* Mantém "Editar" e "Excluir" na mesma linha; sem isso a coluna
-     espremia os botões e a linha ficava 24px mais alta. */
-  .trabalhadores-page .trb-table-wrap td:last-child { white-space: nowrap; }
-  .trabalhadores-page .trb-table-wrap tbody tr:last-child td { border-bottom: 0; }
+  /* Estado vazio centralizado na largura da tela, fora de area rolavel. */
+  .trabalhadores-page .trb-table-wrap tr.empty-row,
+  .movestoque-page .mv-table-wrap tr.empty-row,
+  .master-page .table-wrap tr.empty-row {
+    margin-bottom: 0; border: 0; background: transparent;
+  }
+  .trabalhadores-page .trb-table-wrap tr.empty-row td[colspan],
+  .movestoque-page .mv-table-wrap tr.empty-row td[colspan],
+  .master-page .table-wrap tr.empty-row td[colspan] { text-align: center; }
 }
 
-/* Movimentação de estoque e Super admin no celular: as tabelas têm
-   min-width de 1380px/820px, então devem rolar na horizontal, como a de
-   Trabalhadores (mesmo padrão acima). As regras globais de "cards" para
-   .table-wrap transformavam cada linha em um card da largura da tabela,
-   com rótulos fora da tela e valores cortados — o scroll até existia,
-   mas nada ficava legível sem rolar para os dois lados.
-   Tarefas saiu deste bloco em 13/12/2026: a tabela de 980px abria
-   rolada até a coluna Ações no celular e só os botões apareciam, sem
-   descrição/obra/responsável. A Lista de tarefas vira cards (bloco
-   logo abaixo), como Presença/Compras. */
+/* Movimentacao de estoque: ordem de leitura do card — material, tipo,
+   quantidade, obra e data primeiro; o resto em linhas secundarias.
+   A ordem do DOM (e da tabela desktop) nao muda. */
 @media (max-width: 768px) {
-  .movestoque-page .mv-table-wrap table,
-  .master-page .table-wrap table { display: table; }
-  .movestoque-page .mv-table-wrap thead,
-  .master-page .table-wrap thead { display: table-header-group; }
-  .movestoque-page .mv-table-wrap tbody,
-  .master-page .table-wrap tbody { display: table-row-group; }
-  .movestoque-page .mv-table-wrap tr,
-  .master-page .table-wrap tr {
-    display: table-row; margin: 0; padding: 0; overflow: visible;
-    border: 0; border-radius: 0; background: transparent;
-  }
-  .movestoque-page .mv-table-wrap td,
-  .movestoque-page .mv-table-wrap td:last-child,
-  .master-page .table-wrap td,
-  .master-page .table-wrap td:last-child {
-    display: table-cell; width: auto; min-height: 0; position: static;
-    padding: 11px 14px; text-align: left; vertical-align: middle;
-    background: transparent; border-bottom: 1px solid var(--ux-line);
-    word-break: normal;
-  }
-  .movestoque-page .mv-table-wrap .cod,
-  .master-page .table-wrap .cod { white-space: nowrap; }
-  .movestoque-page .mv-table-wrap td::before,
-  .master-page .table-wrap td::before { content: none; display: none; }
-  .movestoque-page .mv-table-wrap td:empty,
-  .master-page .table-wrap td:empty { display: table-cell; }
-  /* Mantém as ações na mesma linha; a tabela rola na horizontal. */
-  .movestoque-page .mv-table-wrap td:last-child,
-  .master-page .table-wrap td:last-child { white-space: nowrap; }
-  .movestoque-page .mv-table-wrap tbody tr:last-child td,
-  .master-page .table-wrap tbody tr:last-child td { border-bottom: 0; }
+  .movestoque-page .mv-table-wrap tr.mv-row { display: flex; flex-direction: column; }
+  .movestoque-page .mv-table-wrap td[data-label="Material"] { order: 1; }
+  .movestoque-page .mv-table-wrap td[data-label="Tipo"] { order: 2; }
+  .movestoque-page .mv-table-wrap td[data-label="Qtd."] { order: 3; }
+  .movestoque-page .mv-table-wrap td[data-label="Obra"] { order: 4; }
+  .movestoque-page .mv-table-wrap td[data-label="Data"] { order: 5; }
+  .movestoque-page .mv-table-wrap td[data-label="Cód. Mat."] { order: 6; }
+  .movestoque-page .mv-table-wrap td[data-label="Frente"] { order: 7; }
+  .movestoque-page .mv-table-wrap td[data-label="Retirado por"] { order: 8; }
+  .movestoque-page .mv-table-wrap td[data-label="Autorizado por"] { order: 9; }
+  .movestoque-page .mv-table-wrap td[data-label="NF/Pedido"] { order: 10; }
+  .movestoque-page .mv-table-wrap td[data-label="Val. Unit."] { order: 11; }
+  .movestoque-page .mv-table-wrap td[data-label="Val. Total"] { order: 12; }
+  .movestoque-page .mv-table-wrap td[data-label="Obs."] { order: 13; }
+  .movestoque-page .mv-table-wrap tr.mv-row td:last-child { order: 14; flex-wrap: wrap; }
+}
+/* Celula opcional vazia da movimentacao: travessao no desktop; no card
+   mobile a linha some pela regra global td:empty. */
+.movestoque-page .mv-table-wrap td.mv-vazio::before { content: "—"; }
+@media (max-width: 768px) {
+  .movestoque-page .mv-table-wrap td.mv-vazio { display: none; }
+}
+
+/* Tabelas Kiwify do Super admin: mesma largura desktop de antes (640px),
+   cards no celular via wrapper .table-wrap + data-labels do render. */
+.kiwify-table { min-width: 640px; }
+@media (max-width: 768px) {
+  .master-page .kiwify-table-wrap { padding: 12px 0; }
+  .kiwify-table { min-width: 0; }
 }
 
 /* Lista de tarefas no celular: cards (padrao Presenca/Compras).

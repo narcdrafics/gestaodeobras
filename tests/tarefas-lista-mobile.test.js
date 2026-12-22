@@ -5,8 +5,8 @@
 // obra nem responsavel. A tabela tem min-width de 980px e, no celular,
 // abria rolada ate a coluna Acoes; o conteudo ficava fora da tela.
 //
-// Correcao: Tarefas saiu do bloco "tabela + scroll horizontal"
-// (movestoque e super admin continuam la) e segue o padrao de cards
+// Correcao: Tarefas saiu do bloco "tabela + scroll horizontal" e segue o
+// padrao de cards (movestoque/super admin/trabalhadores sairam em 22/12)
 // mobile das outras paginas claras (Presenca/Compras): cada tarefa e um
 // card com rotulos (data-label ja existia em todas as celulas de
 // conteudo) e as acoes no rodape do card. Desktop inalterado.
@@ -31,12 +31,12 @@ describe("lista de tarefas — cards no mobile", () => {
     expect(blocoCards).toMatch(/\.tarefas-page \.tar-table-wrap table \{ min-width: 0; \}/);
   });
 
-  it("tarefas nao esta mais no bloco de tabela com scroll horizontal", () => {
-    const i = css.indexOf("Movimentação de estoque e Super admin no celular");
-    const blocoScroll = css.slice(i, css.indexOf("Lista de tarefas no celular: cards"));
-    expect(blocoScroll).not.toMatch(/\.tarefas-page \.tar-table-wrap/);
-    expect(blocoScroll).toMatch(/\.movestoque-page \.mv-table-wrap table/);
-    expect(blocoScroll).toMatch(/\.master-page \.table-wrap table/);
+  it("tarefas nao esta no bloco de cards das outras tabelas largas", () => {
+    const i = css.indexOf("Trabalhadores, Movimentacao de estoque e Super admin no celular: cards");
+    const blocoCardsOutras = css.slice(i, css.indexOf("Lista de tarefas no celular: cards"));
+    expect(blocoCardsOutras).not.toMatch(/\.tarefas-page \.tar-table-wrap/);
+    expect(blocoCardsOutras).toMatch(/\.movestoque-page \.mv-table-wrap table/);
+    expect(blocoCardsOutras).toMatch(/\.master-page \.table-wrap table/);
   });
 
   it("acoes quebram linha dentro do card (nao vazam da tela)", () => {

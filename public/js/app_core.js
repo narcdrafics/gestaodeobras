@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261222001';
+const HTML_CACHE_VERSION = '20261222002';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3763,11 +3763,11 @@ function renderEstoque() {
       const entrada = parseFloat(e.entrada) || 0;
       const saida = parseFloat(e.saida) || 0;
       return `<tr data-idx="${i}">
-          <td><span class="cod">${e.cod || '—'}</span></td><td>${e.mat || '—'}</td><td>${e.unid || '—'}</td>
-          <td>${obName(e.obra)}</td><td>${minimo}</td><td>${entrada}</td><td>${saida}</td>
-          <td><b style="color:${saldo <= minimo ? 'var(--red)' : saldo <= minimo * 1.5 ? 'var(--orange)' : 'var(--green)'}">${saldo}</b></td>
-          <td>${fmt(e.custo)}</td><td>${fmt(saldo * (parseFloat(e.custo) || 0))}</td>
-          <td>${statusBadge(s)}</td>
+          <td data-label="Cód."><span class="cod">${e.cod || '—'}</span></td><td data-label="Material"><b>${e.mat || '—'}</b></td><td data-label="Unid.">${e.unid || '—'}</td>
+          <td data-label="Obra">${obName(e.obra)}</td><td data-label="Estq. Mín.">${minimo}</td><td data-label="Qtd. Entrada">${entrada}</td><td data-label="Qtd. Saída">${saida}</td>
+          <td data-label="Saldo"><b style="color:${saldo <= minimo ? 'var(--red)' : saldo <= minimo * 1.5 ? 'var(--orange)' : 'var(--green)'}">${saldo}</b></td>
+          <td data-label="Custo Unit.">${fmt(e.custo)}</td><td data-label="Valor Total">${fmt(saldo * (parseFloat(e.custo) || 0))}</td>
+          <td data-label="Status">${statusBadge(s)}</td>
           <td>
             <button class="btn btn-secondary btn-sm" onclick="editEstoque(${i})" title="Editar material" aria-label="Editar material" style="margin-right:8px"><span class="material-symbols-outlined md-16">edit</span> Editar</button>
             <button class="btn btn-danger btn-sm" onclick="deleteItem('estoque',${i})">Excluir</button>
@@ -3855,14 +3855,19 @@ window.filtrarTabelaEstoque = filtrarTabelaEstoque;
 
 // ==================== MOV. ESTOQUE ====================
 function renderMovEstoque() {
+  // Celula opcional vazia: no desktop o CSS mostra o travessao; no card
+  // mobile a linha some (td:empty) em vez de repetir "—" em 5 linhas.
+  const opcional = (rotulo, valor) => valor
+    ? `<td data-label="${rotulo}">${valor}</td>`
+    : `<td data-label="${rotulo}" class="mv-vazio"></td>`;
   safeSetInner('movest-tbody', DB.movEstoque.length
-    ? DB.movEstoque.map((m, i) => `<tr>
-        <td>${fmtDate(m.data)}</td><td><span class="cod">${m.codMat || '—'}</span></td><td>${m.mat || '—'}</td>
-        <td>${obName(m.obra)}</td>
-        <td><span class="badge ${m.tipo === 'Entrada' ? 'badge-green' : m.tipo === 'Saída' ? 'badge-orange' : m.tipo === 'Retorno' ? 'badge-blue' : (m.tipo || '').includes('Entrada') ? 'badge-blue' : 'badge-purple'}">${m.tipo || '—'}</span></td>
-        <td>${parseFloat(m.qtd) || 0}</td><td>${m.frente || '—'}</td><td>${m.retirado || '—'}</td>
-        <td>${m.autor || '—'}</td><td>${m.nf || '—'}</td>
-        <td>${fmt(m.vunit)}</td><td>${fmt(m.vtotal)}</td><td>${m.obs || '—'}</td>
+    ? DB.movEstoque.map((m, i) => `<tr class="mv-row">
+        <td data-label="Data">${fmtDate(m.data)}</td><td data-label="Cód. Mat."><span class="cod">${m.codMat || '—'}</span></td><td data-label="Material"><b>${m.mat || '—'}</b></td>
+        <td data-label="Obra">${obName(m.obra)}</td>
+        <td data-label="Tipo"><span class="badge ${m.tipo === 'Entrada' ? 'badge-green' : m.tipo === 'Saída' ? 'badge-orange' : m.tipo === 'Retorno' ? 'badge-blue' : (m.tipo || '').includes('Entrada') ? 'badge-blue' : 'badge-purple'}">${m.tipo || '—'}</span></td>
+        <td data-label="Qtd.">${parseFloat(m.qtd) || 0}</td>${opcional('Frente', m.frente)}${opcional('Retirado por', m.retirado)}
+        ${opcional('Autorizado por', m.autor)}${opcional('NF/Pedido', m.nf)}
+        <td data-label="Val. Unit.">${fmt(m.vunit)}</td><td data-label="Val. Total">${fmt(m.vtotal)}</td>${opcional('Obs.', m.obs)}
         <td>
           <button class="btn btn-secondary btn-sm" onclick="editMovEstoque(${i})" title="Editar movimentação" aria-label="Editar movimentação" style="margin-right:8px"><span class="material-symbols-outlined md-16">edit</span> Editar</button>
           <button class="btn btn-danger btn-sm" onclick="deleteItem('movEstoque',${i})">Excluir</button>
@@ -6492,8 +6497,8 @@ function htmlUsuariosVazio() {
   if (usuarioSessao && usuarioSessao.email) {
     const papel = usuarioSessao.role || 'admin';
     return `<tr>
-        <td><b>${usuarioSessao.email}</b></td><td>${usuarioSessao.name || ''}</td>
-        <td><span class="badge ${papel === 'admin' ? 'badge-red' : papel === 'rh' ? 'badge-purple' : papel === 'engenheiro' ? 'badge-blue' : papel === 'pendente' ? 'badge-orange' : 'badge-green'}">${papel === 'rh' ? 'RH' : papel.toUpperCase()}</span></td>
+        <td data-label="E-mail do Usuário"><b>${usuarioSessao.email}</b></td><td data-label="Nome Completo">${usuarioSessao.name || ''}</td>
+        <td data-label="Nível de Acesso (Perfil)"><span class="badge ${papel === 'admin' ? 'badge-red' : papel === 'rh' ? 'badge-purple' : papel === 'engenheiro' ? 'badge-blue' : papel === 'pendente' ? 'badge-orange' : 'badge-green'}">${papel === 'rh' ? 'RH' : papel.toUpperCase()}</span></td>
         <td><span style="color:var(--text3)">Sessão atual</span></td>
       </tr>`;
   }
@@ -6527,8 +6532,8 @@ function renderAdmin() {
 
   safeSetInner('usuarios-tbody', (DB.usuarios && DB.usuarios.length)
     ? DB.usuarios.map((u, i) => `<tr>
-        <td><b>${u.email || u.username}</b></td><td>${u.name}${u.acessoObras === 'especificas' ? ` <span class="badge badge-orange" title="Acesso restrito às obras designadas">${(u.obrasPermitidas || []).length} obra(s)</span>` : ''}</td>
-        <td><span class="badge ${u.role === 'admin' ? 'badge-red' : u.role === 'rh' ? 'badge-purple' : u.role === 'engenheiro' ? 'badge-blue' : u.role === 'pendente' ? 'badge-orange' : 'badge-green'}">${u.role === 'rh' ? 'RH' : u.role.toUpperCase()}</span></td>
+        <td data-label="E-mail do Usuário"><b>${u.email || u.username}</b></td><td data-label="Nome Completo">${u.name}${u.acessoObras === 'especificas' ? ` <span class="badge badge-orange" title="Acesso restrito às obras designadas">${(u.obrasPermitidas || []).length} obra(s)</span>` : ''}</td>
+        <td data-label="Nível de Acesso (Perfil)"><span class="badge ${u.role === 'admin' ? 'badge-red' : u.role === 'rh' ? 'badge-purple' : u.role === 'engenheiro' ? 'badge-blue' : u.role === 'pendente' ? 'badge-orange' : 'badge-green'}">${u.role === 'rh' ? 'RH' : u.role.toUpperCase()}</span></td>
         <td>
            <button class="btn btn-secondary btn-sm" onclick="editUsuario(${i})" title="Editar usuário" aria-label="Editar usuário" style="margin-right:8px"><span class="material-symbols-outlined md-16">edit</span> Editar</button>
            <button class="btn btn-danger btn-sm" onclick="deleteUsuario(${i})">Excluir</button>
@@ -6749,18 +6754,18 @@ async function renderSuperAdmin() {
       }
 
       return `<tr>
-            <td>
+            <td data-label="Empresa / Tenant ID">
                 <div style="font-weight:600">${_escMaster(config.nomeEmpresa || 'Sem Nome')}</div>
                 <div style="font-size:10px; opacity:0.6">${_escMaster(config.slug || t.slug || tid)}.obrareal.com · <b>${_escMaster(t.plano || 'free_trial')}</b></div>
                 ${vencTxt}
             </td>
-            <td>${displayEmail}</td>
-            <td>
+            <td data-label="E-mail Admin">${displayEmail}</td>
+            <td data-label="Origem / Ativação">
                 <div>${origemBadge}</div>
                 <div style="margin-top:3px;">${statusBadge}</div>
             </td>
-            <td>${pgtoInfo}</td>
-            <td>
+            <td data-label="Último Pagamento">${pgtoInfo}</td>
+            <td data-label="Limites (Obras/Usr)">
                 <div style="font-size:11px;"><b>Obras:</b> ${_escMaster(config.limiteObras || 2)}</div>
                 <div style="font-size:11px;"><b>Usuários:</b> ${_escMaster(config.limiteUsuarios || 2)}</div>
             </td>
@@ -6798,14 +6803,14 @@ async function renderSuperAdmin() {
         }
 
         return `<tr>
-                <td><div style="font-weight:600">${_escMaster(p.name || 'Sem Nome')}</div></td>
-                <td>${_escMaster(p.email || 'N/A')}</td>
-                <td><span class="badge badge-gray">${_escMaster((p.role || '').toUpperCase())}</span></td>
-                <td>
+                <td data-label="Nome do Usuário"><div style="font-weight:600">${_escMaster(p.name || 'Sem Nome')}</div></td>
+                <td data-label="E-mail">${_escMaster(p.email || 'N/A')}</td>
+                <td data-label="Cargo (Role)"><span class="badge badge-gray">${_escMaster((p.role || '').toUpperCase())}</span></td>
+                <td data-label="Empresa (Slug) / Tenant ID">
                     <div style="font-weight:600">${nomeEmp}</div>
                     ${extraInfo}
                 </td>
-                <td>
+                <td data-label="Status">
                     ${pStatusBadge}
                 </td>
                 <td>
@@ -6925,11 +6930,11 @@ async function renderWebhookLogs() {
       else if (result.includes('Aviso')) resColor = 'var(--ux-amber)';
 
       return `<tr style="font-size:12px;">
-        <td style="white-space:nowrap;">${dateStr}</td>
-        <td><span class="badge ${badgeClass}" style="${badgeStyle}">${statusRaw}</span></td>
-        <td><b>${email}</b></td>
-        <td><code>${tenantId}</code></td>
-        <td style="color:${resColor}; font-weight:500;">${result}</td>
+        <td data-label="Data/Hora">${dateStr}</td>
+        <td data-label="Status Evento"><span class="badge ${badgeClass}" style="${badgeStyle}">${statusRaw}</span></td>
+        <td data-label="E-mail"><b>${email}</b></td>
+        <td data-label="Tenant ID"><code>${tenantId}</code></td>
+        <td data-label="Resultado Processamento" style="color:${resColor}; font-weight:500;">${result}</td>
       </tr>`;
     }).join('');
 
@@ -7030,9 +7035,20 @@ function _kiwifyLinhaVazia(colunas, mensagem) {
 }
 
 function _kiwifyTabela(cabecalhos, linhas) {
-  return '<div style="overflow-x:auto;"><table style="font-size:12px;min-width:640px;">' +
+  // Os data-labels alimentam os cards do celular (mesmo padrao das outras
+  // tabelas): cada celula recebe o titulo da sua coluna, na ordem. Linha de
+  // estado vazio (colspan) fica sem rotulo.
+  const rotuladas = linhas.map(linha => {
+    let coluna = 0;
+    return linha.replace(/<td(?=[ >])/g, (trecho, posicao, inteiro) => {
+      if (inteiro.slice(posicao, posicao + 40).includes('colspan')) return trecho;
+      const rotulo = cabecalhos[coluna++];
+      return rotulo ? `<td data-label="${_escMaster(rotulo)}"` : trecho;
+    });
+  });
+  return '<div class="table-wrap kiwify-table-wrap"><table class="kiwify-table" style="font-size:12px;">' +
     '<thead><tr>' + cabecalhos.map(h => `<th>${_escMaster(h)}</th>`).join('') + '</tr></thead>' +
-    '<tbody>' + linhas.join('') + '</tbody></table></div>';
+    '<tbody>' + rotuladas.join('') + '</tbody></table></div>';
 }
 
 function _renderKiwifyProducts(dados) {
@@ -7149,11 +7165,11 @@ async function loadAdminAudit() {
       return;
     }
     tbody.innerHTML = itens.map(item => `<tr style="font-size:12px;">
-      <td style="white-space:nowrap;">${_escMaster(item.timestamp ? new Date(item.timestamp).toLocaleString('pt-BR') : '—')}</td>
-      <td>${_escMaster(item.atorEmail || item.atorUid || '—')}</td>
-      <td><code>${_escMaster(item.acao || '—')}</code></td>
-      <td>${_escMaster(item.alvo || '—')}</td>
-      <td style="color:${item.sucesso ? 'var(--ux-green)' : 'var(--ux-red)'};">
+      <td data-label="Data/Hora">${_escMaster(item.timestamp ? new Date(item.timestamp).toLocaleString('pt-BR') : '—')}</td>
+      <td data-label="Mestre">${_escMaster(item.atorEmail || item.atorUid || '—')}</td>
+      <td data-label="Ação"><code>${_escMaster(item.acao || '—')}</code></td>
+      <td data-label="Alvo">${_escMaster(item.alvo || '—')}</td>
+      <td data-label="Resultado" style="color:${item.sucesso ? 'var(--ux-green)' : 'var(--ux-red)'};">
         ${item.sucesso ? 'Sucesso' : 'Falha'}${item.detalhes ? ' · ' + _escMaster(item.detalhes) : ''}
       </td>
     </tr>`).join('');
@@ -7323,11 +7339,11 @@ async function renderMasterUsers() {
 
     tbody.innerHTML = masters.map(m => `
     <tr>
-      <td>
+      <td data-label="Nome / E-mail">
          <b>${_escMaster(m.nome || 'Sem Nome')}</b><br>
          <small style="opacity:0.6">${_escMaster(m.email)}</small>
       </td>
-      <td><span class="badge badge-gray">${_escMaster(m.origem || 'N/A')}</span></td>
+      <td data-label="Origem"><span class="badge badge-gray">${_escMaster(m.origem || 'N/A')}</span></td>
       <td>
          <button class="btn btn-secondary btn-sm" onclick="sendMasterPasswordReset(${_jsArgMaster(m.email)})" title="Enviar link de criação/redefinição de senha por e-mail"><span class="material-symbols-outlined md-16">key</span> Senha</button>
          <button class="btn btn-danger btn-sm" onclick="deleteMasterUser(${_jsArgMaster(m.email)})" style="margin-left:4px;" title="Remover acesso master" aria-label="Remover acesso master"><span class="material-symbols-outlined md-16">delete</span> Excluir</button>
