@@ -20,7 +20,7 @@
       padding: 10px 14px;
       margin-bottom: 20px;
       font-size: 13px;
-      color: #FF6B6B;
+      color: var(--red);
       display: flex;
       gap: 8px;
       align-items: flex-start;
@@ -127,7 +127,7 @@
     <div class="form-group" id="campo-motivo">
       <label class="form-label" for="mov-motivo">
         Motivo <span id="motivo-required-label" class="required" style="display:none">*</span>
-        <span id="motivo-opcional-label" style="font-weight:400;color:#6b7280;font-size:12px">(opcional)</span>
+        <span id="motivo-opcional-label" style="font-weight:400;color:var(--text3);font-size:12px">(opcional)</span>
       </label>
       <textarea id="mov-motivo" class="form-control" rows="2"
                 placeholder="Ex: Material retornou após fim da fase de alvenaria..."></textarea>
@@ -159,36 +159,36 @@
   align-items: center;
   gap: 4px;
   padding: 12px 8px;
-  border: 1.5px solid var(--border, #2a2a2a);
+  border: 1.5px solid var(--border);
   border-radius: 8px;
-  background: var(--card, #141414);
-  color: var(--text, #e5e5e5);
+  background: var(--card);
+  color: var(--text);
   cursor: pointer;
   transition: all 0.15s;
   text-align: center;
 }
 .mov-tipo-btn:hover {
-  border-color: var(--accent, #F26B1D);
-  background: rgba(242,107,29,0.06);
+  border-color: var(--accent);
+  background: rgba(var(--brand-rgb),0.06);
 }
 .mov-tipo-btn.ativo {
-  border-color: var(--accent, #F26B1D);
-  background: rgba(242,107,29,0.1);
-  color: var(--accent, #F26B1D);
+  border-color: var(--accent);
+  background: rgba(var(--brand-rgb),0.1);
+  color: var(--accent);
 }
 .mov-tipo-icon { font-size: 22px; }
 .mov-tipo-label { font-size: 13px; font-weight: 600; }
-.mov-tipo-desc { font-size: 11px; color: #6b7280; }
-.mov-tipo-btn.ativo .mov-tipo-desc { color: var(--accent, #F26B1D); opacity: 0.7; }
+.mov-tipo-desc { font-size: 11px; color: var(--text3); }
+.mov-tipo-btn.ativo .mov-tipo-desc { color: var(--accent); opacity: 0.7; }
 
 .mov-entrada-bloqueada {
   margin-top: 4px;
   padding: 8px 12px;
-  background: rgba(255,255,255,0.03);
-  border: 1px dashed #333;
+  background: var(--bg);
+  border: 1px dashed var(--border);
   border-radius: 6px;
   font-size: 12px;
-  color: #555;
+  color: var(--text3);
   cursor: not-allowed;
   text-align: center;
   transition: border-color 0.2s;
@@ -200,8 +200,8 @@
 
 .mov-item-info {
   margin-top: 8px;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid #222;
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 14px;
   font-size: 13px;
@@ -220,16 +220,16 @@
   border: 1px solid rgba(74,158,255,0.2);
   border-radius: 6px;
   font-size: 12px;
-  color: #4A9EFF;
+  color: var(--blue);
 }
 
 .mov-unidade-badge {
-  background: #1a1a1a;
-  border: 1px solid #333;
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 8px 14px;
   font-size: 13px;
-  color: #9ca3af;
+  color: var(--text3);
   white-space: nowrap;
   min-width: 48px;
   text-align: center;
@@ -252,19 +252,18 @@
 }
 .mov-erros-container li {
   font-size: 13px;
-  color: #FF6B6B;
+  color: var(--red);
   display: flex;
   gap: 8px;
 }
 .mov-erros-container li::before { content: 'error'; font-family: 'Material Symbols Outlined'; font-size: 14px; flex-shrink: 0; }
 
-.form-error { font-size: 12px; color: #FF6B6B; margin-top: 4px; }
-.form-hint  { font-size: 12px; color: #6b7280; margin-top: 4px; }
+.form-error { font-size: 12px; color: var(--red); margin-top: 4px; }
 .required   { color: var(--brand); }
 
 .spinner {
   width: 14px; height: 14px;
-  border: 2px solid rgba(255,255,255,0.3);
+  border: 2px solid rgba(var(--brand-rgb),0.3);
   border-top-color: #fff;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;

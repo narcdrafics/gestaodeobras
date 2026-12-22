@@ -3,22 +3,18 @@
   <button class="modal-close" onclick="closeModal('modal-cancelar-assinatura')" aria-label="Fechar"><span class="material-symbols-outlined md-18">close</span></button>
 </div>
 
-<div id="cancel-corpo" style="padding:20px 22px;">
+<div id="cancel-corpo">
   <p id="cancel-resumo" style="font-size:13px; color:var(--text2); line-height:1.6; margin:0 0 14px;"></p>
 
   <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:8px;">Qual o motivo do cancelamento?</div>
-  <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
-    <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
-      <input type="radio" name="cancel-motivo" value="preco"> Está caro para o meu momento
+  <div class="form-choice-list">
+    <label class="form-choice"><input type="radio" name="cancel-motivo" value="preco"> Está caro para o meu momento
     </label>
-    <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
-      <input type="radio" name="cancel-motivo" value="nao_uso"> Não estou usando
+    <label class="form-choice"><input type="radio" name="cancel-motivo" value="nao_uso"> Não estou usando
     </label>
-    <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
-      <input type="radio" name="cancel-motivo" value="falta_recurso"> Falta um recurso que eu preciso
+    <label class="form-choice"><input type="radio" name="cancel-motivo" value="falta_recurso"> Falta um recurso que eu preciso
     </label>
-    <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
-      <input type="radio" name="cancel-motivo" value="outro"> Outro motivo
+    <label class="form-choice"><input type="radio" name="cancel-motivo" value="outro"> Outro motivo
     </label>
   </div>
 

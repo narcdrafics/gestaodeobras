@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261216001';
+const HTML_CACHE_VERSION = '20261222001';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -2444,11 +2444,13 @@ function calcAlmocoTotal() {
 
 function toggleAlmocoModo() {
   const modo = document.querySelector('input[name="al-modo"]:checked')?.value;
-  const indiv = document.getElementById('al-indiv-grp');
+  const indiv = document.getElementById('al-indiv-panel') || document.getElementById('al-indiv-grp');
   const massa = document.getElementById('al-massa-grp');
   const lista = document.getElementById('al-lista-massa');
+  const hint = document.getElementById('al-dados-hint');
   if (!indiv || !massa) return;
   if (typeof atualizarDatalistEquipesAlmoco === 'function') atualizarDatalistEquipesAlmoco();
+  if (hint) hint.style.display = modo === 'massa' ? '' : 'none';
   if (modo === 'massa') {
     indiv.style.display = 'none';
     massa.style.display = '';
@@ -2462,12 +2464,12 @@ function toggleAlmocoModo() {
     if (lista) {
       lista.innerHTML = trabList.length > 0
         ? trabList.map(t => `
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;background:rgba(var(--accent-rgb),0.03);padding:4px 8px;border-radius:4px;border:1px solid rgba(255,255,255,0.05)">
+            <label class="form-check-item">
               <input type="checkbox" class="al-massa-check" value="${t.nome}" data-cod="${t.cod}">
-              <span style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.nome}${t.equipe ? ' (' + t.equipe + ')' : ''}</span>
+              <span class="form-check-item-name">${t.nome}${t.equipe ? ' (' + t.equipe + ')' : ''}</span>
             </label>
           `).join('')
-        : '<p style="font-size:12px;color:var(--text3);padding:5px">Nenhum funcionário ativo na obra.</p>';
+        : '<p class="form-check-empty">Nenhum funcionário ativo na obra.</p>';
     }
   } else {
     indiv.style.display = '';
@@ -7777,10 +7779,10 @@ function renderUsrObrasLista(selecionadas) {
   const sel = new Set((selecionadas || []).map(String));
   const obras = DB.obras || [];
   box.innerHTML = obras.length
-    ? obras.map(o => `<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;">
+    ? obras.map(o => `<label class="form-check-item">
         <input type="checkbox" class="usr-obra-chk" value="${_escUsrObra(o.cod)}" ${sel.has(String(o.cod)) ? 'checked' : ''}>
-        <span>${_escUsrObra(o.cod)} — ${_escUsrObra(o.nome)}</span></label>`).join('')
-    : '<div style="color:var(--text3);font-size:12px">Nenhuma obra cadastrada ainda.</div>';
+        <span class="form-check-item-name">${_escUsrObra(o.cod)} — ${_escUsrObra(o.nome)}</span></label>`).join('')
+    : '<div class="form-check-empty">Nenhuma obra cadastrada ainda.</div>';
 }
 
 function toggleUsrObras() {
@@ -8247,7 +8249,7 @@ async function openModal(id) {
     if (typeof toggleAlmocoParcial === 'function') toggleAlmocoParcial();
     const radioIndiv = m.querySelector('input[name="al-modo"][value="individual"]');
     if (radioIndiv) { radioIndiv.checked = true; }
-    const indivGrp = document.getElementById('al-indiv-grp');
+    const indivGrp = document.getElementById('al-indiv-panel') || document.getElementById('al-indiv-grp');
     const massaGrp = document.getElementById('al-massa-grp');
     if (indivGrp) indivGrp.style.display = '';
     if (massaGrp) massaGrp.style.display = 'none';
@@ -8298,7 +8300,7 @@ async function closeModal(id) {
     alEditIdx.value = '-1';
     const radioIndiv = document.querySelector('input[name="al-modo"][value="individual"]');
     if (radioIndiv) radioIndiv.checked = true;
-    const indivGrp = document.getElementById('al-indiv-grp');
+    const indivGrp = document.getElementById('al-indiv-panel') || document.getElementById('al-indiv-grp');
     const massaGrp = document.getElementById('al-massa-grp');
     if (indivGrp) indivGrp.style.display = '';
     if (massaGrp) massaGrp.style.display = 'none';
@@ -8356,16 +8358,16 @@ function filterTrabByObra() {
   if (listaMassa) {
     listaMassa.innerHTML = filtered.length > 0
       ? filtered.map(t => `
-        <label style="display: flex; flex-direction: column; gap: 2px; cursor: pointer; background: rgba(var(--accent-rgb), 0.03); padding: 8px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);">
-          <span style="display: flex; align-items: center; gap: 6px;">
-            <input type="checkbox" class="pr-massa-check" value="${t.cod}">
-            <span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.nome}</span>
+        <label class="form-check-item">
+          <input type="checkbox" class="pr-massa-check" value="${t.cod}">
+          <span class="form-check-item-main">
+            <span class="form-check-item-name">${t.nome}</span>
+            <span class="form-check-item-meta">${t.funcao || '—'} • Diária ${fmt(t.diaria)}</span>
+            <span class="form-check-item-meta">Total: <b class="pr-massa-total" data-cod="${t.cod}">${fmt(0)}</b></span>
           </span>
-          <span style="font-size: 12px; color: var(--text3); padding-left: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${t.funcao || '—'} • Diária ${fmt(t.diaria)}</span>
-          <span style="font-size: 12px; padding-left: 22px;">Total: <b class="pr-massa-total" data-cod="${t.cod}">${fmt(0)}</b></span>
         </label>
       `).join('')
-      : '<p style="font-size: 12px; color: var(--text3); padding: 5px;">Nenhum funcionário ativo na obra.</p>';
+      : '<p class="form-check-empty">Nenhum funcionário ativo na obra.</p>';
   }
 
   // Prévia dos totais por trabalhador (modo massa).
@@ -8406,6 +8408,12 @@ function atualizarTotaisMassa() {
 function fillTrabInfo() {
   const trabEl = document.getElementById('pr-trab');
   if (!trabEl) return;
+  // Em massa, função/diária/total são da ficha de cada selecionado: o
+  // trabalhador do select individual não pode repovoar esses campos
+  // (valor fantasma) nem esconder a H. Extra compartilhada do lote.
+  const emMassa = typeof document.querySelector === 'function' &&
+    document.querySelector('input[name="pr-modo"]:checked')?.value === 'massa';
+  if (emMassa) { calcPresenca(); return; }
   const sel = trabEl.value;
   const t = DB.trabalhadores.find(x => x.cod === sel);
 
@@ -8453,7 +8461,8 @@ function calcPresenca() {
 
   const trabCod = document.getElementById('pr-trab')?.value;
   const trabData = (window.DB && DB.trabalhadores) ? DB.trabalhadores.find(t => t.cod === trabCod) : {};
-  const isInformal = trabData && trabData.vinculo === 'Informal';
+  const emMassaCalc = typeof document.querySelector === 'function' && document.querySelector('input[name="pr-modo"]:checked')?.value === 'massa';
+  const isInformal = !emMassaCalc && trabData && trabData.vinculo === 'Informal';
 
   const diaria = parseMoney(document.getElementById('pr-diaria').value);
 
@@ -8499,7 +8508,8 @@ function calcTotalManual() {
 
   const trabCod = document.getElementById('pr-trab')?.value;
   const trabData = (window.DB && DB.trabalhadores) ? DB.trabalhadores.find(t => t.cod === trabCod) : {};
-  const isInformal = trabData && trabData.vinculo === 'Informal';
+  const emMassaManual = typeof document.querySelector === 'function' && document.querySelector('input[name="pr-modo"]:checked')?.value === 'massa';
+  const isInformal = !emMassaManual && trabData && trabData.vinculo === 'Informal';
 
   if (isInformal) {
     hextra = 0; // Tranca horas extras de Informais quando ditam manualmente
@@ -8593,7 +8603,13 @@ async function editObra(idx) {
 window.toggleTrabCltFields = function () {
   const bloco = document.getElementById('tr-clt-fields');
   const vinculo = document.getElementById('tr-vinculo');
-  if (bloco) bloco.style.display = vinculo && vinculo.value === 'CLT' ? '' : 'none';
+  const ehCLT = !!(vinculo && vinculo.value === 'CLT');
+  if (bloco) bloco.style.display = ehCLT ? '' : 'none';
+  // Diária é campo de diarista: some no CLT. O valor gravado é preservado
+  // de propósito (trocar de vínculo não apaga dado), mas não é exibido
+  // como se fizesse parte do fechamento mensal.
+  const diariaGrp = document.getElementById('tr-diaria-grp');
+  if (diariaGrp) diariaGrp.style.display = ehCLT ? 'none' : '';
   window.atualizarHintJornadaClt();
 };
 
@@ -9046,27 +9062,36 @@ async function savePresenca(keepOpen = false) {
 
 // Helpers para Presença em Massa e Regras SaaS
 function togglePresencaModo() {
-  const modo = document.querySelector('input[name="pr-modo"]:checked').value;
-  const indivGrp = document.getElementById('pr-indiv-grp');
+  const modo = document.querySelector('input[name="pr-modo"]:checked')?.value;
+  const indivPanel = document.getElementById('pr-indiv-panel') || document.getElementById('pr-indiv-grp');
   const massaGrp = document.getElementById('pr-massa-grp');
   const hExtGrp = document.getElementById('pr-hextra-grp');
-
+  const hint = document.getElementById('pr-dados-hint');
   const totalEl = document.getElementById('pr-total');
   const diariaEl = document.getElementById('pr-diaria');
+  const funcaoEl = document.getElementById('pr-funcao');
+  if (hint) hint.style.display = modo === 'massa' ? '' : 'none';
   if (modo === 'massa') {
-    indivGrp.style.display = 'none';
-    massaGrp.style.display = '';
-    hExtGrp.style.display = 'none'; // No modo massa esconde HE por padrão pra agilizar
+    // Só os campos do modo aparecem: o painel individual (trabalhador,
+    // função, diária, total único) some inteiro. Data/obra e os dados do
+    // lançamento ficam — são os parâmetros compartilhados do lote.
+    if (indivPanel) indivPanel.style.display = 'none';
+    if (massaGrp) massaGrp.style.display = '';
+    // H. Extra é parâmetro do lote (o save aplica a cada selecionado,
+    // zerando só para informal): fica visível para não virar valor
+    // fantasma herdado do modo individual.
+    if (hExtGrp) hExtGrp.style.display = '';
     // O total é calculado por trabalhador no save: o campo único não é usado
-    // em massa — desabilita e limpa para não exibir um valor enganoso.
+    // em massa — desabilita e limpa para não exibir nem enviar valor fantasma.
     if (totalEl) { totalEl.disabled = true; totalEl.value = ''; totalEl.placeholder = 'Calculado por trabalhador'; }
     if (diariaEl) diariaEl.value = '';
+    if (funcaoEl) funcaoEl.value = '';
     filterTrabByObra();
   } else {
-    indivGrp.style.display = '';
-    massaGrp.style.display = 'none';
+    if (indivPanel) indivPanel.style.display = '';
+    if (massaGrp) massaGrp.style.display = 'none';
     if (totalEl) { totalEl.disabled = false; totalEl.placeholder = ''; }
-    fillTrabInfo(); // Recalcula visibilidade do HE
+    fillTrabInfo(); // Recalcula visibilidade do HE e função/diária/total
   }
 }
 
@@ -9428,7 +9453,7 @@ window.renderLoteTbody = function () {
     const funcao = String(item.funcao || 'Sem função').trim();
     const rotuloDiarias = `${item.diarias} ${item.diarias === 1 ? 'dia' : 'dias'}`;
     return `<tr class="lote-row">
-    <td data-label="Selecionar" class="lote-col-check" style="text-align:center"><input type="checkbox" class="ck-lote-item" value="${i}" onchange="updateLoteTotal()" style="transform:scale(1.2)"></td>
+    <td data-label="Selecionar" class="lote-col-check" style="text-align:center"><input type="checkbox" class="ck-lote-item form-check-input" value="${i}" onchange="updateLoteTotal()"></td>
     <td data-label="Trabalhador" class="lote-trabalhador">
       <div class="lote-trab-top"><b class="lote-nome">${escLote(item.nome || 'Desconhecido')}</b> <small class="lote-funcao" style="color:var(--text3)">(${escLote(funcao)})</small></div>
       <div class="lote-trab-meta">${codigo ? `<span class="lote-codigo">${codigo}</span>` : ''}<details class="lote-datas"><summary>${rotuloDiarias} • Ver datas</summary><div class="lote-datas-list">${datas.map(d => `<span class="lote-data-chip">${escLote(d)}</span>`).join('')}</div></details></div>
