@@ -25,7 +25,7 @@
     <select class="form-control" id="fn-status" onchange="toggleParcial('fn')"><option>Pendente</option><option>Pago</option><option>Parcial</option><option>Atrasado</option></select>
   </div>
   <div class="form-group" id="fn-parcial-grp" style="display:none"><label class="form-label">Vl. Pago (Parcial)</label><input type="text" inputmode="decimal" data-money="1" class="form-control" id="fn-valpago" oninput="calcParcial('fn')"></div>
-  <div id="fn-parcial-msg" class="form-full" style="display:none; color: var(--orange); font-size: 13px; font-weight: bold; margin-bottom: 10px; padding: 5px; background: rgba(245, 158, 11, 0.1); border-radius: 4px;"></div>
+  <div id="fn-parcial-msg" class="form-full form-parcial-msg" style="display:none"></div>
   <div class="form-group"><label class="form-label">NF/Comprov.</label><input class="form-control" id="fn-nf"></div>
   <div class="form-group form-full"><label class="form-label">Obs.</label><input class="form-control" id="fn-obs"></div>
 </div>
