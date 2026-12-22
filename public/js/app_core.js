@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261222002';
+const HTML_CACHE_VERSION = '20261222003';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -3039,6 +3039,7 @@ const UX_FILTROS_RECOLHIVEIS = {
     ativos: 'med-filtros-ativos', render: () => renderMedicao(),
     campos: [
       { id: 'med-filter-etapa', rotulo: 'Etapa', padrao: '' },
+      { id: 'med-filter-empreiteiro', rotulo: 'Empreiteiro', padrao: '' },
       { id: 'med-filter-aprovacao', rotulo: 'Aprovação', padrao: '' },
       { id: 'med-filter-ini', rotulo: 'De', padrao: '' },
       { id: 'med-filter-fim', rotulo: 'Até', padrao: '' }
@@ -5875,6 +5876,7 @@ function renderMedicao() {
   const dataInicio = document.getElementById('med-filter-ini')?.value || '';
   const dataFim = document.getElementById('med-filter-fim')?.value || '';
   const etapa = document.getElementById('med-filter-etapa')?.value || '';
+  const empreiteiro = document.getElementById('med-filter-empreiteiro')?.value || '';
   const aprovacao = document.getElementById('med-filter-aprovacao')?.value || '';
   const view = window._medView === 'financeiro' ? 'financeiro' : 'canteiro';
   if (typeof atualizarBarraFiltrosRecolhiveis === 'function') atualizarBarraFiltrosRecolhiveis('medicao');
@@ -5899,7 +5901,7 @@ function renderMedicao() {
   }
 
   const resumo = window.buildMedicaoResumo
-    ? window.buildMedicaoResumo(DB, obra, { dataInicio, dataFim, etapa, aprovacao })
+    ? window.buildMedicaoResumo(DB, obra, { dataInicio, dataFim, etapa, empreiteiro, aprovacao })
     : { servicos: [], medicoes: [], totais: { valorMedido: 0, aAprovar: 0, aprovado: 0, rejeitado: 0, fisico: null, retrabalho: 0, count: 0 } };
   const t = resumo.totais;
   const board = window.buildOrcamentoBoard ? window.buildOrcamentoBoard(DB, { obra }) : { linhas: [] };
@@ -5996,7 +5998,7 @@ function renderMedicao() {
         <td data-label="Ações">${acoes}</td>
       </tr>`;
     }).join('')
-    : `<tr><td colspan="8" class="med-empty">Nenhum serviço medido nesta obra.</td></tr>`);
+    : `<tr><td colspan="8" class="med-empty">${(etapa || empreiteiro || aprovacao || dataInicio || dataFim) ? 'Nenhum serviço para os filtros selecionados.' : 'Nenhum serviço medido nesta obra.'}</td></tr>`);
 
   const countEl = document.getElementById('med-count');
   const nRevisar = (DB.medicao || []).filter(m => m && m.obra === obra && m.serviceIdReview).length;
