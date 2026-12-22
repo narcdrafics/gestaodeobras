@@ -645,7 +645,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261222003';
+const HTML_CACHE_VERSION = '20261222004';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -5859,6 +5859,23 @@ function medicaoPendenteAlertaHtml(obra, empreiteiro) {
   return `<span class="badge badge-orange med-pendente-alerta" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas deste contrato">Adiantamento pendente ${fmt(pendente)}</span>`;
 }
 
+// Correção de medição (regra do Tony, 22/12/2026): encarregado/engenheiro
+// submete, admin decide. A medição original não muda até a aprovação.
+function medicaoCorrecoesPendentes(obra) {
+  const todas = (typeof DB !== 'undefined' && DB && DB.aprovacoes) || {};
+  return Object.values(todas).filter(ap => ap
+    && ap.tipo === 'medicao_correcao' && ap.status === 'pendente'
+    && (!obra || String((ap.payload && ap.payload.obra) || '') === String(obra)));
+}
+window.medicaoCorrecoesPendentes = medicaoCorrecoesPendentes;
+
+function medicaoPapelSessao() {
+  try {
+    const u = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}');
+    return u.role === 'mestre' ? 'encarregado' : (u.role || '');
+  } catch (e) { return ''; }
+}
+
 function renderMedicao() {
   const obraSel = document.getElementById('med-filter-obra');
   if (obraSel) {
@@ -5873,6 +5890,14 @@ function renderMedicao() {
   populateMedicaoFiltroEtapas();
 
   const obra = obraSel?.value || '';
+  const bannerCorrecoes = document.getElementById('med-correcoes-pendentes');
+  if (bannerCorrecoes) {
+    const pendentes = medicaoCorrecoesPendentes(obra);
+    bannerCorrecoes.style.display = pendentes.length ? '' : 'none';
+    bannerCorrecoes.textContent = pendentes.length
+      ? `✏️ ${pendentes.length} correção(ões) de medição aguardando decisão do administrador — toque para abrir Aprovações`
+      : '';
+  }
   const dataInicio = document.getElementById('med-filter-ini')?.value || '';
   const dataFim = document.getElementById('med-filter-fim')?.value || '';
   const etapa = document.getElementById('med-filter-etapa')?.value || '';
@@ -6051,13 +6076,15 @@ function openMedicaoHistorico(key) {
         <tbody>${lista.length ? lista.map(m => {
     const photos = Array.isArray(m.photos) ? m.photos.filter(Boolean) : (m.photoUrl ? [m.photoUrl] : []);
     const aprovMed = window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada';
+    const correcaoPendente = medicaoCorrecoesPendentes(obra)
+      .some(ap => Number(ap.payload && ap.payload.indice) === m._idx);
     return `<tr>
             <td data-label="Data">${medicaoEsc(fmtDate(m.semana || m.data))}${m.serviceIdReview ? '<br><span class="med-tag" title="Ligada a este serviço por aproximação">vínculo a revisar</span>' : ''}</td>
             <td class="num" data-label="Qtd. atual">${m.qreal || 0}</td>
             <td class="num" data-label="Acum.">${m.qacum || ((parseFloat(m.qant) || 0) + (parseFloat(m.qreal) || 0))}</td>
             <td class="num" data-label="Valor">${fmt(m.vtotal || 0)}${medicaoQuebraHtml(medicaoQuebraCompensacao([m], compMap))}</td>
             <td data-label="Equipe">${medicaoEsc(m.equipe || '—')}</td>
-            <td data-label="Aprovação">${medicaoEsc(window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada')}</td>
+            <td data-label="Aprovação">${medicaoEsc(window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada')}${correcaoPendente ? '<br><span class="med-tag" title="Correção submetida, aguardando decisão do administrador">correção pendente</span>' : ''}</td>
             <td data-label="Pagamento">${medicaoEsc(medicaoPgtoExibicao(m, compMap.get(m._idx)))}</td>
             <td data-label="Evidências">${photos.length
         ? `<div class="med-history-photos">
@@ -10305,6 +10332,42 @@ async function saveMedicao() {
     delete data.liquido;
   }
 
+  // Correção de medição existente por encarregado/engenheiro: submete para
+  // o admin decidir (quantidade, data, foto, etapa/serviço), com motivo e
+  // antes × depois. A original não muda; medição já paga também vai pro
+  // admin. Admin corrigindo direto segue o fluxo normal abaixo.
+  const papelCorrecao = typeof medicaoPapelSessao === 'function' ? medicaoPapelSessao() : '';
+  if (editIdx >= 0 && (papelCorrecao === 'encarregado' || papelCorrecao === 'engenheiro')) {
+    if (obra !== (anterior.obra || '')) {
+      toast('Correção não muda a obra da medição. Peça ao administrador.', 'error');
+      return;
+    }
+    const motivo = val('md-correcao-motivo');
+    if (!motivo) { toast('Informe o motivo da correção.', 'error'); return; }
+    const fotosCorr = (data.photos || []).filter(u => !String(u).startsWith('data:'));
+    const campos = ['semana', 'etapa', 'subEtapa', 'frente', 'equipe', 'servico',
+      'orcKey', 'serviceId', 'unid', 'qprev', 'vunit', 'qreal'];
+    const antes = { obra: anterior.obra || '', pgtoStatus: anterior.pgtoStatus || 'Pendente' };
+    const depois = {};
+    campos.forEach(c => { antes[c] = anterior[c] ?? ''; depois[c] = data[c] ?? ''; });
+    antes.photos = Array.isArray(anterior.photos) ? anterior.photos : (anterior.photoUrl ? [anterior.photoUrl] : []);
+    depois.photos = fotosCorr;
+    depois.photoUrl = fotosCorr[0] || '';
+    if (typeof window.solicitarAprovacao !== 'function') {
+      toast('Não foi possível enviar a correção. Tente novamente.', 'error');
+      return;
+    }
+    const idCorrecao = await window.solicitarAprovacao('medicao_correcao', {
+      indice: editIdx, obra, antes, depois, motivo
+    }, `Correção de medição — ${data.servico || obra} (${data.semana})`);
+    if (idCorrecao) {
+      fecharModalSalvo('modal-medicao');
+      window._medicaoPhotos = [];
+      if (typeof renderMedicao === 'function') renderMedicao();
+    }
+    return;
+  }
+
   // Medição com valor só entra no DB após aprovação. Fotos base64 ficam de fora
   // da solicitação (o envio para o Storage é feito pelo fluxo normal da página).
   if (typeof window.desviarParaAprovacao === 'function' && (Number(data.vtotal) > 0 || Number(data.vunit) > 0)) {
@@ -10375,6 +10438,12 @@ async function editMedicao(idx) {
 
   window._medicaoPhotos = Array.isArray(m.photos) ? m.photos.filter(Boolean) : (m.photoUrl ? [m.photoUrl] : []);
   renderMedicaoPhotoPreview();
+  const papel = typeof medicaoPapelSessao === 'function' ? medicaoPapelSessao() : '';
+  const grpMotivo = document.getElementById('md-correcao-motivo-grp');
+  if (grpMotivo) {
+    grpMotivo.style.display = (papel === 'encarregado' || papel === 'engenheiro') ? '' : 'none';
+  }
+  set('md-correcao-motivo', '');
 }
 
 // ==================== CREDENCIAL DE ACESSO AO NOVO USUÁRIO ====================

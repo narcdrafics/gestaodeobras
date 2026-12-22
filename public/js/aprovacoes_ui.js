@@ -17,7 +17,8 @@
     financeiro_status: 'Status de pagamento',
     orcamento_fechamento: 'Fechamento de orçamento',
     compra_criacao: 'Compra',
-    medicao_fechamento: 'Fechamento de medição'
+    medicao_fechamento: 'Fechamento de medição',
+    medicao_correcao: 'Correção de medição'
   };
   // Módulo que habilita cada tipo de solicitação para o cargo RH.
   const MODULO_POR_TIPO = {
@@ -28,7 +29,8 @@
     financeiro_status: 'financeiro',
     orcamento_fechamento: 'orcamento',
     compra_criacao: 'compras',
-    medicao_fechamento: 'medicao'
+    medicao_fechamento: 'medicao',
+    medicao_correcao: 'medicao'
   };
   const CAMPOS_SENSIVEIS = ['forn', 'pixkey', 'vunit', 'vtotal', 'vorc', 'prazo'];
 
@@ -154,6 +156,8 @@
     // F2 — auto-aprovação: o botão de decidir some na própria solicitação.
     if (ap.solicitadoPor === uid()) return false;
     if (ehAdmin()) return ap.status === 'pendente';
+    // Correção de medição: só admin decide (nem RH com módulo, nem engenheiro).
+    if (ap.tipo === 'medicao_correcao') return false;
     if (papel() === 'rh' && modulosRh && modulosRh.aprovacoes === true) {
       const modulo = MODULO_POR_TIPO[ap.tipo];
       return ap.status === 'pendente' && !!modulo && modulosRh[modulo] === true;
@@ -386,6 +390,32 @@
     return JSON.stringify(copia, null, 2);
   }
 
+  /** Antes × depois legível da correção de medição (não JSON cru). */
+  function textoCorrecaoMedicao(payload) {
+    const p = payload || {};
+    const a = p.antes || {};
+    const d = p.depois || {};
+    const fmtData = (v) => {
+      const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : (v || '—');
+    };
+    const linhas = [`Serviço: ${d.servico || a.servico || '—'}`, `Obra: ${p.obra || a.obra || '—'}`];
+    const cmp = (rotulo, va, vd) => {
+      if (String(va ?? '') !== String(vd ?? '')) linhas.push(`${rotulo}: ${va ?? '—'} → ${vd ?? '—'}`);
+    };
+    cmp('Quantidade', a.qreal, d.qreal);
+    cmp('Data', fmtData(a.semana || a.data), fmtData(d.semana || d.data));
+    cmp('Etapa', a.etapa, d.etapa);
+    cmp('Serviço (troca)', a.servico, d.servico);
+    const fotosA = Array.isArray(a.photos) ? a.photos.length : (a.photoUrl ? 1 : 0);
+    const fotosD = Array.isArray(d.photos) ? d.photos.length : (d.photoUrl ? 1 : 0);
+    cmp('Fotos', fotosA, fotosD);
+    if (a.pgtoStatus) linhas.push(`Pagamento atual: ${a.pgtoStatus} (não muda com a correção)`);
+    if (p.motivo) linhas.push('', `Motivo da correção: ${p.motivo}`);
+    if (linhas.length <= 2) linhas.push('Sem diferença nos campos corrigíveis.');
+    return linhas.join('\n');
+  }
+
   async function abrirAprovacao(id) {
     // Cada abertura precisa do papel vigente e do status mais recente: depois
     // de decidir uma solicitação, o cache/local pode estar defasado.
@@ -425,7 +455,11 @@
     set('ap-status', String(ap.status || '—'));
     set('ap-motivo-decisao', ap.motivo || '—');
     const pre = document.getElementById('ap-payload');
-    if (pre) pre.textContent = payloadParaExibicao(ap.payload, ap);
+    if (pre) {
+      pre.textContent = ap.tipo === 'medicao_correcao'
+        ? textoCorrecaoMedicao(ap.payload)
+        : payloadParaExibicao(ap.payload, ap);
+    }
 
     const pode = podeDecidir(ap);
     if (!pode && ap.status === 'pendente' && typeof toast === 'function') {

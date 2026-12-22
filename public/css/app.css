@@ -2069,6 +2069,15 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 }
 .medicao-page .med-history-thumb,
 .medicao-page .med-thumb { border-color: var(--ux-line); }
+/* Banner de correções de medição pendentes: paleta --ux-* (claro e escuro). */
+.medicao-page .med-correcoes-pendentes {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  background: var(--ux-surface-2); color: var(--ux-ink);
+  border: 1px solid var(--ux-line); border-left: 4px solid var(--ux-safety);
+  border-radius: 12px; padding: 12px 16px; margin: 0 0 16px;
+  font: inherit; font-size: 13px; font-weight: 700;
+}
+.medicao-page .med-correcoes-pendentes:hover { background: var(--ux-surface-3); }
 
 /* Presença: quadro semanal e fechamentos */
 .presenca-page .pres-quadro { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; padding: 10px; }

@@ -13,7 +13,7 @@ const { contextoRequisicao, registrar } = require('./auditoria');
 const TIPOS = new Set([
   'movimentacao_estoque', 'trabalhador_add', 'trabalhador_remove',
   'financeiro_lancamento', 'financeiro_status', 'orcamento_fechamento',
-  'compra_criacao', 'medicao_fechamento'
+  'compra_criacao', 'medicao_fechamento', 'medicao_correcao'
 ]);
 const ADMIN_ROLES = new Set(['admin', 'super_admin']);
 // Cada tipo de solicitação pertence a um módulo. O RH só atua no tipo se o
@@ -26,7 +26,8 @@ const MODULO_POR_TIPO = {
   financeiro_status: 'financeiro',
   orcamento_fechamento: 'orcamento',
   compra_criacao: 'compras',
-  medicao_fechamento: 'medicao'
+  medicao_fechamento: 'medicao',
+  medicao_correcao: 'medicao'
 };
 // Ordem decrescente de privilégio para reconciliar claim x perfil: um perfil
 // desatualizado não pode rebaixar uma claim admin vigente (nem o contrário).
@@ -58,6 +59,8 @@ function moduloDaAprovacao(tipo) {
 function papelPodeDecidir(papel, aprovacao, modulos) {
   const role = normalizarRole(papel);
   if (ADMIN_ROLES.has(role)) return true;
+  // Correção de medição: só admin decide (regra do Tony, 22/12/2026).
+  if (aprovacao && aprovacao.tipo === 'medicao_correcao') return false;
   // RH decide somente os tipos cujos módulos o admin habilitou explicitamente.
   if (role === 'rh' && modulos && modulos.aprovacoes === true) {
     const modulo = moduloDaAprovacao(aprovacao && aprovacao.tipo);

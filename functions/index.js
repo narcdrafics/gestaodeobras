@@ -69,6 +69,7 @@ const { hasFeature } = require('./plan_features');
 const { criarUsuarioTenant } = require('./usuarios');
 const { mintAutoLoginCode, exchangeAutoLoginCode } = require('./auto_login');
 const { aoEscreverAprovacao, processarAprovacoesJob } = require('./aprovacoes');
+const { avisarAdminsCorrecaoMedicao } = require('./whatsapp/aviso-correcao-medicao');
 const { handleAdminRequest } = require('./super_admin');
 const { handleCargoRequest } = require('./cargos');
 const { handleAprovacaoRequest } = require('./aprovacoes-api');
@@ -1485,16 +1486,44 @@ exports.decidirAprovacaoApi = onRequest({
 });
 
 // A operação real é aplicada aqui depois da decisão gravada pela API.
+// Na criação de uma correção de medição, avisa os admins no WhatsApp
+// (só dentro da janela de 24h; sem template aprovado para isso, fora da
+// janela quem avisa é o badge no app — ver whatsapp/aviso-correcao-medicao).
 exports.aplicarAprovacao = onValueWritten(
-  "tenants/{tenantId}/aprovacoes/{aprovacaoId}",
-  async (event) => aoEscreverAprovacao(
-    getDatabase(),
-    event.params.tenantId,
-    event.params.aprovacaoId,
-    event.data.after.val(),
-    event.data.before.val(),
-    Date.now()
-  )
+  {
+    ref: "tenants/{tenantId}/aprovacoes/{aprovacaoId}",
+    secrets: [META_ACCESS_TOKEN, META_PHONE_NUMBER_ID]
+  },
+  async (event) => {
+    const depois = event.data.after.val();
+    const antes = event.data.before.val();
+    if (depois && !antes && depois.tipo === 'medicao_correcao' && depois.status === 'pendente') {
+      try {
+        const aviso = await avisarAdminsCorrecaoMedicao({
+          db: getDatabase(),
+          tenantId: event.params.tenantId,
+          aprovacaoId: event.params.aprovacaoId,
+          aprovacao: depois,
+          responder: responderWhatsApp,
+          chaveTelefone,
+          variantesTelefone,
+          agora: Date.now()
+        });
+        console.log('[correcao-medicao] aviso WhatsApp:', JSON.stringify(aviso));
+      } catch (e) {
+        console.error('[correcao-medicao] falha ao avisar admins:', e);
+      }
+      return { ignorado: true, aviso: true };
+    }
+    return aoEscreverAprovacao(
+      getDatabase(),
+      event.params.tenantId,
+      event.params.aprovacaoId,
+      depois,
+      antes,
+      Date.now()
+    );
+  }
 );
 
 // Alertas em 7/12 dias, expiração em 15 e retomada de aplicações órfãs.
