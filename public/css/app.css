@@ -2054,6 +2054,21 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 .medicao-page .med-empty { text-align: center; padding: 32px 14px; color: var(--ux-muted); }
 .medicao-page .med-history-head, .medicao-page .med-history-summary, .medicao-page .med-history-item { gap: 10px; }
 .medicao-page #med-historico { background: var(--ux-surface); border: 1px solid var(--ux-line); border-radius: 12px; padding: 18px; }
+/* Cards de resumo do historico: paleta --ux-*, nao var(--bg3) da casca.
+   Sem escolha de tema e empresa em dark, --bg3 e #161616 e o texto da
+   pagina clara e --ux-ink — preto sobre preto (print do Tony, 22/12). */
+.medicao-page .med-history-summary > div {
+  background: var(--ux-surface-2); border-color: var(--ux-line); color: var(--ux-ink);
+}
+.medicao-page .med-history-summary span,
+.medicao-page .med-history-head span,
+.medicao-page .med-history-photo-caption { color: var(--ux-muted); }
+.medicao-page .med-history-photo-more,
+.medicao-page .med-photo-more {
+  background: var(--ux-surface-3); border-color: var(--ux-line); color: var(--ux-muted);
+}
+.medicao-page .med-history-thumb,
+.medicao-page .med-thumb { border-color: var(--ux-line); }
 
 /* Presença: quadro semanal e fechamentos */
 .presenca-page .pres-quadro { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; padding: 10px; }
