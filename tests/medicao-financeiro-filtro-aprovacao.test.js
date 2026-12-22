@@ -138,7 +138,8 @@ describe('renderMedicao — visão financeira respeita o filtro de aprovação',
     expect(linhasFinanceiro(estr.tbody).map((l) => l.desc).sort()).toEqual(['Laje', 'Piso']);
     const alv = renderizar({ aprovacao: 'Rejeitada', etapa: 'Alvenaria' });
     expect(linhasFinanceiro(alv.tbody)).toHaveLength(0);
-    expect(alv.tbody).toContain('Nenhum serviço medido nesta obra.');
+    // Com filtro ativo, o vazio diz que e dos filtros (feat/medicoes-filtro-empreiteiro).
+    expect(alv.tbody).toContain('Nenhum serviço para os filtros selecionados.');
     expect(alv.kpis).toContain('Medido no período</span><div class=\"ux-kpi-val\">' + fmt(0) + '</div>');
   });
 

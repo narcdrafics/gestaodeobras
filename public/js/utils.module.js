@@ -589,6 +589,9 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
   const dataFim = options.dataFim || '';
   const etapaFilter = normalizeText(options.etapa || '');
   const aprovFilter = options.aprovacao ? normalizeAprovacao(options.aprovacao) : '';
+  // Filtro por nome do empreiteiro (pedido do Tony, 22/12/2026): parcial,
+  // sem diferenciar maiusculas/acentos (normalizeText, padrao do app).
+  const empreiteiroFilter = normalizeText(options.empreiteiro || '');
   const inPeriod = (d) => {
     if (!dataInicio && !dataFim) return true;
     if (!d) return false;
@@ -618,8 +621,21 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
     return s;
   };
 
+  // Nomes de empreiteiro por servico: o do orcamento e a equipe gravada
+  // em cada medicao (servico pode ter medicoes de equipes diferentes).
+  const empreiteirosPorChave = new Map();
+  const registrarEmpreiteiro = (key, nome) => {
+    const n = normalizeText(nome);
+    if (!n) return;
+    if (!empreiteirosPorChave.has(key)) empreiteirosPorChave.set(key, new Set());
+    empreiteirosPorChave.get(key).add(n);
+  };
+  const servicoDoEmpreiteiro = (key) => !empreiteiroFilter
+    || [...(empreiteirosPorChave.get(key) || [])].some(n => n.includes(empreiteiroFilter));
+
   (db.orcamento || []).filter(o => o && o.obra === obraCod).forEach(o => {
     const key = budgetServiceKey(o);
+    registrarEmpreiteiro(key, o.empreiteiro);
     const s = ensureServico(key, o);
     s.temOrcamento = true;
     s.qprev += parseMoney(o.qtd);
@@ -646,10 +662,16 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
     if (!s.temOrcamento) s.qprev = Math.max(s.qprev, parseMoney(m.qprev));
   });
 
+  todas.forEach(m => {
+    registrarEmpreiteiro(medicaoServiceKey(m), m.equipe);
+    registrarEmpreiteiro(medicaoServiceKey(m), m.empreiteiro);
+  });
+
   const lista = todas.filter(m =>
     inPeriod(m.semana || m.data) &&
     (!etapaFilter || normalizeText(m.etapa) === etapaFilter) &&
-    (!aprovFilter || medicaoAprovacao(m) === aprovFilter)
+    (!aprovFilter || medicaoAprovacao(m) === aprovFilter) &&
+    servicoDoEmpreiteiro(medicaoServiceKey(m))
   );
 
   lista.filter(m => medicaoAprovacao(m) === 'Pendente').forEach(m => {
@@ -659,6 +681,7 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
 
   const servicosArr = [...servicos.values()]
     .filter(s => (!etapaFilter || normalizeText(s.etapa) === etapaFilter))
+    .filter(s => servicoDoEmpreiteiro(s.key))
     .map(s => ({
       ...s,
       saldo: s.qprev - s.qacum,
