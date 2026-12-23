@@ -100,7 +100,9 @@ describe('tabelas no celular — padrão de scroll horizontal', () => {
     // regra própria de card. Se uma nova tabela com min-width surgir, este
     // teste quebra até ela ganhar o tratamento.
     const declaradas = [...css.matchAll(/[^{}]+?\s+table\s*\{\s*min-width:\s*\d+px/g)];
-    expect(declaradas).toHaveLength(8);
+    // 7 desde 23/12/2026: o Hoje perdeu o min-width de 520px (estourava
+    // o card de meia largura no desktop; ver lista-usuarios-estouro-desktop).
+    expect(declaradas).toHaveLength(7);
     expect(css).toMatch(/\.dashboard-page\s+\.table-wrap\s+table\s*\{\s*min-width:\s*0/);
     expect(css).toMatch(/\.hoje-page\s+\.table-wrap\s+table\s*\{\s*min-width:\s*0/);
     expect(css).toMatch(/\.financeiro-page\s+\.fin-table-wrap\s+table\s*\{[^}]*min-width:\s*0/);

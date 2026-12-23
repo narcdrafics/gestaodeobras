@@ -2863,7 +2863,7 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 .db-cost-row:nth-child(4) .db-cost-fill { background: #FCD34D; }
 
 /* Tabela de obras */
-.dashboard-page .table-wrap { border: 0; border-radius: 0 0 14px 14px; overflow-x: visible; }
+.dashboard-page .table-wrap { border: 0; border-radius: 0 0 14px 14px; overflow-x: auto; }
 .dashboard-page table { min-width: 900px; }
 .dashboard-page thead th { white-space: nowrap; }
 /* No celular a tabela vira cartões empilhados: o layout flex dos cards
@@ -3043,7 +3043,7 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 .hj-presenca-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--ux-green); }
 .hj-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
 .hoje-page .table-wrap { border: 0; border-radius: 0 0 14px 14px; }
-.hoje-page table { min-width: 520px; }
+.hoje-page table { min-width: 0; }
 .hoje-page thead th { white-space: nowrap; }
 /* No celular a tabela vira cartoes empilhados, como no Dashboard
    (o min-width de 520px gerava scroll horizontal em telas pequenas). */
@@ -3973,6 +3973,29 @@ body.rel-page-active .suporte-float { display: none !important; }
 .config-page #plan-name { color: var(--ux-safety-dark); }
 .config-page #billing-free button, .config-page #billing-start button { height: auto; min-height: 42px; }
 .config-page .table-wrap { margin-top: 18px; }
+/* Usuários do Sistema: a tabela é item do .cfg-grid (auto-fit minmax
+   320px) e sem grid-column ocupava uma coluna só (~metade da largura),
+   com cabeçalhos nowrap e e-mail inquebrável estourando o card — Nível
+   truncado e Ações fora da tela. Ocupa a linha inteira, como o card do
+   WhatsApp, e as colunas são proporcionais com quebra no e-mail/nome. */
+.config-page .usuarios-table-wrap { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 769px) {
+  .config-page .usuarios-table-wrap { overflow-x: hidden; }
+  .config-page .usuarios-table-wrap table { min-width: 0; table-layout: fixed; }
+  .config-page .usuarios-table-wrap th:nth-child(1) { width: 34%; }
+  .config-page .usuarios-table-wrap th:nth-child(2) { width: 27%; }
+  .config-page .usuarios-table-wrap th:nth-child(3) { width: 15%; }
+  .config-page .usuarios-table-wrap th:nth-child(4) { width: 24%; }
+  .config-page .usuarios-table-wrap thead th { white-space: normal; }
+  .config-page .usuarios-table-wrap td:nth-child(1),
+  .config-page .usuarios-table-wrap td:nth-child(2) { overflow-wrap: anywhere; }
+  .config-page .usuarios-table-wrap td:nth-child(3) .badge { white-space: nowrap; }
+  .config-page .usuarios-table-wrap td:nth-child(4) .btn { margin-bottom: 4px; }
+  /* Hoje: sem o min-width, o respiro menor faz as 5 colunas caberem
+     no card de meia largura sem rolagem horizontal. */
+  .hoje-page thead th { white-space: normal; }
+  .hoje-page .table-wrap th, .hoje-page .table-wrap td { padding-left: 10px; padding-right: 10px; }
+}
 .config-page #subscription-info span { color: var(--ux-muted); }
 
 /* Painel Master */
