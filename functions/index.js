@@ -1152,7 +1152,7 @@ exports.dailyReport = onSchedule({
 // Lembrete diário de tarefas atrasadas (pedido do Tony, 16/12/2026):
 // 8h America/Fortaleza, só atrasadas, silêncio sem atrasadas, CONCLUIR n
 // encerra pelo WhatsApp. Fora da janela de 24h usa template aprovado
-// (config whatsappTemplateLembrete, padrão lembrete_tarefas_atrasadas).
+// (config whatsappTemplateLembrete, padrão lembrete_tarefas_utilidade).
 exports.lembreteTarefasAtrasadas = onSchedule({
   schedule: '0 8 * * *',
   timeZone: 'America/Fortaleza',

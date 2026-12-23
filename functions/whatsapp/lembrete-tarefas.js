@@ -29,7 +29,10 @@
  * Janela de 24h da Meta: fora dela (ou sem mensagem recebida registrada),
  * mensagem proativa só via template aprovado. O nome do template é
  * configuração: `tenants/<id>/config/whatsappTemplateLembrete`, padrão
- * `lembrete_tarefas_atrasadas` (pt_BR, utilidade; corpo aprovado:
+ * `lembrete_tarefas_utilidade` (pt_BR, Utilidade — aprovado/Ativo na
+ * Meta em 23/12/2026, R$ 0,035/msg; substitui o anterior
+ * `lembrete_tarefas_atrasadas`, reclassificado Marketing a
+ * R$ 0,3217/msg; corpo aprovado:
  * "⏰ *Tarefas atrasadas*\n{{1}}\nPara encerrar, responda *CONCLUIR* +
  * número (ex.: CONCLUIR 1 ou CONCLUIR 1, 3)."). Parâmetro de template
  * NÃO aceita quebra de linha/tab/espaços múltiplos: {{1}} é só a lista
@@ -53,7 +56,7 @@ const LIMITE_LEMBRETE = 15;
 const DIAS_SEM_PRAZO_LEMBRETE = 3;
 const VALIDADE_LISTA_MS = 24 * 60 * 60 * 1000;
 const JANELA_META_MS = 24 * 60 * 60 * 1000;
-const TEMPLATE_PADRAO = 'lembrete_tarefas_atrasadas';
+const TEMPLATE_PADRAO = 'lembrete_tarefas_utilidade';
 // Mesmos papéis que o gate de escrita do bot aceita: quem recebe a lista
 // precisa poder encerrá-la (encarregado não escreve pelo bot hoje).
 const ROLES_LEMBRETE = new Set(['admin', 'super_admin', 'engenheiro', 'rh']);
