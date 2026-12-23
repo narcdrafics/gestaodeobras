@@ -33,11 +33,13 @@ describe('C4 — bypass de super_admin aponta para o superadmin real', () => {
     // 82 na correção C4 + 3 da F1 (os .validate novos de modulosPermitidos,
     // obrasPermitidas e acessoObras em profiles/$uid usam o escape padrão)
     // + 4 da matriz editável (.validate de permissoesRoles/meta e folhas,
-    // mesmo escape padrão: cliente nunca escreve a config direto).
+    // mesmo escape padrão: cliente nunca escreve a config direto)
+    // + 1 da trava de validação de medição (.validate de
+    // medicao/$itemId/aprovacao: só admin muda o campo).
     const ocorrencias = rulesText.match(
       new RegExp(`auth\\.token\\.email === '${EMAIL_NOVO}'`, 'g')
     );
-    expect(ocorrencias).toHaveLength(89);
+    expect(ocorrencias).toHaveLength(90);
   });
 
   it('EMAIL_MESTRA é o superadmin real', () => {

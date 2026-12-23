@@ -6186,8 +6186,9 @@ function openMedicaoHistorico(key) {
         : '—'}</td>
             <td data-label="Obs.">${medicaoEsc(m.obs || '—')}</td>
             <td data-label="Ações"><div class="med-actions">
+              ${medicaoPapelSessao() === 'admin' || medicaoPapelSessao() === 'super_admin' ? `
               ${aprovMed !== 'Aprovada' ? `<button class="btn btn-secondary btn-sm" onclick="setMedicaoAprovacao(${m._idx},'Aprovada')">Aprovar</button>` : ''}
-              ${aprovMed !== 'Rejeitada' ? `<button class="btn btn-secondary btn-sm" onclick="setMedicaoAprovacao(${m._idx},'Rejeitada')">Rejeitar</button>` : ''}
+              ${aprovMed !== 'Rejeitada' ? `<button class="btn btn-secondary btn-sm" onclick="setMedicaoAprovacao(${m._idx},'Rejeitada')">Rejeitar</button>` : ''}` : ''}
               ${m.serviceIdReview ? `<button class="btn btn-secondary btn-sm" onclick="confirmMedicaoVinculo(${m._idx})">Confirmar vínculo</button>` : ''}
               <button class="btn btn-secondary btn-sm" onclick="editMedicao(${m._idx})">Editar</button>
               <button class="btn btn-danger btn-sm" onclick="deleteItem('medicao',${m._idx})">Excluir</button>
@@ -6325,6 +6326,14 @@ function medicaoGalleryKeydown(e) {
 async function setMedicaoAprovacao(idx, status) {
   const m = DB.medicao[idx];
   if (!m) return;
+  // Validar medição é do administrador: encarregado/engenheiro submete,
+  // admin aprova/rejeita. A matriz de permissões não delega isto; as
+  // rules também barram a mudança do campo por não-admin.
+  const papelValidacao = medicaoPapelSessao();
+  if (papelValidacao !== 'admin' && papelValidacao !== 'super_admin') {
+    toast('Só o administrador pode aprovar ou rejeitar medição.', 'error');
+    return;
+  }
   const historico = document.getElementById('med-historico');
   const atualizarHistorico = Boolean(historico && historico.style.display !== 'none');
   const chave = window.medicaoServiceKey ? window.medicaoServiceKey(m) : '';

@@ -28,8 +28,10 @@ describe('trabalhadores — admin edita sem aprovação', () => {
   it('requerAprovacao cobre encarregado/engenheiro/RH — nunca admin/super_admin', () => {
     const requer = trecho(uiSrc, 'function requerAprovacao(', 'window.requerAprovacao');
     expect(requer).toContain("role === 'encarregado' || role === 'engenheiro' || role === 'rh'");
-    expect(requer).not.toContain("'admin'");
-    expect(requer).not.toContain("'super_admin'");
+    // admin/super só aparecem na exceção de medição (nunca desviam);
+    // nos demais módulos quem desvia é encarregado/engenheiro/RH.
+    expect(requer).toContain("moduloId === 'medicoes'");
+    expect(requer).toContain("role === 'admin' || role === 'super_admin'");
   });
 });
 

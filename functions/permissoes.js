@@ -33,9 +33,10 @@
 //   no override, então para o bot vale sempre a matriz.
 // - Nunca editáveis (fora do catálogo de propósito): admin, super_admin,
 //   pendente/desativado/bloqueado, titularidade, billing/plano/limites,
-//   gestão de usuários/cargos e a própria matriz. Decidir correção de
-//   medição continua admin-only e auto-aprovação continua proibida,
-//   mesmo com o módulo `aprovacoes` ligado.
+//   gestão de usuários/cargos e a própria matriz. Decidir medição
+//   (fechamento e correção) continua admin-only e auto-aprovação
+//   continua proibida, mesmo com `aprovacoes`/`medicoes` ligados:
+//   medição do encarregado nunca se auto-valida (regra do Tony).
 
 const ROLES_EDITAVEIS = ['engenheiro', 'encarregado', 'comprador', 'rh'];
 
@@ -139,8 +140,10 @@ const MODULOS = [
 
 const MODULO_POR_ID = Object.fromEntries(MODULOS.map(m => [m.id, m]));
 
-// Tipo de aprovação -> módulo da matriz que o governa. medicao_correcao
-// fica fora de propósito (decisão admin-only, regra de 22/12/2026).
+// Tipo de aprovação -> módulo da matriz que o governa o desvio para
+// aprovação. medicao_correcao fica fora de propósito; medicao_fechamento
+// está aqui só para o desvio — decidir os dois é admin-only (ver
+// podeDecidirAprovacao), a matriz não delega validação de medição.
 const MODULO_POR_TIPO_APROVACAO = {
   movimentacao_estoque: 'estoque',
   trabalhador_add: 'trabalhadores',
@@ -230,7 +233,8 @@ function matrizEfetiva(roleBruto, config) {
 
 /**
  * Quem pode decidir uma aprovação. Admin/super decidem tudo (a trava de
- * auto-aprovação é de quem chama). Correção de medição: só admin.
+ * auto-aprovação é de quem chama). Medição (fechamento e correção): só
+ * admin, mesmo com aprovacoes+medicoes ligados na matriz.
  * Role editável: precisa do módulo `aprovacoes` E do módulo do tipo.
  * Exceção histórica preservada: engenheiro decide movimentação de
  * estoque (com aviso ao admin) mesmo sem o módulo estoque — mas não se
@@ -240,7 +244,7 @@ function podeDecidirAprovacao(roleBruto, aprovacao, opcoes = {}) {
   const role = normalizarRolePermissao(roleBruto);
   if (role === 'admin' || role === 'super_admin') return true;
   const tipo = aprovacao && aprovacao.tipo;
-  if (tipo === 'medicao_correcao') return false;
+  if (tipo === 'medicao_correcao' || tipo === 'medicao_fechamento') return false;
   if (!ROLES_EDITAVEIS.includes(role)) return false;
   if (!moduloEfetivo(role, 'aprovacoes', opcoes)) return false;
   const modulo = MODULO_POR_TIPO_APROVACAO[tipo];
