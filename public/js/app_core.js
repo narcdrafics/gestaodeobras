@@ -3438,6 +3438,22 @@ function snapshotTarefas() {
   _undoSnapshotTarefas = JSON.parse(JSON.stringify(DB.tarefas || []));
 }
 
+// Carimbo de autoria da alteração (tarefa/medição): é o que permite ao
+// servidor avisar o admin no WhatsApp quando o encarregado altera algo.
+// Sem carimbo, o servidor não chuta autor e não avisa.
+function carimbarAlteracao(item) {
+  if (!item || typeof item !== 'object') return item;
+  let u = {};
+  try { u = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}'); } catch (e) { }
+  item.alteradoPor = u.name || u.nome || u.email || '';
+  item.alteradoPorRole = u.role === 'mestre' ? 'encarregado' : (u.role || '');
+  item.alteradoEm = Date.now();
+  item.alteradoVia = 'app';
+  delete item.avisoAdminEm;
+  return item;
+}
+window.carimbarAlteracao = carimbarAlteracao;
+
 // Conclui ou reabre uma tarefa a partir de qualquer tela (tabela, kanban, dashboard).
 async function toggleTarefaConcluida(idx) {
   const t = DB.tarefas[idx];
@@ -3452,6 +3468,7 @@ async function toggleTarefaConcluida(idx) {
     t.conclusao = getTodayBR();
     t.perc = 100;
   }
+  window.carimbarAlteracao?.(t);
   await persistDB();
   renderTarefas();
   if (document.getElementById('dash-tarefas-grid')) renderDashboard();
@@ -3472,6 +3489,7 @@ function iniciarTarefa(idx) {
   snapshotTarefas();
   t.status = 'Em andamento';
   if (!t.perc || t.perc < 10) t.perc = 10;
+  window.carimbarAlteracao?.(t);
   persistDB();
   renderTarefas();
   if (document.getElementById('dash-tarefas-grid')) renderDashboard();
@@ -3495,6 +3513,7 @@ function moverTarefaStatus(idx, status, opts = {}) {
     if (percAnterior >= 100) t.perc = 90;
     if (status === 'Em andamento' && (!t.perc || t.perc < 10)) t.perc = 10;
   }
+  window.carimbarAlteracao?.(t);
   persistDB();
   renderTarefas();
   if (document.getElementById('dash-tarefas-grid')) renderDashboard();
@@ -6260,6 +6279,7 @@ async function setMedicaoAprovacao(idx, status) {
   m.aprovacao = status;
   m.aprovadoPor = user.name || m.aprovadoPor || '';
   m.aprovadoEm = getTodayBR();
+  window.carimbarAlteracao?.(m);
   await persistDB();
   renderMedicao();
   if (atualizarHistorico && chave) openMedicaoHistorico(chave);
@@ -6277,6 +6297,7 @@ async function confirmMedicaoVinculo(idx) {
   const atualizarHistorico = Boolean(historico && historico.style.display !== 'none');
   const chave = window.medicaoServiceKey ? window.medicaoServiceKey(m) : '';
   delete m.serviceIdReview;
+  window.carimbarAlteracao?.(m);
   await persistDB();
   renderMedicao();
   if (atualizarHistorico && chave) openMedicaoHistorico(chave);
@@ -9618,6 +9639,7 @@ async function saveTarefa() {
     obs: document.getElementById('tf-obs').value
   };
 
+  window.carimbarAlteracao?.(data);
   if (editIdx >= 0) {
     DB.tarefas[editIdx] = data;
     toast('Tarefa atualizada!');
@@ -10332,6 +10354,7 @@ async function saveMedicao() {
     delete data.liquido;
   }
 
+  window.carimbarAlteracao?.(data);
   // Correção de medição existente por encarregado/engenheiro: submete para
   // o admin decidir (quantidade, data, foto, etapa/serviço), com motivo e
   // antes × depois. A original não muda; medição já paga também vai pro

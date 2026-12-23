@@ -398,6 +398,10 @@ function montarTarefaSalva(draft, { user, hoje, cod } = {}) {
     conclusao: '',
     perc: 0,
     criadoPor: String(user?.nome || user?.email || 'WhatsApp'),
+    alteradoPor: String(user?.nome || user?.email || 'WhatsApp'),
+    alteradoPorRole: String(user?.role || ''),
+    alteradoEm: Date.now(),
+    alteradoVia: 'WhatsApp',
     origem: 'WhatsApp'
   };
 }

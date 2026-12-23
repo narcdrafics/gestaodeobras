@@ -134,5 +134,6 @@ module.exports = {
   JANELA_MS,
   montarMensagemCorrecao,
   destinatariosAdmin,
+  ultimaAtividade,
   avisarAdminsCorrecaoMedicao
 };

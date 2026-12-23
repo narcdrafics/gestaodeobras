@@ -367,6 +367,9 @@ function efeitosOrcamento(payload, estado, base, aprovacao, agora) {
   item.vunit = Number(item.vunit) || 0;
   item.vtotal = item.qtd * item.vunit;
   item.aprovacao = 'Aprovado';
+  // Aviso ao admin ja saiu na solicitacao pendente (medicao_fechamento);
+  // marca para o trigger de alteracao nao avisar de novo na aplicacao.
+  item.avisoAdminEm = agora;
   item.aprovadoPor = aprovacao.decididoPor;
   item.aprovadoEm = agora;
   if (criando) orcamento.push(item);
