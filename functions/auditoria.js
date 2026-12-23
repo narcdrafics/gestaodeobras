@@ -14,7 +14,8 @@ const { hashIp } = require('./abuso');
 
 const ACOES_DESTRUTIVAS = new Set([
   'excluir_usuario', 'bloquear_tenant', 'bloquear_usuario', 'remover_usuario',
-  'definir_plano', 'definir_cargo', 'transferir_titularidade'
+  'definir_plano', 'definir_cargo', 'transferir_titularidade',
+  'permissoes_definir', 'permissoes_reset'
 ]);
 
 function contextoRequisicao(req, inicio = Date.now(), roteiro = 'admin') {

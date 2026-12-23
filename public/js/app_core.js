@@ -192,12 +192,39 @@ window.renderDashboard = window.renderDashboard || function () {
   // Sessões antigas podem ainda carregar o alias `mestre`.
   if (role === 'mestre') role = 'encarregado';
 
-  // RH só vê o que o admin habilitou no cadastro do usuário.
-  let modulosRhSessao = {};
-  try { modulosRhSessao = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}').modulosPermitidos || {}; } catch (e) { }
-  const podeModulo = (modulo) => role !== 'rh' || modulosRhSessao[modulo] === true;
-  const podeCustos = role !== 'encarregado' && role !== 'mestre' && podeModulo('financeiro');
-  const podeCompras = role !== 'encarregado' && role !== 'mestre' && podeModulo('compras');
+  // Módulos pela matriz editável (override do RH vence); sem catálogo,
+  // volta à regra antiga (RH só vê o que o admin habilitou no cadastro).
+  let modulosRhSessao = null;
+  try { modulosRhSessao = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}').modulosPermitidos || null; } catch (e) { }
+  const catalogoPerm = window.PERMISSOES_ROLES;
+  const configPerm = (typeof DB !== 'undefined' && DB && DB.config
+    && DB.config.permissoesRoles) || null;
+  const podeModulo = (modulo) => catalogoPerm
+    ? catalogoPerm.moduloEfetivo(role, modulo, {
+        config: configPerm,
+        modulosRh: role === 'rh' ? modulosRhSessao : null
+      })
+    : (modulo === 'presenca' || modulo === 'tarefas')
+      ? (['admin', 'super_admin', 'engenheiro', 'encarregado'].includes(role)
+        || (role === 'rh' && !!(modulosRhSessao && modulosRhSessao[modulo] === true)))
+      : role !== 'rh' || !!(modulosRhSessao && modulosRhSessao[modulo] === true);
+  // Leitura do dashboard preserva o histórico sem config (F3): engenheiro
+  // e comprador viam custos/compras mesmo sem escrever nesses módulos.
+  // Boolean explícito na matriz manda: revogar esconde, conceder mostra.
+  const configModulo = (modulo) => (configPerm && configPerm[role]
+    && typeof configPerm[role][modulo] === 'boolean')
+    ? configPerm[role][modulo] : undefined;
+  const podeCustos = catalogoPerm
+    ? (podeModulo('financeiro')
+      || ((role === 'engenheiro' || role === 'comprador')
+        && configModulo('financeiro') !== false))
+    : role !== 'encarregado' && podeModulo('financeiro');
+  const podeCompras = catalogoPerm
+    ? catalogoPerm.menuVisivel(role, 'compras', {
+        config: configPerm,
+        modulosRh: role === 'rh' ? modulosRhSessao : null
+      })
+    : role !== 'encarregado' && podeModulo('compras');
 
   const { hoje, kpis, linhas, alertas, tarefas: resumoTarefas } =
     window.calcDashboardResumo(DB, null, role, modulosRhSessao);
@@ -225,13 +252,15 @@ window.renderDashboard = window.renderDashboard || function () {
   };
   const nomeObra = (cod) => ((DB.obras || []).find(o => o && o.cod === cod) || {}).nome || cod || 'Obra';
 
-  // Ações rápidas, respeitando o que cada papel acessa (encarregado não vê compras; engenheiro não vê presença)
+  // Ações rápidas pelos módulos efetivos da matriz.
   const actionsEl = document.getElementById('dash-actions');
   if (actionsEl) {
     const acoes = [];
-    if (role !== 'engenheiro' && podeModulo('presenca')) acoes.push(['modal-presenca', '+ Nova Presença']);
+    if (podeModulo('presenca')) acoes.push(['modal-presenca', '+ Nova Presença']);
     if (podeModulo('tarefas')) acoes.push(['modal-tarefa', '+ Nova Tarefa']);
-    if (role !== 'encarregado' && role !== 'mestre' && podeModulo('compras')) acoes.push(['modal-compra', '+ Nova Compra']);
+    // Nova Compra segue a visibilidade de compras: engenheiro solicita
+    // (aprovação) mesmo sem escrita direta no módulo.
+    if (podeCompras) acoes.push(['modal-compra', '+ Nova Compra']);
     actionsEl.innerHTML = acoes
       .map(([modal, label]) => `<button class="btn btn-primary btn-sm" onclick="openModal('${modal}')">${label}</button>`)
       .join('');
@@ -3918,7 +3947,7 @@ function renderCompras() {
   const comercial = typeof window.podeVerDadosComerciais === 'function'
     && window.podeVerDadosComerciais();
   const restrito = typeof window.requerAprovacao === 'function'
-    && window.requerAprovacao();
+    && window.requerAprovacao('compras');
 
   // Cabeçalho e linhas saem da mesma lista: acaba o desalinhamento de colunas.
   const colunas = [
@@ -6634,6 +6663,7 @@ function renderAdmin() {
 
   if (typeof renderBillingSection === 'function') renderBillingSection();
   if (typeof window.renderWhatsappAdmin === 'function') window.renderWhatsappAdmin();
+  if (typeof window.renderPermissoesAdmin === 'function') window.renderPermissoesAdmin();
 }
 
 // ==================== FOTOS (RELATÓRIO FOTOGRÁFICO) ====================
@@ -8810,7 +8840,7 @@ async function saveTrabalhador() {
   // Cadastro de pessoas é sensível: canteiro solicita, admin decide e aplica.
   // Admin (requerAprovacao() === false) edita direto.
   if (typeof window.desviarParaAprovacao === 'function'
-    && typeof window.requerAprovacao === 'function' && window.requerAprovacao()) {
+    && typeof window.requerAprovacao === 'function' && window.requerAprovacao('trabalhadores')) {
     if (editIdx >= 0) {
       toast('Alteração de cadastro exige aprovação. Solicite ao administrador.', 'warning');
       return;
@@ -10112,7 +10142,7 @@ async function saveFinanceiro() {
     const bloqueioEdicao = typeof window.bloqueioEdicaoAdiantamento === 'function'
       ? window.bloqueioEdicaoAdiantamento(DB, editIdx, data) : null;
     const resetaNaAprovacao = !bloqueioEdicao
-      && typeof window.requerAprovacao === 'function' && window.requerAprovacao()
+      && typeof window.requerAprovacao === 'function' && window.requerAprovacao('financeiro')
       && anteriorFin.status === status
       ? window.bloqueioExclusaoAdiantamento(DB, editIdx) : null;
     const bloqueio = bloqueioEdicao || resetaNaAprovacao;
@@ -10651,7 +10681,12 @@ async function saveUsuario() {
     }
   }
 
-  const userData = { email, name, role, tenantId };
+  const userData = {
+    email, name, role, tenantId,
+    ...(modulosRh ? { modulosPermitidos: modulosRh } : {}),
+    acessoObras: escopoObras.acessoObras,
+    obrasPermitidas: escopoObras.obrasPermitidas
+  };
   const btnSalvar = document.querySelector('#modal-content .modal-footer .btn-primary');
   const textoBotao = btnSalvar ? btnSalvar.textContent : null;
   if (btnSalvar) { btnSalvar.disabled = true; btnSalvar.textContent = 'Salvando...'; }
@@ -10836,7 +10871,12 @@ async function deleteItem(table, idx) {
 
   // Remoções sensíveis também passam por aprovação (ponto/tarefas/almocos
   // continuam com exclusão direta, como registro de obra).
-  if (typeof window.requerAprovacao === 'function' && window.requerAprovacao()) {
+  const moduloTabela = {
+    trabalhadores: 'trabalhadores', estoque: 'estoque', movEstoque: 'estoque',
+    financeiro: 'financeiro', orcamento: 'orcamento', compras: 'compras',
+    medicao: 'medicoes'
+  }[table];
+  if (typeof window.requerAprovacao === 'function' && window.requerAprovacao(moduloTabela)) {
     if (table === 'trabalhadores') {
       const registro = DB.trabalhadores[idx] || {};
       const desviado = await window.desviarParaAprovacao('trabalhador_remove',

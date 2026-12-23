@@ -156,13 +156,23 @@
     // F2 — auto-aprovação: o botão de decidir some na própria solicitação.
     if (ap.solicitadoPor === uid()) return false;
     if (ehAdmin()) return ap.status === 'pendente';
-    // Correção de medição: só admin decide (nem RH com módulo, nem engenheiro).
+    if (ap.status !== 'pendente') return false;
+    // Matriz editável: aprovacoes + módulo do tipo; correção de medição
+    // admin-only; override do RH vence a matriz (catálogo compartilhado).
+    const catalogo = window.PERMISSOES_ROLES;
+    if (catalogo) {
+      const config = (typeof DB !== 'undefined' && DB && DB.config
+        && DB.config.permissoesRoles) || null;
+      const apDecisao = papel() === 'engenheiro'
+        ? { ...ap, notificarAdmin: true } : ap;
+      return catalogo.podeDecidirAprovacao(papel(), apDecisao, { config, modulosRh });
+    }
     if (ap.tipo === 'medicao_correcao') return false;
     if (papel() === 'rh' && modulosRh && modulosRh.aprovacoes === true) {
       const modulo = MODULO_POR_TIPO[ap.tipo];
-      return ap.status === 'pendente' && !!modulo && modulosRh[modulo] === true;
+      return !!modulo && modulosRh[modulo] === true;
     }
-    return papel() === 'engenheiro' && ap.tipo === 'movimentacao_estoque' && ap.status === 'pendente';
+    return papel() === 'engenheiro' && ap.tipo === 'movimentacao_estoque';
   }
 
   /**
@@ -170,9 +180,19 @@
    * preparam a operação e enviam para decisão. Admin e comprador escrevem direto.
    * Ponto/fotos/tarefas/almocos continuam diretos — não passam por aqui.
    */
-  function requerAprovacao() {
+  function requerAprovacao(moduloId) {
     const role = papel();
-    return role === 'encarregado' || role === 'engenheiro' || role === 'rh';
+    if (!(role === 'encarregado' || role === 'engenheiro' || role === 'rh')) return false;
+    // Concessão explícita na matriz (boolean gravado true) libera a
+    // escrita direta do módulo: o desvio para aprovação cai. Padrão do
+    // role e override do RH mantêm a segregação atual.
+    if (moduloId) {
+      const config = (typeof DB !== 'undefined' && DB && DB.config
+        && DB.config.permissoesRoles) || null;
+      const gravado = config && config[role] && config[role][moduloId];
+      if (gravado === true) return false;
+    }
+    return true;
   }
   window.requerAprovacao = requerAprovacao;
 
@@ -308,7 +328,9 @@
 
   /** Atalho usado pelos save* do app: retorna true quando o desvio foi feito. */
   async function desviarParaAprovacao(tipo, payload, descricao, alvo) {
-    if (!requerAprovacao()) return false;
+    const catalogo = window.PERMISSOES_ROLES;
+    const modulo = catalogo && catalogo.MODULO_POR_TIPO_APROVACAO[tipo];
+    if (!requerAprovacao(modulo)) return false;
     const id = await solicitarAprovacao(tipo, payload, descricao, alvo);
     return !!id;
   }

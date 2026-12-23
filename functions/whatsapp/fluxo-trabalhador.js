@@ -28,6 +28,8 @@ const {
   norm
 } = require('./trabalhador');
 
+const { moduloEfetivo } = require('../permissoes');
+
 const PRAZO_APROVACAO_MS = 15 * 24 * 60 * 60 * 1000; // mesmo prazo do painel
 
 function comoArray(colecao) {
@@ -50,15 +52,18 @@ async function lerLista(db, caminho) {
  * Devolve { ok, modo, uid, perfil } ou { ok: false, motivo }.
  */
 async function validarSolicitanteCadastro({ db, tenantId, user = {}, obraCod } = {}) {
-  const modo = modoCadastroTrabalhador(user);
-  if (!modo) return { ok: false, motivo: 'sem_autoridade' };
-  if (modo === 'direto') return { ok: true, modo, uid: String(user?.uid || '') };
+  const modoLegado = modoCadastroTrabalhador(user);
+  if (modoLegado === 'direto') return { ok: true, modo: 'direto', uid: String(user?.uid || '') };
 
   const uid = String(user?.uid || '');
   if (!uid) return { ok: false, motivo: 'sem_uid' };
 
-  const perfilSnap = await db.ref(`profiles/${uid}`).once('value');
+  const [perfilSnap, configSnap] = await Promise.all([
+    db.ref(`profiles/${uid}`).once('value'),
+    db.ref(`tenants/${tenantId}/config/permissoesRoles`).once('value').catch(() => null)
+  ]);
   const perfil = (perfilSnap && typeof perfilSnap.val === 'function' ? perfilSnap.val() : null) || {};
+  const config = (configSnap && typeof configSnap.val === 'function' ? configSnap.val() : null) || null;
 
   if (perfil.tenantId && String(perfil.tenantId) !== String(tenantId)) {
     return { ok: false, motivo: 'tenant_divergente' };
@@ -67,14 +72,26 @@ async function validarSolicitanteCadastro({ db, tenantId, user = {}, obraCod } =
     return { ok: false, motivo: 'usuario_inativo' };
   }
   // O perfil é a fonte do papel; se ele diz que a pessoa não solicita
-  // cadastro (ex.: virou comprador), o passaporte desatualizado não basta.
-  if (perfil.role && modoCadastroTrabalhador({ role: perfil.role }) !== 'aprovacao') {
+  // cadastro, o passaporte desatualizado não basta. Comprador só solicita
+  // se a matriz liberar bot_whatsapp + trabalhadores para comprador.
+  const papel = papelDoUsuario(perfil.role ? { role: perfil.role } : user);
+  const solicitanteLegado = ['encarregado', 'engenheiro', 'rh'].includes(papel);
+  const compradorLiberado = papel === 'comprador'
+    && moduloEfetivo(papel, 'bot_whatsapp', { config })
+    && moduloEfetivo(papel, 'trabalhadores', { config });
+  if (!solicitanteLegado && !compradorLiberado) {
     return { ok: false, motivo: 'sem_autoridade' };
   }
+  // Bot revogado na matriz bloqueia engenheiro/RH também neste fluxo.
+  // Encarregado mantém a exceção histórica de pedir cadastro.
+  if (papel !== 'encarregado' && !moduloEfetivo(papel, 'bot_whatsapp', { config })) {
+    return { ok: false, motivo: 'sem_autoridade' };
+  }
+  const modo = 'aprovacao';
 
-  if (papelDoUsuario(user) === 'rh') {
-    const modulos = perfil.modulosPermitidos || user?.modulosPermitidos || {};
-    if (modulos.funcionarios !== true) {
+  if (papel === 'rh') {
+    const modulosRh = perfil.modulosPermitidos || user?.modulosPermitidos || null;
+    if (!moduloEfetivo('rh', 'trabalhadores', { config, modulosRh })) {
       return { ok: false, motivo: 'sem_modulo_funcionarios' };
     }
   }

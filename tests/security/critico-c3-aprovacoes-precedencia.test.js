@@ -172,16 +172,25 @@ describe('C3 — aprovacoes/$id: prefixo de decisão vale para admin, RH e engen
     expect(decisao.src).toContain("newData.child('motivo').isString()");
   });
 
-  it('a alternativa de decisão é um único && cujo último termo é (admin || rh || engenheiro)', () => {
+  it('a alternativa de decisão é um único && cujo último termo é (admin || roles editáveis)', () => {
+    // Matriz editável: todo role editável pode decidir se a config liberar
+    // aprovações + módulo do tipo; os ramos continuam DENTRO da
+    // alternativa de decisão (guardas do C3), nunca soltos.
     const decisao = alternativas[3];
     const conjunctos = flatAnd(decisao);
     const ultimo = conjunctos[conjunctos.length - 1];
     expect(ultimo.kind).toBe('or');
     const papeis = flatOr(ultimo);
-    expect(papeis).toHaveLength(3);
+    expect(papeis).toHaveLength(5);
     expect(papeis[0].src).toContain("decididoPorPapel').val() === 'admin'");
-    expect(papeis[1].src).toContain("decididoPorPapel').val() === 'rh'");
-    expect(papeis[2].src).toContain("decididoPorPapel').val() === 'engenheiro'");
+    expect(papeis[1].src).toContain("decididoPorPapel').val() === 'engenheiro'");
+    expect(papeis[2].src).toContain("decididoPorPapel').val() === 'encarregado'");
+    expect(papeis[3].src).toContain("decididoPorPapel').val() === 'comprador'");
+    expect(papeis[4].src).toContain("decididoPorPapel').val() === 'rh'");
+    for (const ramo of papeis.slice(1)) {
+      expect(ramo.src).toContain('config/permissoesRoles/');
+      expect(ramo.src).not.toContain("medicao_correcao");
+    }
   });
 
   it('nenhuma decisão de RH ou engenheiro existe como alternativa solta (o buraco do C3)', () => {

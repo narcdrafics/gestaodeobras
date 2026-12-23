@@ -37,6 +37,7 @@ const MODULO_POR_TIPO = {
   medicao_correcao: 'medicao'
 };
 const STATUS_PAGAMENTO = new Set(['Pago', 'Parcial', 'Pendente', 'Atrasado']);
+const { podeDecidirAprovacao } = require('./permissoes');
 const CAMPOS_COMPRAS_PRIVADOS = ['forn', 'pixkey', 'vunit', 'vtotal', 'vorc', 'prazo'];
 
 const TIPOS_APROVACAO = new Set([
@@ -109,24 +110,13 @@ function deveExpirar(aprovacao, agora) {
   return Number.isFinite(expiraEm) && Number(agora) >= expiraEm;
 }
 
-/** Engenheiro só decide movimentação; RH só nos módulos que o admin liberou. */
-function papelPodeDecidir(papel, aprovacao, modulos) {
-  const role = normalizarRole(papel);
-  if (ehAdmin(role)) return true;
-  // Correção de medição é decisão só do admin (regra do Tony, 22/12/2026):
-  // nem RH com módulo, nem engenheiro decidem.
-  if (aprovacao && aprovacao.tipo === 'medicao_correcao') return false;
-  if (role === 'rh' && modulos && modulos.aprovacoes === true) {
-    const modulo = MODULO_POR_TIPO[aprovacao && aprovacao.tipo];
-    return !!modulo && modulos[modulo] === true;
-  }
-  return role === 'engenheiro'
-    && aprovacao.tipo === 'movimentacao_estoque'
-    && aprovacao.notificarAdmin === true;
+/** Decisão pela matriz de permissões (catálogo em permissoes.js). */
+function papelPodeDecidir(papel, aprovacao, modulos, config) {
+  return podeDecidirAprovacao(papel, aprovacao, { modulosRh: modulos, config });
 }
 
 /** Revalidação no servidor antes de aplicar (as rules já filtram o cliente). */
-function podeAplicar(aprovacao, agora) {
+function podeAplicar(aprovacao, agora, contexto = {}) {
   if (!aprovacao || aprovacao.status !== 'aprovado') {
     return { ok: false, motivo: 'status_invalido' };
   }
@@ -150,7 +140,13 @@ function podeAplicar(aprovacao, agora) {
   if (aprovacao.solicitadoPor === aprovacao.decididoPor) {
     return { ok: false, motivo: 'auto_aprovacao' };
   }
-  if (!papelPodeDecidir(aprovacao.decididoPorPapel, aprovacao, aprovacao.decididoPorModulos)) {
+  // Matriz ao vivo: se o admin revogou o módulo depois da decisão e antes
+  // da aplicação, não aplica. Sem contexto (testes/legado), vale o
+  // snapshot de módulos gravado na decisão.
+  const modulosDecisor = contexto.modulosDecisor !== undefined
+    ? contexto.modulosDecisor
+    : aprovacao.decididoPorModulos;
+  if (!papelPodeDecidir(aprovacao.decididoPorPapel, aprovacao, modulosDecisor, contexto.config)) {
     return { ok: false, motivo: 'decisor_sem_autoridade' };
   }
   return { ok: true };
@@ -1057,7 +1053,26 @@ async function aplicarAprovacaoPorId(db, tenantId, aprovacaoId, agora = Date.now
   }
 
   const aprovacao = reserva.snapshot.val();
-  const validacao = podeAplicar(aprovacao, agora);
+  // Config da matriz + override do decisor lidos ao vivo para a revalidação.
+  let contextoDecisao = {};
+  try {
+    const [configSnap, decisorSnap] = await Promise.all([
+      db.ref(`tenants/${tenantId}/config/permissoesRoles`).once('value'),
+      aprovacao.decididoPor
+        ? db.ref(`profiles/${aprovacao.decididoPor}`).once('value')
+        : Promise.resolve(null)
+    ]);
+    const perfilDecisor = (decisorSnap && decisorSnap.val()) || {};
+    contextoDecisao = {
+      config: (configSnap && configSnap.val()) || null,
+      modulosDecisor: normalizarRole(aprovacao.decididoPorPapel) === 'rh'
+        ? (perfilDecisor.modulosPermitidos || aprovacao.decididoPorModulos || null)
+        : null
+    };
+  } catch (e) {
+    console.error('[aprovacoes] falha ao ler matriz para revalidar decisão:', e);
+  }
+  const validacao = podeAplicar(aprovacao, agora, contextoDecisao);
   if (!validacao.ok) {
     await marcarFalha(db, tenantId, aprovacaoId, aprovacao, validacao.motivo, agora);
     return { aplicado: false, motivo: validacao.motivo };

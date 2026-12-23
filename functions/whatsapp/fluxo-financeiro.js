@@ -26,6 +26,7 @@
  */
 
 const { papelDoUsuario } = require('./trabalhador');
+const { moduloEfetivo } = require('../permissoes');
 const { chaveRemetente } = require('./tarefas');
 const { identificarObraNoTexto, normTexto } = require('./obra-texto');
 const {
@@ -64,10 +65,16 @@ async function lerLista(db, caminho) {
  *   Financeiro, conferido no perfil pelo fluxo);
  * - encarregado e demais: sem acesso.
  */
-function modoFinanceiro(user = {}) {
+function modoFinanceiro(user = {}, configPermissoes = null) {
   const papel = papelDoUsuario(user);
   if (papel === 'admin' || papel === 'super_admin') return 'direto';
   if (papel === 'engenheiro' || papel === 'rh') return 'aprovacao';
+  // Encarregado/comprador só solicitam se a matriz liberar os dois módulos.
+  if ((papel === 'encarregado' || papel === 'comprador')
+      && moduloEfetivo(papel, 'bot_whatsapp', { config: configPermissoes })
+      && moduloEfetivo(papel, 'financeiro', { config: configPermissoes })) {
+    return 'aprovacao';
+  }
   return null;
 }
 
@@ -77,15 +84,18 @@ function modoFinanceiro(user = {}) {
  * Devolve { ok, modo, uid, perfil } ou { ok: false, motivo }.
  */
 async function validarSolicitanteFinanceiro({ db, tenantId, user = {}, obraCod } = {}) {
-  const modo = modoFinanceiro(user);
-  if (!modo) return { ok: false, motivo: 'sem_autoridade' };
-  if (modo === 'direto') return { ok: true, modo, uid: String(user?.uid || '') };
+  const modoLegado = modoFinanceiro(user);
+  if (modoLegado === 'direto') return { ok: true, modo: 'direto', uid: String(user?.uid || '') };
 
   const uid = String(user?.uid || '');
   if (!uid) return { ok: false, motivo: 'sem_uid' };
 
-  const perfilSnap = await db.ref(`profiles/${uid}`).once('value');
+  const [perfilSnap, configSnap] = await Promise.all([
+    db.ref(`profiles/${uid}`).once('value'),
+    db.ref(`tenants/${tenantId}/config/permissoesRoles`).once('value').catch(() => null)
+  ]);
   const perfil = (perfilSnap && typeof perfilSnap.val === 'function' ? perfilSnap.val() : null) || {};
+  const config = (configSnap && typeof configSnap.val === 'function' ? configSnap.val() : null) || null;
 
   if (perfil.tenantId && String(perfil.tenantId) !== String(tenantId)) {
     return { ok: false, motivo: 'tenant_divergente' };
@@ -94,15 +104,18 @@ async function validarSolicitanteFinanceiro({ db, tenantId, user = {}, obraCod }
     return { ok: false, motivo: 'usuario_inativo' };
   }
   // O perfil é a fonte do papel; se ele diz que a pessoa não solicita
-  // financeiro (ex.: virou encarregado/comprador), o vínculo desatualizado
-  // não basta.
-  if (perfil.role && modoFinanceiro({ role: perfil.role }) !== 'aprovacao') {
+  // financeiro, o vínculo desatualizado não basta. Bot revogado na
+  // matriz bloqueia engenheiro/RH também neste fluxo.
+  const papel = papelDoUsuario(perfil.role ? { role: perfil.role } : user);
+  if (modoFinanceiro({ role: papel }, config) !== 'aprovacao'
+      || !moduloEfetivo(papel, 'bot_whatsapp', { config })) {
     return { ok: false, motivo: 'sem_autoridade' };
   }
+  const modo = 'aprovacao';
 
-  if (papelDoUsuario(user) === 'rh') {
-    const modulos = perfil.modulosPermitidos || user?.modulosPermitidos || {};
-    if (modulos.financeiro !== true) {
+  if (papel === 'rh') {
+    const modulosRh = perfil.modulosPermitidos || user?.modulosPermitidos || null;
+    if (!moduloEfetivo('rh', 'financeiro', { config, modulosRh })) {
       return { ok: false, motivo: 'sem_modulo_financeiro' };
     }
   }

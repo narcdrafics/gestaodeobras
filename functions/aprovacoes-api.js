@@ -9,6 +9,7 @@
 const { EMAIL_MESTRA, emailNormalizado, normalizarRole } = require('./claims');
 const { validarCorpo, hashIp, consumirCota } = require('./abuso');
 const { contextoRequisicao, registrar } = require('./auditoria');
+const { podeDecidirAprovacao } = require('./permissoes');
 
 const TIPOS = new Set([
   'movimentacao_estoque', 'trabalhador_add', 'trabalhador_remove',
@@ -56,19 +57,10 @@ function moduloDaAprovacao(tipo) {
   return MODULO_POR_TIPO[tipo] || null;
 }
 
-function papelPodeDecidir(papel, aprovacao, modulos) {
-  const role = normalizarRole(papel);
-  if (ADMIN_ROLES.has(role)) return true;
-  // Correção de medição: só admin decide (regra do Tony, 22/12/2026).
-  if (aprovacao && aprovacao.tipo === 'medicao_correcao') return false;
-  // RH decide somente os tipos cujos módulos o admin habilitou explicitamente.
-  if (role === 'rh' && modulos && modulos.aprovacoes === true) {
-    const modulo = moduloDaAprovacao(aprovacao && aprovacao.tipo);
-    return !!modulo && modulos[modulo] === true;
-  }
-  return role === 'engenheiro'
-    && aprovacao.tipo === 'movimentacao_estoque'
-    && aprovacao.notificarAdmin === true;
+function papelPodeDecidir(papel, aprovacao, modulos, config) {
+  // Matriz editável (permissoes.js): aprovacoes + módulo do tipo;
+  // correção de medição admin-only; override do RH vence a matriz.
+  return podeDecidirAprovacao(papel, aprovacao, { modulosRh: modulos, config });
 }
 
 /** Verifica o ID token e resolve a autoridade do chamador sem confiar no cliente. */
@@ -111,10 +103,14 @@ async function verificarChamador(req, { auth, db }) {
   const perfilRole = normalizarRole(perfil.role || '');
   const role = papelEfetivo(claimsRole, perfilRole);
 
+  // Override do RH: perfil é a autoridade. Claim vazia ({}) é o resíduo
+  // do sync para RH sem override — não pode bloquear a matriz do role.
+  const modulosClaim = (claims.modulosPermitidos && typeof claims.modulosPermitidos === 'object'
+    && Object.values(claims.modulosPermitidos).some(v => v === true))
+    ? claims.modulosPermitidos : null;
   const modulos = (perfil.role === 'rh' && perfil.modulosPermitidos && typeof perfil.modulosPermitidos === 'object')
     ? perfil.modulosPermitidos
-    : (claims.modulosPermitidos && typeof claims.modulosPermitidos === 'object'
-      ? claims.modulosPermitidos : null);
+    : (normalizarRole(perfil.role || claims.role || '') === 'rh' ? modulosClaim : null);
 
   return {
     uid,
@@ -185,7 +181,11 @@ async function decidir({ db, auth }, dados, chamador) {
   const adminPorEmail = emailNormalizado(tenant.emailAdmin) === chamador.email;
   const ehAdmin = chamador.ehMaster || chamador.ehAdmin || adminPorEmail;
   const papel = ehAdmin ? 'admin' : chamador.role;
-  if (!papelPodeDecidir(papel, ap, chamador.modulos)) {
+  const configPermissoes = (tenant.config && tenant.config.permissoesRoles) || null;
+  // A delegação histórica do engenheiro exige o aviso ao admin; a API é
+  // quem grava notificarAdmin, então a decisão já nasce com ele.
+  const apParaDecidir = papel === 'engenheiro' ? { ...ap, notificarAdmin: true } : ap;
+  if (!papelPodeDecidir(papel, apParaDecidir, chamador.modulos, configPermissoes)) {
     console.warn('[Aprovações API] sem_permissao', {
       uid: chamador.uid,
       tenantId,

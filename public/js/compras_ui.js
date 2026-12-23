@@ -30,13 +30,18 @@
     return sessao().tenantId || window.OBRA_CHECKOUT_TENANT_ID || '';
   }
 
-  /** Admin/super/comprador, ou RH com o módulo de compras habilitado. */
+  /** Dados comerciais seguem o módulo compras da matriz (admin sempre). */
   function podeVerDadosComerciais() {
     const role = papel();
-    if (role === 'admin' || role === 'super_admin' || role === 'comprador') return true;
-    if (role !== 'rh') return false;
-    const modulos = sessao().modulosPermitidos || {};
-    return modulos.compras === true;
+    if (role === 'admin' || role === 'super_admin') return true;
+    const catalogo = window.PERMISSOES_ROLES;
+    if (!catalogo) return role === 'comprador';
+    const config = (typeof DB !== 'undefined' && DB && DB.config
+      && DB.config.permissoesRoles) || null;
+    const modulosRh = role === 'rh' && sessao().modulosPermitidos
+      && typeof sessao().modulosPermitidos === 'object'
+      ? sessao().modulosPermitidos : null;
+    return catalogo.moduloEfetivo(role, 'compras', { config, modulosRh });
   }
   window.podeVerDadosComerciais = podeVerDadosComerciais;
 
@@ -142,7 +147,7 @@
         if (grupo) grupo.style.display = 'none';
       });
     }
-    if (typeof window.requerAprovacao === 'function' && window.requerAprovacao()) {
+    if (typeof window.requerAprovacao === 'function' && window.requerAprovacao('compras')) {
       const btn = alvo.querySelector('#modal-compra button.btn-primary');
       if (btn) {
         btn.textContent = 'Enviar para aprovação';

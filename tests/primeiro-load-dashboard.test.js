@@ -34,9 +34,10 @@ const DATA_SLICE = dataSrc.slice(
 );
 
 // Fatia de auth_core.js: o gate (aguardarPrimeiroSync + carregarPaginaInicial).
+const GATE_INICIO = authSrc.indexOf('// Timeout do gate de primeiro sync');
 const GATE_SLICE = authSrc.slice(
-  authSrc.indexOf('// Timeout do gate de primeiro sync'),
-  authSrc.indexOf("window.addEventListener('firebaseSync'")
+  GATE_INICIO,
+  authSrc.indexOf("window.addEventListener('firebaseSync'", GATE_INICIO)
 );
 
 const flush = async () => {

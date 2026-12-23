@@ -41,10 +41,13 @@ describe('papel canônico encarregado — sessão e navegação', () => {
   });
 
   it('setRestrictions aplica as mesmas regras a encarregado e ao alias legado', () => {
-    const restricoes = authSrc.slice(authSrc.indexOf('function setRestrictions('), authSrc.indexOf("window.addEventListener('firebaseSync'"));
+    const restricoes = authSrc.slice(authSrc.indexOf('function aplicarMenuPermissoes('),
+      authSrc.indexOf("window.addEventListener('firebaseSync', (e)"));
     expect(restricoes).toContain('const role = normalizeRole(user.role)');
+    expect(restricoes).toContain('aplicarMenuPermissoes(user)');
     expect(restricoes).toContain('if (role === ROLE_ENCARREGADO)');
-    expect(restricoes).toContain("normalizeRole(activeUser.role) === ROLE_ENCARREGADO");
+    expect(restricoes).toContain("normalizeRole(activeUser.role)");
+    expect(restricoes).toContain("=== ROLE_ENCARREGADO ? 'hoje'");
     expect(restricoes).not.toContain("role === 'mestre'");
   });
 
@@ -55,9 +58,10 @@ describe('papel canônico encarregado — sessão e navegação', () => {
 });
 
 describe('papel canônico encarregado — dados exibidos', () => {
-  it('dashboard não oferece Nova Compra nem Atribuir obra ao encarregado', () => {
+  it('dashboard deriva ações/custos/compras da matriz (encarregado sem compras no padrão)', () => {
     expect(appSrc).toContain("if (role === 'mestre') role = 'encarregado';");
-    expect(appSrc).toContain("role !== 'encarregado' && role !== 'mestre'");
+    expect(appSrc).toContain("podeModulo('financeiro')");
+    expect(appSrc).toContain("if (podeCompras) acoes.push(['modal-compra'");
   });
 
   it('alertas de custo/compra também são suprimidos para encarregado', () => {

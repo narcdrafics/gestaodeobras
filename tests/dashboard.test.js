@@ -242,7 +242,9 @@ describe('renderDashboard (código real do app_core.js sobre o dashboard.html)',
     render('mestre');
     expect(labels()).toEqual(['+ Nova Presença', '+ Nova Tarefa']);
     render('engenheiro');
-    expect(labels()).toEqual(['+ Nova Tarefa', '+ Nova Compra']);
+    // Matriz editável: engenheiro grava presença (agora vê a ação) e
+    // continua podendo solicitar compra.
+    expect(labels()).toEqual(['+ Nova Presença', '+ Nova Tarefa', '+ Nova Compra']);
   });
 
   it('nome de obra com HTML não vira elemento (XSS)', () => {

@@ -209,15 +209,16 @@ describe('compras — fiação no app e regras', () => {
     for (const campo of SENSITIVE) expect(fn).toContain(`'${campo}'`);
   });
 
-  it('as rules mantêm compras e comprasPrivadas fora do alcance de engenheiro/encarregado', () => {
+  it('comprasPrivadas segue o módulo compras da matriz (padrão: só admin/comprador/RH)', () => {
     const no = rules.rules.comprasPrivadas.$tenantId;
     for (const regra of [no['.read'], no['.write']]) {
       expect(regra).toContain("'admin'");
-      expect(regra).toContain("'comprador'");
-      expect(regra).not.toContain("'engenheiro'");
-      expect(regra).not.toContain("'encarregado'");
-      expect(regra).not.toContain("'mestre'");
+      expect(regra).toContain("config/permissoesRoles/comprador/compras').val() !== false");
+      // Engenheiro/encarregado só entram com concessão explícita na matriz.
+      expect(regra).toContain("config/permissoesRoles/engenheiro/compras').val() === true");
+      expect(regra).toContain("config/permissoesRoles/encarregado/compras').val() === true");
     }
-    expect(rules.rules.tenants.$tenantId.compras['.write']).toContain("'comprador'");
+    expect(rules.rules.tenants.$tenantId.compras['.write'])
+      .toContain("config/permissoesRoles/comprador/compras').val() !== false");
   });
 });

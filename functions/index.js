@@ -89,6 +89,7 @@ const {
 } = require('./whatsapp/foto-obra');
 const { processarDesfoqueRosto } = require('./whatsapp/desfoque-rosto');
 const { consumirCota } = require('./abuso');
+const { moduloEfetivo: moduloPermissaoEfetivo } = require('./permissoes');
 const { executarLimpeza } = require('./retencao');
 
 const OPENAI_KEY = defineSecret('OPENAI_KEY');
@@ -315,7 +316,8 @@ function melhorMatch(termo, lista, getFn, threshold = 0.4) {
 // presença o servidor revalida estado do tenant, módulo ativo e escopo da obra.
 // Escrita sem autoridade decisora é recusada antes de atingir o Admin SDK
 // (que ignora as rules do cliente e aplicaria qualquer payload).
-const ROLES_AUTORIZADOS_WA = new Set(['admin', 'super_admin', 'engenheiro', 'rh']);
+// Escrita geral pelo bot = módulo bot_whatsapp da matriz editável
+// (padrão: engenheiro/RH escrevem; encarregado/comprador não).
 
 async function podeRegistrarEscrita(db, tenantId, user = {}, obraCod, opcoes = {}) {
   const tenant = (await db.ref(`tenants/${tenantId}`).once('value')).val() || {};
@@ -332,8 +334,8 @@ async function podeRegistrarEscrita(db, tenantId, user = {}, obraCod, opcoes = {
   // administrador que decide, igual ao painel). Foto de obra é a segunda
   // exceção, só para enviar foto (fase 1, 23/12/2026): não abre escrita
   // geral para o encarregado (F7 continua valendo para o resto).
-  const autorizado = ROLES_AUTORIZADOS_WA.has(papel)
-    || (papel === 'rh' && tenant?.config?.aprovacoes === true)
+  const configPermissoes = tenant?.config?.permissoesRoles || null;
+  const autorizado = moduloPermissaoEfetivo(papel, 'bot_whatsapp', { config: configPermissoes })
     || (opcoes.cadastroTrabalhador === true && papel === 'encarregado')
     || (opcoes.fotoObra === true && papel === 'encarregado');
   if (!autorizado) return { ok: false, motivo: 'sem_autoridade' };
@@ -895,7 +897,9 @@ async function processarMensagem({ from, texto, audioUrl, imagem, tenantId, user
       const comando = normalizarComandoFinanceiro(dados.financeiro || {}, { hoje: dataHojeBR });
       // Papel sem acesso ao financeiro é recusado antes de qualquer busca,
       // para não expor obras/destinos a quem não pode lançar.
-      if (!modoFinanceiro(user)) {
+      const cfgFinSnap = await db.ref(`tenants/${tenantId}/config/permissoesRoles`).once('value')
+        .catch(() => null);
+      if (!modoFinanceiro(user, (cfgFinSnap && cfgFinSnap.val()) || null)) {
         await responder(phoneId, mensagemMotivoFinanceiro('sem_autoridade'));
         return;
       }
@@ -1035,7 +1039,9 @@ async function processarMensagem({ from, texto, audioUrl, imagem, tenantId, user
       const doDia = lista.filter(r => r && r.data === dataHojeBR);
       await responder(phoneId, montarPresencaHoje(doDia, obrasSnap.val(), formatarDataBR(dataHojeBR)));
     } else if (dados.intencao === 'menu') {
-      await responder(phoneId, montarMenuBot(user));
+      const cfgSnap = await db.ref(`tenants/${tenantId}/config/permissoesRoles`).once('value')
+        .catch(() => null);
+      await responder(phoneId, montarMenuBot(user, (cfgSnap && cfgSnap.val()) || null));
     } else if (dados.intencao === 'listar_tarefas') {
       const [tarefasSnap, obrasSnap] = await Promise.all([
         db.ref(`tenants/${tenantId}/tarefas`).once('value'),
@@ -1512,10 +1518,12 @@ exports.syncCustomClaims = onValueWritten("profiles/{uid}", async (event) => {
     const modulosClaimAtual = (currentClaims.modulosPermitidos && typeof currentClaims.modulosPermitidos === 'object')
       ? Object.keys(currentClaims.modulosPermitidos).filter(k => currentClaims.modulosPermitidos[k] === true).sort()
       : [];
+    // Escopo de obras vale para todo role editável; módulos, só para o RH.
+    const temEscopoAtual = ['engenheiro', 'encarregado', 'comprador', 'rh'].includes(currentClaims.role);
     const assinaturaAtual = JSON.stringify({
       modulos: currentClaims.role === 'rh' ? modulosClaimAtual : null,
-      acesso: currentClaims.role === 'rh' ? (currentClaims.acessoObras || 'todas') : null,
-      obras: currentClaims.role === 'rh'
+      acesso: temEscopoAtual ? (currentClaims.acessoObras || 'todas') : null,
+      obras: temEscopoAtual
         ? (Array.isArray(currentClaims.obrasPermitidas) ? currentClaims.obrasPermitidas.slice().sort() : [])
         : []
     });
@@ -1524,10 +1532,11 @@ exports.syncCustomClaims = onValueWritten("profiles/{uid}", async (event) => {
       : [];
     const obrasPerfil = (Array.isArray(after.obrasPermitidas) ? after.obrasPermitidas : [])
       .map(o => String(o || '').trim()).filter(Boolean).sort();
+    const temEscopoPerfil = ['engenheiro', 'encarregado', 'comprador', 'rh'].includes(role);
     const assinaturaPerfil = JSON.stringify({
       modulos: role === 'rh' ? modulosPerfil : null,
-      acesso: role === 'rh' ? (after.acessoObras === 'especificas' ? 'especificas' : 'todas') : null,
-      obras: role === 'rh' ? obrasPerfil : []
+      acesso: temEscopoPerfil ? (after.acessoObras === 'especificas' ? 'especificas' : 'todas') : null,
+      obras: temEscopoPerfil ? obrasPerfil : []
     });
     if (currentClaims.role === role && currentClaims.tenantId === tenantId &&
         assinaturaAtual === assinaturaPerfil) {
@@ -1548,6 +1557,8 @@ exports.syncCustomClaims = onValueWritten("profiles/{uid}", async (event) => {
         });
       }
       claimsUpdate.modulosPermitidos = modulosLimpos;
+    }
+    if (temEscopoPerfil) {
       claimsUpdate.acessoObras = after.acessoObras === 'especificas' ? 'especificas' : 'todas';
       const obras = Array.isArray(after.obrasPermitidas)
         ? after.obrasPermitidas.map(o => String(o || '').trim()).filter(Boolean).slice(0, 50)

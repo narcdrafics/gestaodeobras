@@ -137,7 +137,7 @@ describe('WhatsApp — fiação no index.js', () => {
     expect(indexSrc).toContain("require('./whatsapp/comandos')");
     expect(indexSrc).toContain("comandoConsulta === 'menu'");
     expect(indexSrc).toContain("'listar_tarefas'");
-    expect(indexSrc).toContain('montarMenuBot(user)');
+    expect(indexSrc).toContain('montarMenuBot(user,');
     expect(indexSrc).toContain('montarListaTarefas(');
     expect(indexSrc).toContain('montarPresencaHoje(');
   });
