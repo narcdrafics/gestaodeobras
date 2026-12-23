@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const {
   processarFotoObra,
+  resolverDestinoFotoPendente,
   identificarObraNaLegenda,
   extensaoFotoPorMime,
   LIMITE_FOTO,
@@ -115,10 +116,21 @@ describe('identificarObraNaLegenda', () => {
 });
 
 describe('processarFotoObra', () => {
-  it('legenda identifica a obra: grava fotos_obra e confirma', async () => {
+  it('legenda identifica a obra: lista destinos e, escolhida a galeria, grava e confirma', async () => {
     const db = fakeDb();
     const { args, respostas } = deps(db);
-    const r = await processarFotoObra(args);
+    const lista = await processarFotoObra(args);
+    expect(lista).toMatchObject({ ok: false, motivo: 'aguardando_destino' });
+    expect(respostas[0]).toContain('Galeria da obra Timbumba');
+    const resolvido = await resolverDestinoFotoPendente({
+      db, tenantId: 'T1', from: '5598992151908', txt: '2', agora: args.agora
+    });
+    const r = await processarFotoObra({
+      ...args,
+      imagem: resolvido.dados.foto,
+      obraEscolhida: resolvido.dados.obra.cod,
+      destinoEscolhido: resolvido.dados.destinoEscolhido
+    });
     expect(r.ok).toBe(true);
     expect(db.pushed).toHaveLength(1);
     expect(db.pushed[0].caminho).toBe('tenants/T1/fotos_obra');
@@ -128,8 +140,8 @@ describe('processarFotoObra', () => {
       autorNome: 'Carlos', autorPapel: 'encarregado', data: '2026-12-23',
       desfoqueRostosAtivo: true, rostosBorrados: 1
     });
-    expect(respostas[0]).toContain('Foto registrada na obra *Timbumba*');
-    expect(respostas[0]).toContain('Rostos borrados: 1');
+    expect(respostas.at(-1)).toContain('Foto registrada na obra *Timbumba*');
+    expect(respostas.at(-1)).toContain('Rostos borrados: 1');
   });
 
   it('sem obra na legenda e várias ativas: pergunta e não grava', async () => {
@@ -162,18 +174,40 @@ describe('processarFotoObra', () => {
       imagem: resolvido.dados.foto,
       obraEscolhida: resolvido.dados.foto.obra_nome
     });
-    const r = await processarFotoObra(args2);
+    const lista = await processarFotoObra(args2);
+    expect(lista).toMatchObject({ ok: false, motivo: 'aguardando_destino' });
+    expect(respostas[0]).toContain('Fachada do Galpão');
+    const destino = await resolverDestinoFotoPendente({
+      db, tenantId: 'T1', from: '5598992151908', txt: '2', agora: args2.agora
+    });
+    const r = await processarFotoObra({
+      ...args2,
+      imagem: destino.dados.foto,
+      obraEscolhida: destino.dados.obra.cod,
+      destinoEscolhido: destino.dados.destinoEscolhido
+    });
     expect(r.ok).toBe(true);
     expect(db.pushed[0].valor.obra).toBe('OB2');
-    expect(respostas[0]).toContain('Fachada do Galpão');
+    expect(respostas.at(-1)).toContain('Fachada do Galpão');
   });
 
-  it('uma única obra no escopo: registra nela sem perguntar', async () => {
+  it('uma única obra no escopo: não pergunta a obra, só o destino', async () => {
     const db = fakeDb([OBRAS[0]]);
-    const { args } = deps(db, {
+    const { args, respostas } = deps(db, {
       imagem: { id: 'm', legenda: 'reboco', mimeType: 'image/jpeg' }
     });
-    const r = await processarFotoObra(args);
+    const lista = await processarFotoObra(args);
+    expect(lista).toMatchObject({ ok: false, motivo: 'aguardando_destino' });
+    expect(respostas[0]).toContain('obra *Timbumba*');
+    const destino = await resolverDestinoFotoPendente({
+      db, tenantId: 'T1', from: '5598992151908', txt: '2', agora: args.agora
+    });
+    const r = await processarFotoObra({
+      ...args,
+      imagem: destino.dados.foto,
+      obraEscolhida: destino.dados.obra.cod,
+      destinoEscolhido: destino.dados.destinoEscolhido
+    });
     expect(r.ok).toBe(true);
     expect(db.pushed[0].valor.obra).toBe('OB1');
   });
@@ -184,9 +218,19 @@ describe('processarFotoObra', () => {
       user: { nome: 'Carlos', role: 'encarregado', acessoObras: 'especificas', obrasPermitidas: ['OB2'] },
       imagem: { id: 'm', legenda: 'reboco na Timbumba', mimeType: 'image/jpeg' }
     });
-    // Só OB2 está no escopo: é a única candidata, registra nela — nunca
-    // na obra citada fora do escopo.
-    const r = await processarFotoObra(args);
+    // Só OB2 está no escopo: é a única candidata, a lista de destinos é
+    // dela — nunca da obra citada fora do escopo.
+    const lista = await processarFotoObra(args);
+    expect(lista).toMatchObject({ ok: false, motivo: 'aguardando_destino' });
+    const destino = await resolverDestinoFotoPendente({
+      db, tenantId: 'T1', from: '5598992151908', txt: '2', agora: args.agora
+    });
+    const r = await processarFotoObra({
+      ...args,
+      imagem: destino.dados.foto,
+      obraEscolhida: destino.dados.obra.cod,
+      destinoEscolhido: destino.dados.destinoEscolhido
+    });
     expect(r.ok).toBe(true);
     expect(db.pushed[0].valor.obra).toBe('OB2');
   });
@@ -209,6 +253,7 @@ describe('processarFotoObra', () => {
     const db = fakeDb();
     const erro = new Error('muitas'); erro.status = 429;
     const { args, respostas } = deps(db, {
+      destinoEscolhido: { tipo: 'galeria', obra: 'OB1' },
       consumirCota: async () => { throw erro; }
     });
     const r = await processarFotoObra(args);
@@ -220,12 +265,14 @@ describe('processarFotoObra', () => {
   it('formato inválido e foto gigante são recusados sem gravar', async () => {
     const db = fakeDb();
     const { args } = deps(db, {
+      destinoEscolhido: { tipo: 'galeria', obra: 'OB1' },
       baixarFoto: async () => ({ bytes: Buffer.from([1]), contentType: 'application/pdf' })
     });
     expect((await processarFotoObra(args)).motivo).toBe('formato_invalido');
 
     const db2 = fakeDb();
     const { args: args2 } = deps(db2, {
+      destinoEscolhido: { tipo: 'galeria', obra: 'OB1' },
       baixarFoto: async () => ({ bytes: Buffer.alloc(LIMITE_FOTO + 1), contentType: 'image/jpeg' })
     });
     expect((await processarFotoObra(args2)).motivo).toBe('foto_muito_grande');

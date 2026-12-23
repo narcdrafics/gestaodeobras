@@ -88,8 +88,8 @@ function montarMenuBot(user = {}) {
       linhas.push(
         '📸 *FOTO* — foto com a obra na legenda',
         '_Ex.: foto + "reboco pronto na Timbumba"_',
-        'Ou com o código da tarefa, para anexar nela',
-        '_Ex.: foto + "TF012 reboco pronto"_',
+        'Eu mostro os destinos: tarefa, nova ou galeria',
+        'Responda só o número do destino',
         '',
         '*TRABALHADOR* nome como função na obra X',
         '_Ex.: TRABALHADOR João como pedreiro na obra Timbumba_',

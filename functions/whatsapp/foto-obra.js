@@ -5,11 +5,22 @@
  * ou engenheiro vira foto da obra (`tenants/<id>/fotos_obra`), exibida na
  * página Fotos (relatório fotográfico) e nas evidências da obra.
  *
- * Fase 2 (23/12/2026): legenda citando o código da tarefa (`TF###`)
- * anexa a foto em `photos[]` da tarefa (teto de 6, escopo e obra
- * coerentes). Código inexistente, ambíguo ou fora do escopo NÃO cai
- * na galeria: o bot avisa e não grava em lugar nenhum — quem citou
- * uma tarefa queria aquela tarefa, não uma foto avulsa.
+ * Fase 2 (23/12/2026): sem código na legenda, o bot mostra uma lista
+ * numerada de destinos — tarefas abertas da obra, criar uma tarefa
+ * nova a partir da legenda e galeria da obra — para encarregado e
+ * engenheiro não precisarem abrir o app atrás de código. Legenda
+ * citando `TF###` continua como atalho direto (teto de 6, escopo e
+ * obra coerentes), mas não é mais o caminho anunciado. Código
+ * inexistente, ambíguo ou fora do escopo NÃO cai na galeria: o bot
+ * avisa e não grava em lugar nenhum.
+ *
+ * Enquanto o destino não é escolhido, a pendência (uma por número,
+ * 30 min, mesmo nó transitório das outras perguntas) guarda só o ID
+ * da mídia da Meta e os destinos oferecidos: nada é baixado, borrado
+ * ou salvo no Storage antes da escolha, então cancelar/expirar não
+ * deixa arquivo órfão nem original gravado. Foto nova substitui a
+ * pendência anterior. O número escolhido é a confirmação; CANCELAR
+ * descarta.
  *
  * Desfoque de rosto (23/12/2026): toggle por empresa
  * (`config.borrarRostosFotosWhatsApp`, ligado por padrão). Ligado, a
@@ -24,8 +35,13 @@
 'use strict';
 
 const { identificarObraNoTexto, normTexto } = require('./obra-texto');
-const { perguntarObra, obrasNoEscopo } = require('./obra-pendente');
-const { chaveRemetente } = require('./tarefas');
+const { perguntarObra, obrasNoEscopo, caminhoPendente } = require('./obra-pendente');
+const {
+  chaveRemetente,
+  proximoCodigoTarefa,
+  montarTarefaSalva,
+  formatarTextoTarefa
+} = require('./tarefas');
 
 // Foto do WhatsApp já vem comprimida pela Meta (tipicamente centenas de
 // KB); o teto aqui é o mesmo espírito do áudio e abaixo dos 10 MB das
@@ -35,6 +51,11 @@ const COTA_FOTOS_DIA = 30;
 const JANELA_COTA_MS = 24 * 60 * 60 * 1000;
 // Mesmo teto do app (MAX_TAREFA_FOTOS em app_core.js).
 const MAX_TAREFA_FOTOS = 6;
+// Mesma validade das outras perguntas do bot (obra/destino financeiro).
+const TTL_DESTINO_FOTO_MS = 30 * 60 * 1000;
+// Lista curta para o celular: tarefas mais urgentes primeiro; criar
+// nova e galeria entram sempre depois delas.
+const LIMITE_TAREFAS_DESTINO = 10;
 
 const TIPOS_FOTO = {
   'image/jpeg': 'jpg',
@@ -109,6 +130,261 @@ function fotosDaTarefa(tarefa = {}) {
   return lista;
 }
 
+/**
+ * Quem pode criar a tarefa nova do destino da foto. Encarregado e
+ * engenheiro já gravam tarefas no app (`ROLE_WRITE_ALLOW`), então a
+ * criação aqui é uma exceção estreita do bot: só a tarefa da legenda,
+ * na obra em escopo, já com a foto — não abre criação geral de tarefa
+ * para o encarregado (F7 segue valendo para o resto). RH só com o
+ * módulo de tarefas liberado; sem ele, a opção some da lista.
+ */
+function podeCriarTarefaFoto(user = {}) {
+  const papel = papelDoUsuario(user);
+  if (['admin', 'super_admin', 'engenheiro', 'encarregado'].includes(papel)) return true;
+  if (papel === 'rh') return !!(user.modulosPermitidos && user.modulosPermitidos.tarefas === true);
+  return false;
+}
+
+function tarefaAberta(tarefa = {}) {
+  return !/(conclu|cancel|finaliz)/.test(normTexto(tarefa.status));
+}
+
+function tarefaDaObra(tarefa, obra) {
+  if (!tarefa || !obra) return false;
+  return String(tarefa.obra || '') === String(obra.cod || '') ||
+    normTexto(tarefa.obra) === normTexto(obra.nome);
+}
+
+function descricaoTarefa(tarefa = {}) {
+  return String(tarefa.desc || tarefa.titulo || '').trim();
+}
+
+function descricaoNovaTarefa(legenda, obra) {
+  return formatarTextoTarefa(legenda) ||
+    `Foto da obra ${String((obra && (obra.nome || obra.cod)) || '').trim()}`.trim();
+}
+
+/**
+ * Destinos oferecidos para a foto sem código: tarefas abertas da obra
+ * (prazo mais próximo primeiro, sem prazo por último), criar tarefa
+ * nova a partir da legenda (se o papel pode) e galeria da obra. Sem
+ * tarefa aberta, a lista é criar nova + galeria — nunca vazia.
+ * Tarefa cheia aparece marcada; escolher uma cheia avisa e mantém a
+ * pendência para outra escolha.
+ */
+function montarDestinosFoto({ tarefas = [], obra, legenda = '', podeCriar = false } = {}) {
+  const abertas = listaDe(tarefas)
+    .filter(t => t && tarefaDaObra(t, obra) && tarefaAberta(t))
+    .sort((a, b) => {
+      // Destino utilizável primeiro: cheia continua listada e marcada,
+      // mas não ocupa o lugar de uma tarefa que ainda aceita foto.
+      const cheiaA = fotosDaTarefa(a).length >= MAX_TAREFA_FOTOS ? 1 : 0;
+      const cheiaB = fotosDaTarefa(b).length >= MAX_TAREFA_FOTOS ? 1 : 0;
+      if (cheiaA !== cheiaB) return cheiaA - cheiaB;
+      const prazoA = String(a.prazo || '9999-12-31');
+      const prazoB = String(b.prazo || '9999-12-31');
+      if (prazoA !== prazoB) return prazoA.localeCompare(prazoB);
+      const criacaoA = String(a.criacao || '9999-12-31');
+      const criacaoB = String(b.criacao || '9999-12-31');
+      if (criacaoA !== criacaoB) return criacaoA.localeCompare(criacaoB);
+      return (numeroDoCodigoTarefa(a.cod) || 999999) - (numeroDoCodigoTarefa(b.cod) || 999999);
+    });
+
+  const exibidas = abertas.slice(0, LIMITE_TAREFAS_DESTINO);
+  const destinos = exibidas.map((tarefa) => {
+    const fotos = fotosDaTarefa(tarefa).length;
+    const base = {
+      tipo: 'tarefa',
+      cod: String(tarefa.cod || ''),
+      desc: descricaoTarefa(tarefa).slice(0, 160),
+      obra: String(obra.cod || ''),
+      prazo: String(tarefa.prazo || ''),
+      status: String(tarefa.status || ''),
+      resp: String(tarefa.resp || ''),
+      criacao: String(tarefa.criacao || ''),
+      fotos,
+      cheia: fotos >= MAX_TAREFA_FOTOS
+    };
+    // Sem ID estável na tarefa, a identidade do destino é a impressão
+    // dos campos visíveis + a ocorrência entre iguais. Se a lista mudar
+    // a ponto de a impressão deixar de casar, a foto não é anexada no
+    // escuro: o bot avisa para enviar de novo.
+    const iguais = abertas.filter(t =>
+      String(t.cod || '') === base.cod &&
+      descricaoTarefa(t).slice(0, 160) === base.desc &&
+      String(t.prazo || '') === base.prazo &&
+      String(t.status || '') === base.status &&
+      String(t.resp || '') === base.resp &&
+      String(t.criacao || '') === base.criacao);
+    base.ocorrencia = iguais.indexOf(tarefa);
+    base.totalIguais = iguais.length;
+    return base;
+  });
+
+  if (podeCriar) {
+    destinos.push({
+      tipo: 'nova_tarefa',
+      desc: descricaoNovaTarefa(legenda, obra),
+      obra: String(obra.cod || '')
+    });
+  }
+  destinos.push({ tipo: 'galeria', obra: String(obra.cod || '') });
+  return { destinos, totalAbertas: abertas.length, exibidas: exibidas.length };
+}
+
+function formatarPrazoCurto(prazo) {
+  const m = String(prazo || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}` : '';
+}
+
+function rotuloDestinoFoto(destino, obra) {
+  if (!destino) return '';
+  if (destino.tipo === 'nova_tarefa') {
+    return `➕ Criar tarefa nova: "${destino.desc}"`;
+  }
+  if (destino.tipo === 'galeria') {
+    return `🖼️ Galeria da obra ${obra.nome || obra.cod}`;
+  }
+  const detalhes = [
+    formatarPrazoCurto(destino.prazo) ? `prazo ${formatarPrazoCurto(destino.prazo)}` : '',
+    destino.cheia ? `${MAX_TAREFA_FOTOS}/${MAX_TAREFA_FOTOS} fotos — cheia` : ''
+  ].filter(Boolean).join(' · ');
+  return `${destino.desc || 'Tarefa sem descrição'}${detalhes ? ` (${detalhes})` : ''}`;
+}
+
+function mensagemDestinosFoto({ obra, legenda, destinos, totalAbertas, exibidas }) {
+  const linhas = [
+    `📸 Recebi a foto${legenda ? ` ("${legenda}")` : ''}.`,
+    `Para onde ela vai na obra *${obra.nome || obra.cod}*?`,
+    ''
+  ];
+  if (!totalAbertas) linhas.push('Não há tarefa aberta nessa obra.', '');
+  destinos.forEach((destino, i) => {
+    linhas.push(`${i + 1}) ${rotuloDestinoFoto(destino, obra)}`);
+  });
+  if (totalAbertas > exibidas) {
+    linhas.push('', `Mostrei as ${exibidas} tarefas abertas mais urgentes de ${totalAbertas}.`);
+  }
+  linhas.push('', 'Responda só com o *número* do destino (ou *CANCELAR*).');
+  return linhas.join('\n');
+}
+
+async function perguntarDestinoFoto({ db, tenantId, from, imagem, legenda, obra, destinos, agora }) {
+  await db.ref(caminhoPendente(tenantId, from)).set({
+    tipo: 'escolher_destino_foto',
+    intencao: 'foto_obra',
+    dados: {
+      intencao: 'foto_obra',
+      foto: { id: imagem.id, legenda, mimeType: imagem.mimeType || '' },
+      obra: { cod: String(obra.cod || ''), nome: String(obra.nome || '') }
+    },
+    destinos,
+    timestamp: agora
+  });
+}
+
+// Comando novo abandona a pergunta de destino (mesmo espírito das
+// outras pendências). CONFIRMAR/EDITAR sozinhos não escolhem destino:
+// o número é a confirmação.
+const NOVO_COMANDO_FOTO = /^(tarefa|tarefas|ponto|presenca|entrada|saida|falta|presente|meio periodo|trabalhador|trabalhadora|cadastrar|adicionar|incluir|registrar|adiantamento|pagamento|despesa|gasto|financeiro|pagar|paguei|gastei|recebi|oi|ola|bom dia|boa tarde|boa noite|lista|menu|ajuda|opcoes|concluir)\b/;
+
+/**
+ * Resolve a resposta à lista de destinos da foto. Devolve null quando
+ * não há essa pendência (ou um comando novo a abandonou); { cancelado },
+ * { expirado }, { aviso } (pendência mantida) ou { dados } com o
+ * destino escolhido para retomar `processarFotoObra`.
+ */
+async function resolverDestinoFotoPendente({ db, tenantId, from, txt, agora = Date.now() }) {
+  const ref = db.ref(caminhoPendente(tenantId, from));
+  const snap = await ref.once('value');
+  const pend = snap.val();
+  if (!pend || pend.tipo !== 'escolher_destino_foto') return null;
+
+  if (agora - (pend.timestamp || 0) > TTL_DESTINO_FOTO_MS) {
+    await ref.remove();
+    return { expirado: true };
+  }
+
+  const texto = String(txt || '').trim();
+  const norm = normTexto(texto);
+  if (/^(cancelar|cancela|descartar|descarta|sair|parar|desistir)$/.test(norm)) {
+    await ref.remove();
+    return { cancelado: true };
+  }
+  if (NOVO_COMANDO_FOTO.test(norm)) {
+    await ref.remove();
+    return null;
+  }
+
+  const destinos = Array.isArray(pend.destinos) ? pend.destinos : [];
+  if (!/^\d+$/.test(texto)) {
+    return {
+      aviso: `📸 A foto ainda está aguardando destino. Responda com o número (1-${destinos.length}) da lista ou *CANCELAR*.`
+    };
+  }
+  const escolhido = destinos[parseInt(texto, 10) - 1] || null;
+  if (!escolhido) {
+    return {
+      aviso: `⚠️ Destino ${texto} não existe na lista. Responda com um número de 1 a ${destinos.length} ou *CANCELAR*.`
+    };
+  }
+  if (escolhido.tipo === 'tarefa' && escolhido.cheia) {
+    return {
+      aviso: `⚠️ A tarefa "${escolhido.desc}" já tem ${MAX_TAREFA_FOTOS} fotos (limite). ` +
+        'Escolha outro destino da lista ou responda *CANCELAR*.'
+    };
+  }
+
+  await ref.remove();
+  return {
+    dados: {
+      ...(pend.dados || {}),
+      intencao: 'foto_obra',
+      destinoEscolhido: escolhido
+    }
+  };
+}
+
+/** Foto nova substitui a pendência de foto anterior do mesmo número. */
+async function limparPendenciaFoto({ db, tenantId, from }) {
+  const ref = db.ref(caminhoPendente(tenantId, from));
+  const snap = await ref.once('value');
+  const pend = snap.val();
+  if (!pend) return;
+  const ehFoto = pend.tipo === 'escolher_destino_foto' ||
+    (pend.tipo === 'escolher_obra' && pend.dados && pend.dados.intencao === 'foto_obra');
+  if (ehFoto) await ref.remove();
+}
+
+/** Reencontra a tarefa do destino escolhido pela impressão guardada. */
+function encontrarTarefaDestino(tarefas, destino, obra) {
+  const candidatas = listaDe(tarefas).filter(t => t && tarefaDaObra(t, obra) &&
+    String(t.cod || '') === String(destino.cod || '') &&
+    descricaoTarefa(t).slice(0, 160) === String(destino.desc || '') &&
+    String(t.prazo || '') === String(destino.prazo || '') &&
+    String(t.status || '') === String(destino.status || '') &&
+    String(t.resp || '') === String(destino.resp || '') &&
+    String(t.criacao || '') === String(destino.criacao || ''));
+  if (candidatas.length === 1) return candidatas[0];
+  if (candidatas.length > 1 &&
+      candidatas.length === Number(destino.totalIguais) &&
+      candidatas[Number(destino.ocorrencia) || 0]) {
+    return candidatas[Number(destino.ocorrencia) || 0];
+  }
+  // Edição de status/prazo/responsável entre a lista e a escolha não
+  // troca a tarefa: com código único na obra, ela continua sendo ela.
+  const porCodigo = listaDe(tarefas).filter(t => t && tarefaDaObra(t, obra) &&
+    String(t.cod || '') === String(destino.cod || ''));
+  return porCodigo.length === 1 ? porCodigo[0] : null;
+}
+
+function dataFortaleza(agora) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Fortaleza',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date(agora));
+}
+
 function mensagemGate(motivo) {
   if (motivo === 'obra_fora_do_escopo') {
     return '⚠️ A foto foi bloqueada: a obra informada está fora do seu escopo de acesso.';
@@ -130,10 +406,14 @@ function linhaDesfoque(desfoque) {
  * Processa uma foto já autorizada pelo webhook (tenant resolvido).
  * `imagem`: { id, legenda, mimeType } extraídos do payload da Meta.
  * `obraEscolhida`: retomada após a pergunta "em qual obra?" (nome/código).
+ * `destinoEscolhido`: retomada após a lista de destinos (tarefa aberta,
+ * nova tarefa ou galeria). Sem código e sem destino, pergunta o destino
+ * e não baixa nem grava nada ainda.
  * Devolve { ok, motivo?, obra?, tarefa? } e responde pelo `responder`.
  */
 async function processarFotoObra({
   db, tenantId, user = {}, from, imagem = {}, obraEscolhida = null,
+  destinoEscolhido = null,
   responder, podeRegistrarEscrita, baixarFoto, salvarFoto, excluirFoto,
   consumirCota, processarDesfoque,
   agora = Date.now()
@@ -160,8 +440,16 @@ async function processarFotoObra({
     return { ok: false, motivo: 'sem_obra_ativa' };
   }
 
-  // ---- Fase 2: legenda com código de tarefa ----
-  const codigosCitados = codigosTarefaNaLegenda(legenda);
+  // Foto nova substitui a pendência de foto anterior (uma por número).
+  // Nas retomadas a pendência já foi consumida pelo resolver.
+  if (!obraEscolhida && !destinoEscolhido) {
+    await limparPendenciaFoto({ db, tenantId, from });
+  }
+
+  // ---- Atalho: legenda com código de tarefa ----
+  // O destino escolhido na lista vence qualquer código: a lista só é
+  // oferecida sem código, então os dois não coexistem no fluxo real.
+  const codigosCitados = destinoEscolhido ? [] : codigosTarefaNaLegenda(legenda);
   let tarefaAlvo = null;
   let obra = null;
 
@@ -219,7 +507,7 @@ async function processarFotoObra({
     if (fotosDaTarefa(tarefaAlvo).length >= MAX_TAREFA_FOTOS) {
       await responder(phoneId,
         `⚠️ A tarefa *${rotulo}* já tem ${MAX_TAREFA_FOTOS} fotos (limite). ` +
-        'Remova uma no app ou envie a foto sem o código para a galeria da obra.');
+        'Remova uma no app ou envie a foto sem o código e escolha outro destino na lista.');
       return { ok: false, motivo: 'tarefa_cheia' };
     }
   } else if (obraEscolhida) {
@@ -247,6 +535,59 @@ async function processarFotoObra({
   if (!gate.ok) {
     await responder(phoneId, mensagemGate(gate.motivo));
     return { ok: false, motivo: gate.motivo };
+  }
+
+  // ---- Sem código: lista de destinos antes de baixar/gravar ----
+  if (!tarefaAlvo && !destinoEscolhido) {
+    const tarefasSnap = await db.ref(`tenants/${tenantId}/tarefas`).once('value');
+    const { destinos, totalAbertas, exibidas } = montarDestinosFoto({
+      tarefas: tarefasSnap.val(),
+      obra,
+      legenda,
+      podeCriar: podeCriarTarefaFoto(user)
+    });
+    await perguntarDestinoFoto({
+      db, tenantId, from, imagem, legenda, obra, destinos, agora
+    });
+    await responder(phoneId, mensagemDestinosFoto({
+      obra, legenda, destinos, totalAbertas, exibidas
+    }));
+    return { ok: false, motivo: 'aguardando_destino', obra, destinos };
+  }
+
+  // ---- Destino escolhido na lista: revalida antes de baixar ----
+  if (destinoEscolhido) {
+    if (String(destinoEscolhido.obra || '') !== String(obra.cod || '')) {
+      await responder(phoneId,
+        '⚠️ O destino escolhido não é dessa obra. Envie a foto de novo — nada foi registrado.');
+      return { ok: false, motivo: 'destino_incoerente' };
+    }
+    if (destinoEscolhido.tipo === 'tarefa') {
+      const tarefasSnap = await db.ref(`tenants/${tenantId}/tarefas`).once('value');
+      tarefaAlvo = encontrarTarefaDestino(tarefasSnap.val(), destinoEscolhido, obra);
+      if (!tarefaAlvo) {
+        await responder(phoneId,
+          `⚠️ A tarefa "${destinoEscolhido.desc}" não está mais disponível. ` +
+          'Envie a foto de novo — nada foi registrado.');
+        return { ok: false, motivo: 'tarefa_nao_encontrada' };
+      }
+      if (fotosDaTarefa(tarefaAlvo).length >= MAX_TAREFA_FOTOS) {
+        await responder(phoneId,
+          `⚠️ A tarefa "${descricaoTarefa(tarefaAlvo)}" já tem ${MAX_TAREFA_FOTOS} fotos (limite). ` +
+          'A foto não foi anexada.');
+        return { ok: false, motivo: 'tarefa_cheia' };
+      }
+    } else if (destinoEscolhido.tipo === 'nova_tarefa') {
+      if (!podeCriarTarefaFoto(user)) {
+        await responder(phoneId,
+          '⚠️ Seu papel não pode criar tarefa. Envie a foto de novo e escolha uma tarefa aberta ou a galeria.');
+        return { ok: false, motivo: 'sem_autoridade' };
+      }
+    } else if (destinoEscolhido.tipo !== 'galeria') {
+      await responder(phoneId,
+        '⚠️ Destino inválido. Envie a foto de novo — nada foi registrado.');
+      return { ok: false, motivo: 'destino_invalido' };
+    }
   }
 
   // Toggle da empresa: ligado por padrão; só `false` explícito desliga
@@ -313,15 +654,34 @@ async function processarFotoObra({
   const url = await salvarFoto({ tenantId, bytes, contentType: tipo, extensao });
   const autorNome = String(user.nome || user.name || '');
   const autorPapel = papelDoUsuario(user);
+  const ultimaFotoWhatsApp = {
+    legenda,
+    autorNome,
+    autorEmail: String(user.email || ''),
+    autorPapel,
+    data: dataFortaleza(agora),
+    criadoEm: agora,
+    desfoqueRostosAtivo: desfoque.ativo,
+    rostosBorrados: desfoque.rostosBorrados
+  };
 
   if (tarefaAlvo) {
     const numero = codigosCitados[0];
-    const rotulo = rotuloCodigoTarefa(numero);
+    const rotulo = numero ? rotuloCodigoTarefa(numero) : '';
+    const descAlvo = descricaoTarefa(tarefaAlvo);
     let motivoAbort = null;
+    let tarefaGravada = null;
     const anexar = (current) => {
       motivoAbort = null;
+      tarefaGravada = null;
       const tarefas = listaDe(current);
-      const idx = tarefas.findIndex(t => t && numeroDoCodigoTarefa(t.cod) === numero);
+      let idx = -1;
+      if (destinoEscolhido && destinoEscolhido.tipo === 'tarefa') {
+        const achada = encontrarTarefaDestino(tarefas, destinoEscolhido, obra);
+        idx = achada ? tarefas.indexOf(achada) : -1;
+      } else {
+        idx = tarefas.findIndex(t => t && numeroDoCodigoTarefa(t.cod) === numero);
+      }
       if (idx === -1) { motivoAbort = 'tarefa_nao_encontrada'; return undefined; }
       const atual = tarefas[idx];
       const fotos = fotosDaTarefa(atual);
@@ -335,17 +695,9 @@ async function processarFotoObra({
         alteradoPorRole: autorPapel,
         alteradoEm: agora,
         alteradoVia: 'WhatsApp',
-        ultimaFotoWhatsApp: {
-          legenda,
-          autorNome,
-          autorEmail: String(user.email || ''),
-          autorPapel,
-          data: new Date(agora).toISOString().slice(0, 10),
-          criadoEm: agora,
-          desfoqueRostosAtivo: desfoque.ativo,
-          rostosBorrados: desfoque.rostosBorrados
-        }
+        ultimaFotoWhatsApp
       };
+      tarefaGravada = tarefas[idx];
       return tarefas;
     };
 
@@ -369,20 +721,86 @@ async function processarFotoObra({
       if (typeof excluirFoto === 'function') {
         try { await excluirFoto(url); } catch (_) { /* best effort */ }
       }
+      const nomeAlvo = rotulo ? `*${rotulo}*` : `"${descAlvo}"`;
       await responder(phoneId, motivoAbort === 'tarefa_cheia'
-        ? `⚠️ A tarefa *${rotulo}* atingiu o limite de ${MAX_TAREFA_FOTOS} fotos. A foto não foi anexada.`
-        : `⚠️ A tarefa *${rotulo}* não foi encontrada ao gravar. A foto não foi anexada.`);
+        ? `⚠️ A tarefa ${nomeAlvo} atingiu o limite de ${MAX_TAREFA_FOTOS} fotos. A foto não foi anexada.`
+        : `⚠️ A tarefa ${nomeAlvo} não foi encontrada ao gravar. A foto não foi anexada.`);
       return { ok: false, motivo: motivoAbort || 'tarefa_nao_encontrada' };
     }
 
-    const desc = String(tarefaAlvo.desc || tarefaAlvo.titulo || '').trim();
+    const desc = descAlvo;
+    const nomeDestino = rotulo
+      ? `*${rotulo}${desc ? ` — ${desc}` : ''}*`
+      : `*${desc || 'sem descrição'}*`;
     await responder(phoneId,
-      `📸 Foto anexada à tarefa *${rotulo}${desc ? ` — ${desc}` : ''}* ` +
+      `📸 Foto anexada à tarefa ${nomeDestino} ` +
       `(obra *${obra.nome || obra.cod}*)` +
       (legenda ? `\n"${legenda}"` : '') +
       linhaDesfoque(desfoque) +
       `\nEla já aparece nas evidências da tarefa no ObraReal.`);
-    return { ok: true, obra, tarefa: tarefaAlvo, url, desfoque };
+    return {
+      ok: true, obra, tarefa: tarefaGravada || tarefaAlvo, url, desfoque,
+      destino: destinoEscolhido ? destinoEscolhido.tipo : 'tarefa_codigo'
+    };
+  }
+
+  // ---- Destino: criar tarefa nova a partir da legenda ----
+  if (destinoEscolhido && destinoEscolhido.tipo === 'nova_tarefa') {
+    const descricao = String(destinoEscolhido.desc || '').trim() ||
+      descricaoNovaTarefa(legenda, obra);
+    let tarefaCriada = null;
+    const criar = (current) => {
+      const tarefas = listaDe(current);
+      const base = montarTarefaSalva(
+        { obra: String(obra.cod || ''), descricao },
+        {
+          user: { ...user, nome: autorNome || String(user.email || 'WhatsApp'), role: autorPapel },
+          hoje: dataFortaleza(agora),
+          cod: proximoCodigoTarefa(tarefas)
+        }
+      );
+      tarefaCriada = {
+        ...base,
+        photos: [url],
+        photoUrl: url,
+        alteradoPor: autorNome || String(user.email || 'WhatsApp'),
+        alteradoPorRole: autorPapel,
+        alteradoEm: agora,
+        alteradoVia: 'WhatsApp',
+        ultimaFotoWhatsApp
+      };
+      return [...tarefas, tarefaCriada];
+    };
+
+    const tarefasRef = db.ref(`tenants/${tenantId}/tarefas`);
+    let gravou = false;
+    if (typeof tarefasRef.transaction === 'function') {
+      const resultado = await tarefasRef.transaction(criar);
+      gravou = !resultado || resultado.committed !== false;
+    } else {
+      const snap = await tarefasRef.once('value');
+      await tarefasRef.set(criar(snap.val()));
+      gravou = true;
+    }
+
+    if (!gravou || !tarefaCriada) {
+      if (typeof excluirFoto === 'function') {
+        try { await excluirFoto(url); } catch (_) { /* best effort */ }
+      }
+      await responder(phoneId,
+        '⚠️ Não consegui criar a tarefa agora. A foto não foi registrada; tente de novo.');
+      return { ok: false, motivo: 'criar_tarefa_falhou' };
+    }
+
+    await responder(phoneId,
+      `📸 Tarefa nova criada e foto anexada: *${tarefaCriada.desc}* ` +
+      `(obra *${obra.nome || obra.cod}*)` +
+      linhaDesfoque(desfoque) +
+      `\nEla já aparece nas tarefas do ObraReal.`);
+    return {
+      ok: true, obra, tarefa: tarefaCriada, url, desfoque,
+      destino: 'nova_tarefa'
+    };
   }
 
   const registro = {
@@ -394,7 +812,7 @@ async function processarFotoObra({
     autorNome,
     autorEmail: String(user.email || ''),
     autorPapel,
-    data: new Date(agora).toISOString().slice(0, 10),
+    data: dataFortaleza(agora),
     criadoEm: agora,
     desfoqueRostosAtivo: desfoque.ativo,
     rostosBorrados: desfoque.rostosBorrados
@@ -408,11 +826,15 @@ async function processarFotoObra({
     (legenda ? `\n"${legenda}"` : '') +
     linhaDesfoque(desfoque) +
     `\nEla já aparece no relatório fotográfico do ObraReal.`);
-  return { ok: true, obra, registro, desfoque };
+  return { ok: true, obra, registro, desfoque, destino: 'galeria' };
 }
 
 module.exports = {
   processarFotoObra,
+  resolverDestinoFotoPendente,
+  montarDestinosFoto,
+  mensagemDestinosFoto,
+  podeCriarTarefaFoto,
   identificarObraNaLegenda,
   codigosTarefaNaLegenda,
   numeroDoCodigoTarefa,
@@ -422,5 +844,7 @@ module.exports = {
   LIMITE_FOTO,
   COTA_FOTOS_DIA,
   JANELA_COTA_MS,
-  MAX_TAREFA_FOTOS
+  MAX_TAREFA_FOTOS,
+  TTL_DESTINO_FOTO_MS,
+  LIMITE_TAREFAS_DESTINO
 };

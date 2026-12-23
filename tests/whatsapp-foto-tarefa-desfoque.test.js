@@ -200,7 +200,8 @@ describe('desfoque de rosto: toggle e fail-closed', () => {
   it('toggle ausente = ligado por padrão também na galeria (fase 1 intacta)', async () => {
     const db = fakeDb();
     const { args, salvas, chamadas } = deps(db, {
-      imagem: { id: 'm', legenda: 'reboco pronto na Timbumba', mimeType: 'image/jpeg' }
+      imagem: { id: 'm', legenda: 'reboco pronto na Timbumba', mimeType: 'image/jpeg' },
+      destinoEscolhido: { tipo: 'galeria', obra: 'OB1' }
     });
     const r = await processarFotoObra(args);
     expect(r.ok).toBe(true);
@@ -214,7 +215,8 @@ describe('desfoque de rosto: toggle e fail-closed', () => {
   it('toggle desligado pelo admin: salva como enviada, sem detectar', async () => {
     const db = fakeDb({ config: false });
     const { args, salvas, chamadas } = deps(db, {
-      imagem: { id: 'm', legenda: 'reboco pronto na Timbumba', mimeType: 'image/jpeg' }
+      imagem: { id: 'm', legenda: 'reboco pronto na Timbumba', mimeType: 'image/jpeg' },
+      destinoEscolhido: { tipo: 'galeria', obra: 'OB1' }
     });
     const r = await processarFotoObra(args);
     expect(r.ok).toBe(true);
@@ -316,11 +318,11 @@ describe('desfoque de rosto: toggle e fail-closed', () => {
 });
 
 describe('fiação: Vision, toggle e legal', () => {
-  it('index injeta desfoque nos dois chamadores e usa a Vision com ADC', () => {
+  it('index injeta desfoque no chamador único da foto e usa a Vision com ADC', () => {
     expect(indexSrc).toContain('vision.googleapis.com/v1/images:annotate');
     expect(indexSrc).toContain('FACE_DETECTION');
     expect(indexSrc).toContain("require('google-auth-library')");
-    expect(indexSrc.match(/processarDesfoque: processarDesfoqueFoto/g)).toHaveLength(2);
+    expect(indexSrc.match(/processarDesfoque: processarDesfoqueFoto/g)).toHaveLength(1);
     expect(indexSrc).toContain('excluirFoto: excluirFotoObra');
   });
 
