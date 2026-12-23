@@ -86,6 +86,9 @@ function montarMenuBot(user = {}) {
     }
     if (cadastraTrabalhador) {
       linhas.push(
+        '📸 *FOTO* — envie uma foto com a obra na legenda',
+        '_Ex.: foto + "reboco pronto na Timbumba"_',
+        '',
         '*TRABALHADOR* nome como função na obra X',
         '_Ex.: TRABALHADOR João como pedreiro na obra Timbumba_',
         ''

@@ -2994,7 +2994,7 @@ window.safeSetStyle = safeSetStyle;
 // ATENÇÃO: isto é filtro de UX no cliente (o tenant ainda é um nó único no RTDB);
 // isolamento real exige regras/estrutura por obra no servidor.
 const OBRA_SCOPED_KEYS = ['trabalhadores', 'presenca', 'tarefas', 'estoque', 'movEstoque',
-  'compras', 'financeiro', 'orcamento', 'medicao', 'almocos'];
+  'compras', 'financeiro', 'orcamento', 'medicao', 'almocos', 'fotos_obra'];
 
 // Cada array guarda a obra de um jeito diferente. Trabalhador usa `obras` (string
 // "OB001, OB002"); transferência de estoque pode ter origem e destino.

@@ -35,6 +35,7 @@ const staticDB = {
   orcamento: [],
   medicao: [],
   almocos: [],
+  fotos_obra: [],
 };
 
 // apiKey é o identificador Web público do Firebase (não é credencial de admin).
@@ -104,6 +105,11 @@ function ensureSchema(db) {
   safe.orcamento = Array.isArray(safe.orcamento) ? safe.orcamento : [];
   safe.medicao = Array.isArray(safe.medicao) ? safe.medicao : [];
   safe.almocos = Array.isArray(safe.almocos) ? safe.almocos : [];
+  // Foto de obra enviada via bot: o servidor grava como mapa
+  // (push); aqui vira lista para a galeria.
+  safe.fotos_obra = Array.isArray(safe.fotos_obra)
+    ? safe.fotos_obra
+    : Object.values(safe.fotos_obra || {});
 
   // Migração idempotente (carga local, Firebase e persistência passam por aqui).
   // Chamada no fim para não interferir na criação dos arrays acima.
@@ -983,7 +989,10 @@ const PROTECTED_CONFIG_FIELDS = new Set([
 // Nós gerenciados por escrita direta (Cloud Function) ou por trigger de servidor.
 // Nunca entram no update em lote do persistDB(), mesmo para o admin.
 const SERVER_OR_TARGETED_NODES = new Set([
-  'aprovacoes', 'auditoria', 'notificacoes', 'comprasPrivadas', 'cancelamentoMotivo'
+  'aprovacoes', 'auditoria', 'notificacoes', 'comprasPrivadas', 'cancelamentoMotivo',
+  // Foto de obra do WhatsApp: só o servidor grava; o cliente nunca
+  // reenvia o nó no update em lote (não apaga nem sobrescreve foto).
+  'fotos_obra'
 ]);
 
 // Escrita em lote: allow-list explícita por papel (mais segura que block-list —
