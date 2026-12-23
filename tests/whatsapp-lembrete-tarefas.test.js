@@ -222,7 +222,7 @@ describe('lembrete — job das 8h', () => {
       tenantAtivo: () => true
     });
     expect(enviados[0].opts.tipo).toBe('template');
-    expect(enviados[0].opts.templateName).toBe('lembrete_tarefas_atrasadas');
+    expect(enviados[0].opts.templateName).toBe('lembrete_tarefas_utilidade');
     expect(enviados[0].msg).not.toMatch(/[\n\t]/);
     expect(enviados[0].msg).not.toMatch(/ {2,}/);
     expect(enviados[0].msg).toContain('1. Rebocar parede casa 5');
