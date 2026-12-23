@@ -464,7 +464,7 @@ async function acaoTransferirTitularidade({ db, auth }, dados, chamador) {
 // Leituras puras: a tela chama a cada render (renderWhatsappAdmin ->
 // carregarVinculos), entao auditar sucesso enchia a trilha de linhas
 // whatsapp_vinculos repetidas. Falhas continuam auditadas (seguranca).
-const ACOES_LEITURA = new Set(['whatsapp_listar', 'whatsapp_vinculos']);
+const ACOES_LEITURA = new Set(['whatsapp_listar', 'whatsapp_vinculos', 'whatsapp_ativacao_status']);
 
 const ACOES = {
   definir_cargo: acaoDefinirCargo,

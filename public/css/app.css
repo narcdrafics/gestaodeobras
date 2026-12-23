@@ -2737,6 +2737,60 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
   .db-onboarding-grid { padding: 14px; }
 }
 
+/* Ativação obrigatória do admin no bot (22/12/2026): banner persistente
+   no Dashboard + painel/código na Administração. Tokens do tema e o
+   laranja único da marca; sem cor nova. */
+.wa-ativacao-banner {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 14px 18px; border-radius: 12px;
+  background: rgba(var(--brand-rgb), .12);
+  border: 1px solid rgba(var(--brand-rgb), .45);
+  color: var(--ux-ink);
+}
+.wa-ativacao-banner[hidden] { display: none; }
+.wa-ativacao-banner .wa-ativacao-icone {
+  flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ux-safety); background: rgba(var(--brand-rgb), .16);
+}
+.wa-ativacao-banner .wa-ativacao-texto { flex: 1 1 280px; min-width: 0; }
+.wa-ativacao-banner strong { display: block; font-size: 14px; font-weight: 800; }
+.wa-ativacao-banner p { margin: 2px 0 0; font-size: 12px; line-height: 1.55; color: var(--ux-muted); }
+.wa-ativacao-panel {
+  margin-bottom: 14px; padding: 12px 14px; border-radius: 10px;
+  background: rgba(var(--brand-rgb), .10);
+  border: 1px solid rgba(var(--brand-rgb), .40);
+  color: var(--ux-ink);
+}
+.wa-ativacao-panel[hidden] { display: none; }
+.wa-ativacao-panel.is-completo {
+  background: var(--ux-tint-green); border-color: var(--ux-tint-green-line);
+}
+.wa-ativacao-panel h3 { margin: 0 0 4px; font-size: 13px; font-weight: 800; }
+.wa-ativacao-panel p { margin: 0 0 10px; font-size: 12px; line-height: 1.55; color: var(--ux-muted); }
+.wa-ativacao-lista { display: flex; flex-direction: column; gap: 8px; }
+.wa-ativacao-item {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 9px 11px; border-radius: 8px;
+  background: var(--ux-surface); border: 1px solid var(--ux-line);
+  font-size: 12px;
+}
+.wa-ativacao-item .wa-ativacao-quem { flex: 1 1 220px; min-width: 0; }
+.wa-ativacao-item .wa-ativacao-quem small { display: block; color: var(--ux-muted); }
+.wa-ativacao-codigo {
+  margin-bottom: 14px; padding: 14px; border-radius: 10px;
+  background: var(--ux-surface-2); border: 1px dashed rgba(var(--brand-rgb), .55);
+  color: var(--ux-ink);
+}
+.wa-ativacao-codigo[hidden] { display: none; }
+.wa-ativacao-codigo .wa-codigo-comando {
+  display: inline-block; margin: 6px 0; padding: 8px 14px; border-radius: 8px;
+  background: var(--ux-surface); border: 1px solid var(--ux-line);
+  font-family: var(--font-mono); font-size: 18px; font-weight: 700; letter-spacing: .04em;
+}
+.wa-ativacao-codigo p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--ux-muted); }
+.wa-ativacao-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
 /* KPIs */
 .dashboard-page .db-kpis { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; margin-bottom: 0; }
 

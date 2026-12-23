@@ -8,6 +8,7 @@ import path from 'node:path';
 import aprovacoes from '../functions/aprovacoes.js';
 import aprovacoesApi from '../functions/aprovacoes-api.js';
 import aviso from '../functions/whatsapp/aviso-correcao-medicao.js';
+import { chaveTelefone, variantesTelefone } from '../functions/whatsapp_auth.js';
 import { criarFakeDB, aprovacaoBase, DIA } from './helpers/fake-db.js';
 
 const { papelPodeDecidir, podeAplicar, aplicarAprovacaoPorId, aoEscreverAprovacao } = aprovacoes;
@@ -193,8 +194,8 @@ describe('correção de medição — aplicação', () => {
 });
 
 describe('correção de medição — aviso WhatsApp ao admin', () => {
-  const chave = (v) => String(v || '').replace(/\D/g, '').slice(-10);
-  const variantes = (v) => [chave(v)];
+  const chave = chaveTelefone;
+  const variantes = variantesTelefone;
 
   it('monta mensagem com antes → depois e motivo', () => {
     const msg = aviso.montarMensagemCorrecao(correcao());
@@ -207,8 +208,8 @@ describe('correção de medição — aviso WhatsApp ao admin', () => {
     const inicial = estadoBase();
     inicial.tenants.t1.aprovacoes = { AP1: correcao({ status: 'pendente' }) };
     inicial.whatsapp_atividade = {
-      t1: { '8999990000': { ultimaMensagemEm: AGORA - 60 * 1000 } }
-      // 988880000 sem atividade: fora da janela, não envia (sem template)
+      t1: { '9899990000': { ultimaMensagemEm: AGORA - 60 * 1000 } }
+      // Outro admin sem atividade nem ativação: pendente, não recebe.
     };
     const db = criarFakeDB(inicial);
     const enviados = [];
@@ -217,10 +218,10 @@ describe('correção de medição — aviso WhatsApp ao admin', () => {
       db, tenantId: 't1', aprovacaoId: 'AP1', aprovacao: correcao({ status: 'pendente' }),
       responder, chaveTelefone: chave, variantesTelefone: variantes, agora: AGORA
     });
-    expect(r).toMatchObject({ avisado: true, destinatarios: 2, enviados: 1, foraJanela: 1 });
+    expect(r).toMatchObject({ avisado: true, destinatarios: 2, enviados: 1, foraJanela: 0, pendentesAtivacao: 1 });
     expect(enviados[0].para).toBe('98999990000');
     expect(enviados[0].opts).toMatchObject({ tipo: 'text' });
-    expect(db.ler('tenants/t1/aprovacoes/AP1/avisoWhatsapp')).toMatchObject({ enviados: 1, foraJanela: 1 });
+    expect(db.ler('tenants/t1/aprovacoes/AP1/avisoWhatsapp')).toMatchObject({ enviados: 1, foraJanela: 0, pendentesAtivacao: 1 });
     // Segunda chamada não reenvia
     const r2 = await aviso.avisarAdminsCorrecaoMedicao({
       db, tenantId: 't1', aprovacaoId: 'AP1', aprovacao: correcao({ status: 'pendente' }),

@@ -288,14 +288,20 @@ window.renderDashboard = window.renderDashboard || function () {
     `;
   }
 
+  // Ativação obrigatória do admin no bot: banner persistente enquanto
+  // houver admin sem WhatsApp ou pendente de ATIVAR <codigo>. O status vem
+  // do servidor (whatsapp_admin.js); sem ele, o passo fica pendente.
+  if (typeof window.renderWhatsappAtivacaoBanner === 'function') {
+    window.renderWhatsappAtivacaoBanner();
+  }
+  const ativacaoAdmin = window.WA_ATIVACAO_ADMIN || null;
+  const whatsappAtivado = !!(ativacaoAdmin && ativacaoAdmin.completo === true);
+
   // Primeiros passos: apenas para o admin enquanto a conta está sendo montada.
   // A seção some assim que as três ações estiverem concluídas.
   const onboardingEl = document.getElementById('dash-onboarding');
   if (onboardingEl) {
-    const telefones = (DB.config && DB.config.telefonesPermitidos) || [];
-    const temWhatsapp = Array.isArray(telefones)
-      ? telefones.length > 0
-      : String(telefones).trim().length > 0;
+    const temWhatsapp = whatsappAtivado;
     const passos = [
       {
         titulo: 'Criar a primeira obra',
@@ -314,17 +320,20 @@ window.renderDashboard = window.renderDashboard || function () {
         botao: 'Cadastrar equipe'
       },
       {
-        titulo: 'Testar o WhatsApp',
-        desc: 'Cadastre um número autorizado e envie OI ao bot para conferir o recebimento.',
+        titulo: 'Ativar o WhatsApp do admin',
+        desc: 'Vincule o número do administrador e envie o código ATIVAR ao bot pelo próprio WhatsApp.',
         icone: 'chat',
         feito: temWhatsapp,
         acao: "showPage('admin')",
-        botao: 'Configurar WhatsApp'
+        botao: 'Ativar WhatsApp'
       }
     ];
     const pendentes = passos.filter(p => !p.feito);
+    // Ativação pendente não some com o fim do onboarding: enquanto o admin
+    // não ativar, o checklist continua visível (e o banner acima também).
+    const ativacaoPendente = !!(ativacaoAdmin && ativacaoAdmin.completo === false);
     const mostrar = role === 'admin' && pendentes.length > 0 &&
-      (DB.plano === 'free_trial' || (DB.obras || []).length === 0);
+      (DB.plano === 'free_trial' || (DB.obras || []).length === 0 || ativacaoPendente);
     onboardingEl.style.display = mostrar ? 'block' : 'none';
     const stepsEl = document.getElementById('dash-onboarding-steps');
     if (stepsEl && mostrar) {
@@ -645,7 +654,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261222004';
+const HTML_CACHE_VERSION = '20261222005';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);

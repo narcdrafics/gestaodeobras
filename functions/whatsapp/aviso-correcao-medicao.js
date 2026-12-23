@@ -11,8 +11,14 @@
 // (whatsapp_atividade). Fora da janela: não envia, registra no nó da
 // solicitação (avisoWhatsapp.foraJanela) e o admin vê pelo badge no app.
 // Não inventar template nem prometer entrega fora da janela.
+//
+// Ativação obrigatória (22/12/2026): destinatário pendente (sem ATIVAR
+// <codigo> e sem interação legada) não recebe como ativo; conta em
+// `pendentesAtivacao` no resumo gravado na solicitação.
 
 'use strict';
+
+const { carregarEstadosAtivacao, numeroVerificado } = require('./ativacao');
 
 const JANELA_MS = 24 * 60 * 60 * 1000;
 const ADMIN_ROLES = new Set(['admin', 'super_admin']);
@@ -105,10 +111,16 @@ async function avisarAdminsCorrecaoMedicao({
 
   const mensagem = montarMensagemCorrecao(aprovacao || reserva.snapshot.val());
   const destinatarios = await destinatariosAdmin(db, tenantId, chaveTelefone);
+  const estadosAtivacao = await carregarEstadosAtivacao(db, tenantId);
   let enviados = 0;
   let foraJanela = 0;
+  let pendentesAtivacao = 0;
   let falhas = 0;
   for (const telefone of destinatarios) {
+    if (!numeroVerificado(estadosAtivacao, telefone)) {
+      pendentesAtivacao++;
+      continue;
+    }
     const ultima = await ultimaAtividade(db, tenantId, telefone, chaveTelefone, variantesTelefone);
     if (!(ultima > 0) || (agora - ultima) > JANELA_MS) {
       foraJanela++;
@@ -124,6 +136,7 @@ async function avisarAdminsCorrecaoMedicao({
     destinatarios: destinatarios.length,
     enviados,
     foraJanela,
+    pendentesAtivacao,
     falhas
   };
   await db.ref(`${path}/avisoWhatsapp`).set(resumo);

@@ -78,7 +78,7 @@ describe('auditorias sem duplicacao', () => {
 
   it('leituras do painel nao auditam sucesso (whatsapp_vinculos/listar e GET kiwify)', () => {
     const cargos = read('functions/cargos.js');
-    expect(cargos).toContain("const ACOES_LEITURA = new Set(['whatsapp_listar', 'whatsapp_vinculos'])");
+    expect(cargos).toContain("const ACOES_LEITURA = new Set(['whatsapp_listar', 'whatsapp_vinculos', 'whatsapp_ativacao_status'])");
     expect(cargos).toContain('if (!ACOES_LEITURA.has(acao))');
     const superAdmin = read('functions/super_admin.js');
     const trechoGet = superAdmin.slice(superAdmin.indexOf('catalogoLocal') - 400, superAdmin.indexOf('catalogoLocal'));

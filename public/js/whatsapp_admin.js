@@ -151,6 +151,231 @@
     aviso.innerHTML = '';
   }
 
+
+  // ---- Ativação obrigatória do admin no bot ----
+  // Número cadastrado não basta: o vínculo só vale depois que o dono envia
+  // ATIVAR <codigo> ao bot pelo próprio WhatsApp. O status vem do servidor;
+  // o código em claro só vive nesta variável/DOM, nunca em storage ou log.
+  var WA_ATIVACAO = null;
+  var WA_ATIVACAO_EM = 0;
+  var WA_ATIVACAO_PROMISE = null;
+  var WA_CODIGO_ATUAL = null;
+
+  function sessaoRole() {
+    try {
+      return JSON.parse(sessionStorage.getItem('gestaoUser') || '{}').role || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function linkBotComando(comando) {
+    var numero = String(window.APP_WHATSAPP_BOT || '').replace(/\D/g, '');
+    if (!numero) return '';
+    return 'https://wa.me/' + numero + '?text=' + encodeURIComponent(comando || 'OI');
+  }
+
+  function renderCodigoAtivacao() {
+    var alvo = document.getElementById('wa-ativacao-codigo');
+    if (!alvo) return;
+    if (!WA_CODIGO_ATUAL || !WA_CODIGO_ATUAL.codigo) {
+      alvo.hidden = true;
+      alvo.innerHTML = '';
+      return;
+    }
+    var comando = 'ATIVAR ' + WA_CODIGO_ATUAL.codigo;
+    var link = linkBotComando(comando);
+    alvo.hidden = false;
+    alvo.innerHTML =
+      '<b>Ative este número no bot</b>' +
+      '<p>Envie o comando abaixo pelo WhatsApp de <b>' + esc(WA_CODIGO_ATUAL.email) + '</b>' +
+      (WA_CODIGO_ATUAL.expiraEm ? ' até <b>' + esc(dataHora(WA_CODIGO_ATUAL.expiraEm)) + '</b>' : '') +
+      '. Só esse número ativa o vínculo; a mensagem também abre a janela de avisos.</p>' +
+      '<span class="wa-codigo-comando">' + esc(comando) + '</span>' +
+      '<div class="wa-ativacao-acoes">' +
+      (link
+        ? '<a class="btn btn-primary" href="' + esc(link) + '" target="_blank" rel="noopener">' +
+          '<span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">chat</span>' +
+          'Abrir WhatsApp e enviar</a>'
+        : '') +
+      '<button class="btn btn-secondary" type="button" onclick="whatsappVerificarAtivacao()">' +
+      '<span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">sync</span>' +
+      'Já enviei — verificar</button>' +
+      '</div>';
+  }
+
+  function mostrarCodigoAtivacao(email, ativacao) {
+    if (ativacao && ativacao.codigo) {
+      WA_CODIGO_ATUAL = {
+        email: email,
+        codigo: ativacao.codigo,
+        expiraEm: ativacao.expiraEm || null
+      };
+    } else if (ativacao && ativacao.status === 'verificado') {
+      WA_CODIGO_ATUAL = null;
+    }
+    renderCodigoAtivacao();
+  }
+
+  function rotuloPendencia(admin) {
+    if (admin.statusAtivacao === 'sem_numero') return 'sem WhatsApp cadastrado';
+    if (admin.codigoExpirado) return 'código expirado — gere outro';
+    return 'aguardando ATIVAR no bot';
+  }
+
+  function renderAtivacaoAdmin() {
+    var alvo = document.getElementById('wa-ativacao-admin');
+    if (!alvo) return;
+    if (!WA_ATIVACAO || WA_ATIVACAO.automacaoLiberada === false) {
+      alvo.hidden = true;
+      alvo.innerHTML = '';
+      return;
+    }
+    var pendencias = Array.isArray(WA_ATIVACAO.pendencias) ? WA_ATIVACAO.pendencias : [];
+    alvo.hidden = false;
+    if (!pendencias.length) {
+      alvo.className = 'wa-ativacao-panel is-completo';
+      alvo.innerHTML = '<h3>✅ WhatsApp do administrador ativado</h3>' +
+        '<p>Todos os administradores estão verificados no bot e recebem os avisos.</p>';
+      return;
+    }
+    alvo.className = 'wa-ativacao-panel';
+    alvo.innerHTML =
+      '<h3>⚠️ Ativação do WhatsApp pendente</h3>' +
+      '<p>Administrador sem ativação não recebe lembrete nem avisos do bot. ' +
+      'Vincule o número e envie o código <b>ATIVAR</b> pelo próprio WhatsApp.</p>' +
+      '<div class="wa-ativacao-lista">' + pendencias.map(function (admin) {
+        var quem = esc(admin.nome ? admin.nome + ' (' + admin.email + ')' : admin.email);
+        var detalhe = esc(rotuloPendencia(admin)) +
+          (admin.formatado ? ' · ' + esc(admin.formatado) : '');
+        var acao = admin.statusAtivacao === 'sem_numero'
+          ? '<button class="btn btn-primary btn-sm" type="button" data-email="' + esc(admin.email) +
+            '" onclick="whatsappPrepararVinculo(this.dataset.email)">Vincular número</button>'
+          : '<button class="btn btn-primary btn-sm" type="button" data-email="' + esc(admin.email) +
+            '" onclick="whatsappGerarCodigoAtivacao(this.dataset.email)">Gerar código</button>';
+        return '<div class="wa-ativacao-item"><span class="wa-ativacao-quem"><b>' + quem +
+          '</b><small>' + detalhe + '</small></span>' + acao + '</div>';
+      }).join('') + '</div>';
+  }
+
+  function renderBannerAtivacao() {
+    var alvo = document.getElementById('dash-whatsapp-ativacao');
+    if (!alvo) return;
+    var role = sessaoRole();
+    if (role !== 'admin' && role !== 'super_admin') {
+      alvo.hidden = true;
+      alvo.innerHTML = '';
+      return;
+    }
+    var pendencias = WA_ATIVACAO && WA_ATIVACAO.automacaoLiberada !== false
+      ? (Array.isArray(WA_ATIVACAO.pendencias) ? WA_ATIVACAO.pendencias : [])
+      : [];
+    if (!pendencias.length) {
+      alvo.hidden = true;
+      alvo.innerHTML = '';
+      return;
+    }
+    var nomes = pendencias.slice(0, 3).map(function (a) {
+      return a.nome || a.email;
+    }).join(', ');
+    if (pendencias.length > 3) nomes += ' e mais ' + (pendencias.length - 3);
+    alvo.hidden = false;
+    alvo.innerHTML =
+      '<span class="wa-ativacao-icone"><span class="material-symbols-outlined">chat</span></span>' +
+      '<span class="wa-ativacao-texto"><strong>Implantação incompleta: ative o WhatsApp do administrador</strong>' +
+      '<p>' + esc(nomes) + ' ainda não ativou o bot e não recebe lembrete nem avisos. ' +
+      'A pendência fica aqui até a ativação ser concluída.</p></span>' +
+      '<button class="btn btn-primary" type="button" onclick="showPage(\'admin\')">Ativar agora</button>';
+  }
+
+  function renderAtivacao() {
+    renderAtivacaoAdmin();
+    renderBannerAtivacao();
+    renderCodigoAtivacao();
+  }
+
+  async function carregarAtivacao(forcar) {
+    var role = sessaoRole();
+    if (role !== 'admin' && role !== 'super_admin') return null;
+    if (!forcar && WA_ATIVACAO_EM && Date.now() - WA_ATIVACAO_EM < 30000) {
+      renderAtivacao();
+      return WA_ATIVACAO;
+    }
+    if (WA_ATIVACAO_PROMISE && !forcar) return WA_ATIVACAO_PROMISE;
+    WA_ATIVACAO_PROMISE = (async function () {
+      try {
+        WA_ATIVACAO = await chamarApi('whatsapp_ativacao_status', {});
+        WA_ATIVACAO_EM = Date.now();
+        window.WA_ATIVACAO_ADMIN = WA_ATIVACAO;
+      } catch (err) {
+        WA_ATIVACAO = null;
+        WA_ATIVACAO_EM = Date.now(); // cacheia a falha: sem loop de fetch/render
+        window.WA_ATIVACAO_ADMIN = null;
+      } finally {
+        WA_ATIVACAO_PROMISE = null;
+      }
+      renderAtivacao();
+      // O checklist do Dashboard depende deste status: re-renderiza uma vez
+      // quando ele chega (o cache de 30s impede loop).
+      if (document.getElementById('dash-onboarding') &&
+          typeof window.renderDashboard === 'function') {
+        window.renderDashboard();
+      }
+      return WA_ATIVACAO;
+    })();
+    return WA_ATIVACAO_PROMISE;
+  }
+
+  window.renderWhatsappAtivacaoBanner = function renderWhatsappAtivacaoBanner() {
+    renderBannerAtivacao();
+    carregarAtivacao(false);
+  };
+
+  window.whatsappPrepararVinculo = function whatsappPrepararVinculo(email) {
+    renderUsuariosSelect();
+    var sel = document.getElementById('wa-vinc-usuario');
+    var input = document.getElementById('wa-vinc-numero');
+    if (sel && email) sel.value = email;
+    if (input) {
+      input.focus();
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  window.whatsappGerarCodigoAtivacao = async function whatsappGerarCodigoAtivacao(email) {
+    try {
+      var dados = await chamarApi('whatsapp_ativacao_codigo', { email: email });
+      mostrarCodigoAtivacao(email, dados.ativacao);
+      if (dados.ativacao && dados.ativacao.status === 'verificado') {
+        notificar('WhatsApp já ativado para ' + email + '.', 'success');
+      } else {
+        notificar('Código gerado. Envie ATIVAR pelo WhatsApp do usuário.', 'success');
+      }
+      await carregarAtivacao(true);
+      renderCodigoAtivacao();
+    } catch (err) {
+      notificar(err && err.message ? err.message : 'Não foi possível gerar o código.', 'error');
+    }
+  };
+
+  window.whatsappVerificarAtivacao = async function whatsappVerificarAtivacao() {
+    var dados = await carregarAtivacao(true);
+    await carregarVinculos();
+    var pendencias = dados && Array.isArray(dados.pendencias) ? dados.pendencias : [];
+    if (dados && dados.completo) {
+      WA_CODIGO_ATUAL = null;
+      renderCodigoAtivacao();
+      notificar('WhatsApp do administrador ativado. ✅', 'success');
+    } else {
+      notificar(
+        pendencias.length
+          ? 'Ainda pendente: ' + pendencias.map(function (a) { return a.nome || a.email; }).join(', ') + '.'
+          : 'Ainda não confirmamos a ativação. Envie o código pelo WhatsApp e tente de novo.',
+        'info'
+      );
+    }
+  };
+
   // ---- Vínculo número ↔ usuário ----
   var WA_VINCULOS = [];
 
@@ -177,8 +402,15 @@
     }
     alvo.innerHTML = WA_VINCULOS.map(function (v) {
       var quem = esc(v.nome ? v.nome + ' (' + v.email + ')' : v.email);
-      return '<span class="badge badge-gray" style="display:inline-flex;align-items:center;gap:8px;padding:6px 10px;font-size:12px;">' +
-        esc(v.formatado) + ' → ' + quem +
+      var verificado = v.statusAtivacao === 'verificado';
+      var selo = '<span class="badge ' + (verificado ? 'badge-green' : 'badge-orange') +
+        '" style="font-size:10px;">' + (verificado ? 'Ativado' : 'Pendente de ativação') + '</span>';
+      var gerar = verificado
+        ? ''
+        : '<button type="button" class="btn btn-secondary btn-sm" data-email="' + esc(v.email) +
+          '" onclick="whatsappGerarCodigoAtivacao(this.dataset.email)">Gerar código</button>';
+      return '<span class="badge badge-gray" style="display:inline-flex;align-items:center;gap:8px;padding:6px 10px;font-size:12px;flex-wrap:wrap;">' +
+        esc(v.formatado) + ' → ' + quem + ' ' + selo + gerar +
         '<button type="button" data-email="' + esc(v.email) + '" onclick="whatsappVincularNumero(this.dataset.email, \'\')" ' +
         'title="Desvincular" aria-label="Desvincular ' + esc(v.formatado) + '" ' +
         'style="background:none;border:none;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0;">&times;</button>' +
@@ -210,7 +442,7 @@
       // disparar "primeiro vínculo" em tenant que já tinha número vinculado.
       if (numero && !WA_VINCULOS.length) await carregarVinculos();
       var vinculoJaExistia = WA_VINCULOS.length > 0;
-      await chamarApi('whatsapp_vincular', { email: alvoEmail, telefone: numero });
+      var resultadoVinculo = await chamarApi('whatsapp_vincular', { email: alvoEmail, telefone: numero });
       if (numero && typeof window.obrTrackFunil === 'function') {
         var dbAtual = (typeof DB !== 'undefined' && DB) || {};
         window.obrTrackFunil('whatsapp_bot_linked', {
@@ -221,7 +453,19 @@
         });
       }
       if (input) input.value = '';
-      notificar(numero ? 'Número vinculado ao usuário.' : 'Número desvinculado.', 'success');
+      mostrarCodigoAtivacao(alvoEmail, resultadoVinculo && resultadoVinculo.ativacao);
+      if (!numero) {
+        WA_CODIGO_ATUAL = null;
+        renderCodigoAtivacao();
+        notificar('Número desvinculado.', 'success');
+      } else if (resultadoVinculo && resultadoVinculo.ativacao &&
+                 resultadoVinculo.ativacao.status === 'verificado') {
+        notificar('Número vinculado e WhatsApp já ativado. ✅', 'success');
+      } else {
+        notificar('Número vinculado, mas pendente de ativação: envie o código ATIVAR ao bot.', 'info');
+      }
+      await carregarAtivacao(true);
+      renderCodigoAtivacao();
       await carregarVinculos();
     } catch (err) {
       notificar(err && err.message ? err.message : 'Não foi possível vincular o número.', 'error');
@@ -316,6 +560,8 @@
     renderAviso();
     renderUsuariosSelect();
     carregarVinculos();
+    carregarAtivacao(false);
+    renderAtivacao();
     renderLinkBot();
     if (WA_ULTIMO_RESULTADO) renderResultado(WA_ULTIMO_RESULTADO, false);
   };

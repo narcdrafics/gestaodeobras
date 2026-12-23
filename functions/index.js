@@ -70,6 +70,13 @@ const { criarUsuarioTenant } = require('./usuarios');
 const { mintAutoLoginCode, exchangeAutoLoginCode } = require('./auto_login');
 const { aoEscreverAprovacao, processarAprovacoesJob } = require('./aprovacoes');
 const { avisarAdminsCorrecaoMedicao } = require('./whatsapp/aviso-correcao-medicao');
+const {
+  detectarComandoAtivacao,
+  mascararCodigoAtivacao,
+  confirmarCodigoAtivacao,
+  carregarEstadosAtivacao,
+  numeroVerificado
+} = require('./whatsapp/ativacao');
 const { handleAdminRequest } = require('./super_admin');
 const { handleCargoRequest } = require('./cargos');
 const { handleAprovacaoRequest } = require('./aprovacoes-api');
@@ -271,7 +278,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
   let textoTarefa = texto;
   const responder = typeof responderInjetado === 'function' ? responderInjetado : responderWhatsApp;
 
-  console.log(`📡 Mensagem de ${from}: ${textoTarefa}`);
+  console.log(`📡 Mensagem de ${from}: ${mascararCodigoAtivacao(textoTarefa)}`);
   if (!from) return;
 
   if (!tenantId) {
@@ -318,7 +325,7 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
         try { await db.ref(`tenants/${tenantId}/tarefas_pendentes/${from}/audioUrl`).set(urlAudioStorage); } catch (_) { /* best effort */ }
         const transcription = await openai.audio.transcriptions.create({ file: fs.createReadStream(tempFilePath), model: "whisper-1", language: "pt" });
         textoTarefa = transcription.text;
-        console.log(`📝 Transcrito: "${textoTarefa}"`);
+        console.log(`📝 Transcrito: "${mascararCodigoAtivacao(textoTarefa)}"`);
       } finally {
         if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
       }
@@ -328,6 +335,19 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
 
     const txt = textoTarefa.trim();
     const txtUpper = txt.toUpperCase();
+
+    // Ativação obrigatória do vínculo: ATIVAR <codigo> é resolvido antes
+    // de qualquer outra intenção (não vira tarefa via GPT nem consome
+    // confirmação pendente). Só o número vinculado ativa o próprio vínculo.
+    if (!audioUrl && detectarComandoAtivacao(txt)) {
+      const resultado = await confirmarCodigoAtivacao({
+        db, tenantId, from, texto: txt
+      });
+      if (resultado) {
+        await responder(phoneId, resultado.mensagem);
+        return;
+      }
+    }
 
     // Pergunta de destino financeiro ambíguo aguardando resposta: o
     // número/nome retoma o comando original com o destino escolhido.
@@ -1034,13 +1054,21 @@ exports.dailyReport = onSchedule({
         `🔴 Em atraso: ${atrasadas}\n\n` +
         `Para detalhes, responda *MENU*.`;
 
+      // Ativação obrigatória: adminPhone pendente/sem evidência de
+      // interação não recebe relatório como se estivesse ativo.
+      const estadosAtivacao = await carregarEstadosAtivacao(db, tenantId);
+      if (!numeroVerificado(estadosAtivacao, tenant.adminPhone)) {
+        console.log(`⏭️  Tenant ${tenantId}: adminPhone pendente de ativação no bot; relatório não enviado.`);
+        continue;
+      }
+
       // Janela de 24h da Meta: relatório proativo fora da janela exige Template.
       let ultimaMsgEm = 0;
       for (const chave of [...new Set([chaveTelefone(tenant.adminPhone), ...variantesTelefone(tenant.adminPhone)].filter(Boolean))]) {
         const snapAtiv = await db.ref(`whatsapp_atividade/${tenantId}/${chave}`).once('value');
         ultimaMsgEm = Math.max(ultimaMsgEm, Number(snapAtiv.val()?.ultimaMensagemEm || 0));
       }
-      const foraJanela = ultimaMsgEm > 0 && (Date.now() - ultimaMsgEm) > 24 * 60 * 60 * 1000;
+      const foraJanela = !(ultimaMsgEm > 0 && (Date.now() - ultimaMsgEm) <= 24 * 60 * 60 * 1000);
 
       await responderWhatsApp(tenant.adminPhone, msg, {
         tipo: foraJanela ? 'template' : 'text',

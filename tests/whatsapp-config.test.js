@@ -289,9 +289,13 @@ describe('WhatsApp — vínculo número ↔ usuário', () => {
       }
     }));
     const dados = await acoesWhatsapp.whatsapp_vinculos({ db }, {}, CHAMADOR);
-    expect(dados.vinculos).toEqual([
-      { email: 'admin@alpha.com', nome: 'Admin', numero: '11999999999', formatado: '(11) 99999-9999' }
-    ]);
+    expect(dados.vinculos).toHaveLength(1);
+    expect(dados.vinculos[0]).toMatchObject({
+      email: 'admin@alpha.com', nome: 'Admin', numero: '11999999999',
+      formatado: '(11) 99999-9999',
+      // Sem código ativado e sem interação registrada: pendente.
+      statusAtivacao: 'pendente', origemAtivacao: 'sem_interacao'
+    });
   });
 
   it('vincula um número ao usuário e grava no passaporte e no perfil', async () => {

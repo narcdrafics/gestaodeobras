@@ -154,8 +154,11 @@ describe('job das 8h — destino, janela e contagem honesta', () => {
     expect(db.store.whatsapp_lembrete_tarefas.t1[CHAVE].itens).toHaveLength(1);
   });
 
-  it('sem atividade conhecida: template para o destino sem nono dígito', async () => {
+  it('verificado sem atividade recente: template para o destino sem nono dígito', async () => {
     const db = cenario({});
+    db.store.whatsapp_ativacao = {
+      t1: { 'a@x,com': { status: 'verificado', numero: CHAVE, verificadoEm: 1000 } }
+    };
     const enviados = [];
     const resumo = await enviarLembretesTarefasAtrasadas({
       db, hoje: '2026-12-21', agora: 6000,
@@ -170,6 +173,9 @@ describe('job das 8h — destino, janela e contagem honesta', () => {
 
   it('recusa da Meta não conta como enviado', async () => {
     const db = cenario({});
+    db.store.whatsapp_ativacao = {
+      t1: { 'a@x,com': { status: 'verificado', numero: CHAVE, verificadoEm: 1000 } }
+    };
     const resumo = await enviarLembretesTarefasAtrasadas({
       db, hoje: '2026-12-21', agora: 6000,
       responder: async () => ({ ok: false, messageId: null, erro: '131026' }),
