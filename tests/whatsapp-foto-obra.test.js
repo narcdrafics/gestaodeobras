@@ -1,6 +1,7 @@
-// Fase 1 foto de obra pelo WhatsApp (23/12/2026, sem borrão por decisão
-// do Tony): foto+legenda do encarregado/engenheiro vira fotos_obra na
-// galeria. Mock total — nenhuma mensagem real, nenhum download real.
+// Fase 1 foto de obra pelo WhatsApp (23/12/2026): foto+legenda do
+// encarregado/engenheiro vira fotos_obra na galeria. Desde a fase 2 o
+// desfoque de rostos vem ligado por padrão — aqui ele é mockado.
+// Mock total — nenhuma mensagem real, nenhum download real.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,15 +30,21 @@ const OBRAS = [
   { cod: 'OB3', nome: 'Obra Encerrada', status: 'concluida' }
 ];
 
-function fakeDb(obras = OBRAS) {
-  const store = { 'tenants/T1/obras': obras };
+function fakeDb(obras = OBRAS, extra = {}) {
+  const store = { 'tenants/T1/obras': obras, ...extra };
   const pushed = [];
   const ref = (caminho) => ({
     async once() { return { val: () => (caminho in store ? store[caminho] : null) }; },
     async set(v) { store[caminho] = v; },
     async remove() { delete store[caminho]; },
     async push(v) { pushed.push({ caminho, valor: v }); return { key: 'push1' }; },
-    child(k) { return ref(`${caminho}/${k}`); }
+    child(k) { return ref(`${caminho}/${k}`); },
+    async transaction(fn) {
+      const novo = fn(store[caminho]);
+      if (novo === undefined) return { committed: false };
+      store[caminho] = novo;
+      return { committed: true };
+    }
   });
   return { ref, store, pushed };
 }
@@ -55,6 +62,11 @@ function deps(db, overrides = {}) {
       responder: async (para, texto) => { respostas.push(texto); },
       podeRegistrarEscrita: async () => ({ ok: true }),
       baixarFoto: async () => ({ bytes: Buffer.from([1, 2, 3]), contentType: 'image/jpeg' }),
+      // Desfoque ligado por padrão: mock devolve bytes diferentes do
+      // original para provar que o original nunca é o que se salva.
+      processarDesfoque: async ({ bytes }) => ({
+        bytes: Buffer.from([9, 9, 9]), contentType: 'image/jpeg', rostosBorrados: 1
+      }),
       salvarFoto: async () => 'https://storage.example/foto.jpg',
       consumirCota: async () => {},
       agora: Date.UTC(2026, 11, 23, 12, 0, 0),
@@ -113,9 +125,11 @@ describe('processarFotoObra', () => {
     expect(db.pushed[0].valor).toMatchObject({
       obra: 'OB1', obraNome: 'Timbumba', legenda: 'reboco pronto na Timbumba',
       url: 'https://storage.example/foto.jpg', origem: 'whatsapp',
-      autorNome: 'Carlos', autorPapel: 'encarregado', data: '2026-12-23'
+      autorNome: 'Carlos', autorPapel: 'encarregado', data: '2026-12-23',
+      desfoqueRostosAtivo: true, rostosBorrados: 1
     });
     expect(respostas[0]).toContain('Foto registrada na obra *Timbumba*');
+    expect(respostas[0]).toContain('Rostos borrados: 1');
   });
 
   it('sem obra na legenda e várias ativas: pergunta e não grava', async () => {
