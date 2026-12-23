@@ -82,7 +82,11 @@ const { handleAdminRequest } = require('./super_admin');
 const { handleCargoRequest } = require('./cargos');
 const { handleAprovacaoRequest } = require('./aprovacoes-api');
 const { avaliarSuperAdmin, normalizarRole } = require('./claims');
-const { processarFotoObra, LIMITE_FOTO } = require('./whatsapp/foto-obra');
+const {
+  processarFotoObra,
+  resolverDestinoFotoPendente,
+  LIMITE_FOTO
+} = require('./whatsapp/foto-obra');
 const { processarDesfoqueRosto } = require('./whatsapp/desfoque-rosto');
 const { consumirCota } = require('./abuso');
 const { executarLimpeza } = require('./retencao');
@@ -387,18 +391,23 @@ async function processarMensagem({ from, texto, audioUrl, imagem, tenantId, user
     const db = getDatabase();
     const phoneId = String(from).replace(/\D/g, '');
 
-    // Foto de obra: legenda identifica a obra; ambígua/sem obra pergunta
-    // antes de gravar (a retomada cai em resolverEscolhaObra abaixo).
+    const chamarFotoObra = (extra = {}) => processarFotoObra({
+      db, tenantId, user, from,
+      responder, podeRegistrarEscrita,
+      baixarFoto: baixarFotoWhatsApp,
+      salvarFoto: salvarFotoObra,
+      excluirFoto: excluirFotoObra,
+      processarDesfoque: processarDesfoqueFoto,
+      consumirCota,
+      ...extra
+    });
+
+    // Foto de obra: legenda identifica a obra e, sem código de tarefa,
+    // o bot pergunta o destino numa lista numerada (tarefa aberta, nova
+    // tarefa ou galeria) antes de baixar/gravar. Código TF### na legenda
+    // segue como atalho direto.
     if (imagem && imagem.id) {
-      await processarFotoObra({
-        db, tenantId, user, from, imagem,
-        responder, podeRegistrarEscrita,
-        baixarFoto: baixarFotoWhatsApp,
-        salvarFoto: salvarFotoObra,
-        excluirFoto: excluirFotoObra,
-        processarDesfoque: processarDesfoqueFoto,
-        consumirCota
-      });
+      await chamarFotoObra({ imagem });
       return;
     }
 
@@ -472,6 +481,29 @@ async function processarMensagem({ from, texto, audioUrl, imagem, tenantId, user
       dadosDestinoPendente = destinoPendente.dados;
     }
 
+    // Resposta à lista de destinos da foto: o número escolhe a tarefa,
+    // a tarefa nova ou a galeria; CANCELAR descarta a foto. Antes de
+    // CONFIRMAR/CONCLUIR para o número não virar outra intenção.
+    const destinoFoto = await resolverDestinoFotoPendente({ db, tenantId, from, txt });
+    if (destinoFoto) {
+      if (destinoFoto.cancelado) {
+        await responder(phoneId, 'Ok, cancelei o registro da foto. Nada foi salvo.');
+        return;
+      }
+      if (destinoFoto.expirado) {
+        await responder(phoneId,
+          '⌛ A escolha do destino da foto expirou. Envie a foto de novo, por favor.');
+        return;
+      }
+      if (destinoFoto.aviso) { await responder(phoneId, destinoFoto.aviso); return; }
+      await chamarFotoObra({
+        imagem: destinoFoto.dados.foto,
+        obraEscolhida: destinoFoto.dados.obra?.cod || destinoFoto.dados.obra?.nome,
+        destinoEscolhido: destinoFoto.dados.destinoEscolhido
+      });
+      return;
+    }
+
     // Se existe uma tarefa aguardando confirmação, CONFIRMAR/CANCELAR/EDITAR
     // são resolvidos antes de qualquer outra intenção.
     const acaoPendente = detectarAcaoPendente(txt);
@@ -517,18 +549,12 @@ async function processarMensagem({ from, texto, audioUrl, imagem, tenantId, user
     if (pendente) {
       if (pendente.cancelado) { await responder(phoneId, 'Ok, cancelei o lançamento.'); return; }
       if (pendente.aviso) { await responder(phoneId, pendente.aviso); return; }
-      // Retomada da foto aguardando obra: grava agora, com a obra escolhida.
+      // Retomada da foto aguardando obra: com a obra escolhida, o fluxo
+      // segue para a lista de destinos (ou o atalho com código).
       if (pendente.dados && pendente.dados.intencao === 'foto_obra' && pendente.dados.foto) {
-        await processarFotoObra({
-          db, tenantId, user, from,
+        await chamarFotoObra({
           imagem: pendente.dados.foto,
-          obraEscolhida: pendente.dados.foto.obra_nome,
-          responder, podeRegistrarEscrita,
-          baixarFoto: baixarFotoWhatsApp,
-          salvarFoto: salvarFotoObra,
-          excluirFoto: excluirFotoObra,
-          processarDesfoque: processarDesfoqueFoto,
-          consumirCota
+          obraEscolhida: pendente.dados.foto.obra_nome
         });
         return;
       }
