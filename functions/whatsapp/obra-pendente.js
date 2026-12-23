@@ -115,6 +115,7 @@ async function resolverEscolhaObra({ db, tenantId, from, txt, agora = Date.now()
   if (dados.ponto) dados.ponto = { ...dados.ponto, obra_nome: escolhida.nome };
   if (dados.tarefa) dados.tarefa = { ...dados.tarefa, obra_nome: escolhida.nome };
   if (dados.financeiro) dados.financeiro = { ...dados.financeiro, obra_nome: escolhida.nome };
+  if (dados.foto) dados.foto = { ...dados.foto, obra_nome: escolhida.nome };
   return { dados };
 }
 

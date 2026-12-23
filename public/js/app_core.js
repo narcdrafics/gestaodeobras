@@ -1694,6 +1694,11 @@ function renderObraDetalhe() {
       url, legenda: odLegendaFoto(m, i, lista.length), data: String(m.semana || m.data || ''), origem: 'Medição'
     }));
   });
+  (DB.fotos_obra || [])
+    .filter(f => f && f.url && String(f.obra) === cod)
+    .forEach(f => fotos.push({
+      url: f.url, legenda: f.legenda || 'Foto da obra', data: String(f.data || ''), origem: 'WhatsApp'
+    }));
   fotos.sort((a, b) => b.data.localeCompare(a.data));
   const recentes = fotos.slice(0, 8);
   safeSetInner('od-evidencias', `
@@ -1705,7 +1710,7 @@ function renderObraDetalhe() {
       <img src="${escObra(f.url)}" alt="${escObra(f.legenda)}" data-photo="${escObra(f.url)}" onclick="openLightbox(this.dataset.photo)" loading="lazy">
       <figcaption><b>${escObra(f.legenda)}</b><small>${escObra(f.origem)} · ${escObra(odFmtDate(f.data))}</small></figcaption>
     </figure>`).join('')}</div>`
-      : '<div class="od-empty">Ainda não há fotos nesta obra. Registre uma evidência em uma tarefa ou medição.</div>'}
+      : '<div class="od-empty">Ainda não há fotos nesta obra. Registre uma evidência em uma tarefa, medição ou envie uma foto ao bot do WhatsApp com a obra na legenda.</div>'}
   `);
 
   const eventos = [];
@@ -5416,6 +5421,32 @@ function generateAuditReport() {
     return db.localeCompare(da);
   });
 
+  // Fotos de obra enviadas pelo WhatsApp (bot), no mesmo período/obra.
+  const fotosWhatsApp = (DB.fotos_obra || []).filter(f => f && f.url &&
+    String(f.obra) === String(obraCod) &&
+    (!dataInicio || String(f.data || '') >= dataInicio) &&
+    (!dataFim || String(f.data || '') <= dataFim));
+  const fotosWhatsAppHtml = fotosWhatsApp.length ? `
+        <div style="font-size:11px; font-weight:600; color:#475569; margin:14px 0 4px; display:flex; align-items:center; gap:4px;">
+          <span class="material-symbols-outlined" style="font-size:15px; color:var(--accent);">photo_camera</span>
+          Fotos da obra via WhatsApp (${fotosWhatsApp.length})
+        </div>
+        <div class="audit-task-photos-grid">
+          ${fotosWhatsApp.map(f => {
+            const legenda = f.legenda || 'Foto da obra';
+            const meta = [f.autorNome ? `por ${f.autorNome}` : '', f.data ? fmtDate(f.data) : '']
+              .filter(Boolean).join(' · ');
+            return `
+            <figure class="audit-task-photo-card" data-photo="${esc(f.url)}" onclick="openLightbox(this.dataset.photo)">
+              <div class="audit-task-photo-frame">
+                <img src="${esc(f.url)}" class="audit-task-photo-img" alt="${esc(legenda)}" loading="eager">
+                <div class="audit-task-photo-zoom"><span class="material-symbols-outlined md-16">zoom_in</span> Ampliar</div>
+              </div>
+              <figcaption class="audit-task-photo-caption" title="${esc(legenda)}">${esc(legenda)}${meta ? ` — ${esc(meta)}` : ''}</figcaption>
+            </figure>`;
+          }).join('')}
+        </div>` : '';
+
   const fotosTarefasHtml = incFotosTarefas ? `
     <section class="audit-block" id="sec-fotos-tarefas">
       <h2>Registro Fotográfico das Tarefas Executadas</h2>
@@ -5470,6 +5501,7 @@ function generateAuditReport() {
           }).join('')}
         </div>
       ` : '<div class="audit-empty" style="padding:16px; text-align:center;">Nenhuma tarefa encontrada com os filtros selecionados.</div>'}
+      ${fotosWhatsAppHtml}
     </section>
   ` : '';
 
@@ -6649,6 +6681,23 @@ function renderFotos() {
         status: m.aprovacao || 'Aprovada',
         data: m.semana || m.data || ''
       });
+    });
+  });
+
+  // 3. Coleta das fotos de obra enviadas pelo WhatsApp (bot)
+  (DB.fotos_obra || []).forEach(f => {
+    if (!f || !f.url) return;
+    allPhotos.push({
+      url: f.url,
+      legenda: f.legenda || 'Foto da obra',
+      obra: f.obra,
+      origem: 'WhatsApp',
+      cod: 'WA',
+      desc: f.legenda || 'Foto da obra',
+      etapa: '',
+      frente: '',
+      status: f.autorNome ? `por ${f.autorNome}` : 'WhatsApp',
+      data: f.data || ''
     });
   });
 

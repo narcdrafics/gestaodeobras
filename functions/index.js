@@ -82,6 +82,8 @@ const { handleAdminRequest } = require('./super_admin');
 const { handleCargoRequest } = require('./cargos');
 const { handleAprovacaoRequest } = require('./aprovacoes-api');
 const { avaliarSuperAdmin, normalizarRole } = require('./claims');
+const { processarFotoObra, LIMITE_FOTO } = require('./whatsapp/foto-obra');
+const { consumirCota } = require('./abuso');
 const { executarLimpeza } = require('./retencao');
 
 const OPENAI_KEY = defineSecret('OPENAI_KEY');
@@ -152,6 +154,41 @@ async function resolverUrlAudio(audioUrl, token) {
   if (!url) throw new Error('Metadados de mídia sem URL de download.');
   if (!urlAudioPermitida(url)) throw new Error('URL de mídia fora dos domínios permitidos.');
   return { url, contentType };
+}
+
+/** Baixa a foto da Meta pelo mesmo caminho do áudio (metadados + domínio). */
+async function baixarFotoWhatsApp(imagem) {
+  const token = valorSegredo(META_ACCESS_TOKEN);
+  const mediaUrl = `https://${DOMINIO_GRAPH}/v20.0/${encodeURIComponent(imagem.id)}`;
+  if (!urlAudioPermitida(mediaUrl)) throw new Error('URL de mídia fora dos domínios permitidos.');
+  const { url: urlDownload, contentType } = await resolverUrlAudio(mediaUrl, token);
+  const response = await axios.get(urlDownload, {
+    responseType: 'arraybuffer',
+    maxContentLength: LIMITE_FOTO,
+    maxBodyLength: LIMITE_FOTO,
+    timeout: 20000,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined
+  });
+  return { bytes: Buffer.from(response.data), contentType };
+}
+
+/**
+ * Salva a foto em tenants/<id>/evidencias/, como o upload do app, com
+ * token de download persistente (mesma URL que o SDK web devolve no
+ * cliente) — URL assinada expiraria e a galeria quebraria depois.
+ */
+async function salvarFotoObra({ tenantId, bytes, contentType, extensao }) {
+  const bucket = getStorage().bucket();
+  const nome = `tenants/${tenantId}/evidencias/${Date.now()}_whatsapp_${crypto.randomUUID()}.${extensao}`;
+  const tokenDownload = crypto.randomUUID();
+  await bucket.file(nome).save(bytes, {
+    metadata: {
+      contentType,
+      metadata: { firebaseStorageDownloadTokens: tokenDownload }
+    }
+  });
+  return `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
+    `${encodeURIComponent(nome)}?alt=media&token=${tokenDownload}`;
 }
 
 function parseDataFromText(texto) {
@@ -230,12 +267,15 @@ async function podeRegistrarEscrita(db, tenantId, user = {}, obraCod, opcoes = {
 
   const papelBruto = String(user?.papelRole || user?.role || '').toLowerCase();
   const papel = papelBruto === 'mestre' ? 'encarregado' : papelBruto;
-  // Cadastro de trabalhador é a única escrita que o encarregado pode pedir
-  // pelo bot — e mesmo assim só como solicitação de aprovação (quem grava
-  // é o administrador que decide, igual ao painel).
+  // Cadastro de trabalhador é escrita que o encarregado pode pedir pelo
+  // bot — e mesmo assim só como solicitação de aprovação (quem grava é o
+  // administrador que decide, igual ao painel). Foto de obra é a segunda
+  // exceção, só para enviar foto (fase 1, 23/12/2026): não abre escrita
+  // geral para o encarregado (F7 continua valendo para o resto).
   const autorizado = ROLES_AUTORIZADOS_WA.has(papel)
     || (papel === 'rh' && tenant?.config?.aprovacoes === true)
-    || (opcoes.cadastroTrabalhador === true && papel === 'encarregado');
+    || (opcoes.cadastroTrabalhador === true && papel === 'encarregado')
+    || (opcoes.fotoObra === true && papel === 'encarregado');
   if (!autorizado) return { ok: false, motivo: 'sem_autoridade' };
 
   if (obraCod) {
@@ -275,7 +315,7 @@ exports.whatsappWebhook = onRequest({
  * `tenantId`/`user` vêm da resolução estrita feita no handler; nada aqui decide
  * permissão (o Admin SDK ignoraria as rules de qualquer forma).
  */
-async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, responder: responderInjetado } = {}) {
+async function processarMensagem({ from, texto, audioUrl, imagem, tenantId, user = {}, responder: responderInjetado } = {}) {
   let textoTarefa = texto;
   const responder = typeof responderInjetado === 'function' ? responderInjetado : responderWhatsApp;
 
@@ -290,6 +330,19 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
   try {
     const db = getDatabase();
     const phoneId = String(from).replace(/\D/g, '');
+
+    // Foto de obra: legenda identifica a obra; ambígua/sem obra pergunta
+    // antes de gravar (a retomada cai em resolverEscolhaObra abaixo).
+    if (imagem && imagem.id) {
+      await processarFotoObra({
+        db, tenantId, user, from, imagem,
+        responder, podeRegistrarEscrita,
+        baixarFoto: baixarFotoWhatsApp,
+        salvarFoto: salvarFotoObra,
+        consumirCota
+      });
+      return;
+    }
 
     if (audioUrl) {
       // Defesa em profundidade: o handler já validou a origem da URL.
@@ -406,6 +459,19 @@ async function processarMensagem({ from, texto, audioUrl, tenantId, user = {}, r
     if (pendente) {
       if (pendente.cancelado) { await responder(phoneId, 'Ok, cancelei o lançamento.'); return; }
       if (pendente.aviso) { await responder(phoneId, pendente.aviso); return; }
+      // Retomada da foto aguardando obra: grava agora, com a obra escolhida.
+      if (pendente.dados && pendente.dados.intencao === 'foto_obra' && pendente.dados.foto) {
+        await processarFotoObra({
+          db, tenantId, user, from,
+          imagem: pendente.dados.foto,
+          obraEscolhida: pendente.dados.foto.obra_nome,
+          responder, podeRegistrarEscrita,
+          baixarFoto: baixarFotoWhatsApp,
+          salvarFoto: salvarFotoObra,
+          consumirCota
+        });
+        return;
+      }
       dados = pendente.dados;
       usarGPT = false;
     }

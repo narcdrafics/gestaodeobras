@@ -139,11 +139,18 @@ function extrairMensagem(body) {
       const msg = value && Array.isArray(value.messages) ? value.messages[0] : null;
       if (!msg || !msg.from) continue;
       const audio = Array.isArray(msg.audio) ? msg.audio[0] : (msg.audio || null);
+      const imagem = Array.isArray(msg.image) ? msg.image[0] : (msg.image || null);
       return {
         from: String(msg.from),
         msgId: msg.id ? String(msg.id) : '',
         texto: (msg.text && msg.text.body) || (msg.button && msg.button.text) || '',
         audioUrl: audio && audio.id ? `https://${DOMINIO_GRAPH}/v20.0/${encodeURIComponent(audio.id)}` : null,
+        // Foto de obra (fase 1): id da mídia + legenda, hoje descartados.
+        imagem: imagem && imagem.id ? {
+          id: String(imagem.id),
+          legenda: String(imagem.caption || ''),
+          mimeType: String(imagem.mime_type || '')
+        } : null,
         entryId: entry.id,
         value
       };
@@ -488,6 +495,16 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
       return res.status(200).send(venceu ? 'TRIAL_EXPIRED' : 'PLAN_NOT_ALLOWED');
     }
 
+    if (mensagem.imagem && mensagem.imagem.id &&
+        !urlAudioPermitida(`https://${DOMINIO_GRAPH}/v20.0/${encodeURIComponent(mensagem.imagem.id)}`)) {
+      console.warn('[WhatsApp] URL de imagem rejeitada (host não permitido).');
+      await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'imagem_invalida', {
+        origem: autorizacao.origem
+      });
+      await concluirMensagem(reserva.ref, 'rejected');
+      return res.status(400).send('Invalid image URL');
+    }
+
     if (mensagem.audioUrl && !urlAudioPermitida(mensagem.audioUrl)) {
       console.warn('[WhatsApp] URL de áudio rejeitada (host não permitido).');
       await registrarAtividade(db, autorizacao.tenantId, mensagem.from, 'audio_invalido', {
@@ -506,6 +523,7 @@ async function handleWhatsappWebhook(req, res, { db, secrets = {}, processar, re
       from: mensagem.from,
       texto: mensagem.texto,
       audioUrl: mensagem.audioUrl,
+      imagem: mensagem.imagem || null,
       tenantId: autorizacao.tenantId,
       user: autorizacao.user || {}
     });
