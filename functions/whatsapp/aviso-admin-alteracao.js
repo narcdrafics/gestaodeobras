@@ -14,6 +14,11 @@
 // registra foraJanela no nó de dedup e não envia. O admin continua
 // vendo pelo app (badge de aprovações / telas).
 //
+// Ativação obrigatória (integração 22/12/2026): admin pendente de
+// ativação NÃO recebe aviso, mesmo dentro da janela de 24h (ex.: mandou
+// código errado — a mensagem abriu a janela, mas o vínculo não vale).
+// Conta como pendentesAtivacao no resumo, igual ao aviso de correção.
+//
 // Medição do encarregado não grava direto (rules): vira solicitação de
 // aprovação. Por isso há dois caminhos:
 //  1. item de tarefa/medição escrito com carimbo de encarregado;
@@ -26,6 +31,7 @@
 
 const crypto = require('crypto');
 const { ultimaAtividade } = require('./aviso-correcao-medicao');
+const { carregarEstadosAtivacao, numeroVerificado } = require('./ativacao');
 
 const JANELA_MS = 24 * 60 * 60 * 1000;
 const ADMIN_ROLES = new Set(['admin', 'super_admin']);
@@ -186,14 +192,20 @@ async function enviarAvisoAdmin({
   let resumo;
   if ((typeof tenantAtivo === 'function' && !tenantAtivo(tenant))
     || (typeof temModulo === 'function' && !temModulo(tenant))) {
-    resumo = { em: agora, destinatarios: 0, enviados: 0, foraJanela: 0, falhas: 0, motivo: 'sem_modulo_ou_inativo' };
+    resumo = { em: agora, destinatarios: 0, enviados: 0, foraJanela: 0, pendentesAtivacao: 0, falhas: 0, motivo: 'sem_modulo_ou_inativo' };
   } else {
     const mensagem = montarMensagemAlteracao(alteracao, await nomeDaObra(db, tenantId, alteracao.obra));
     const destinatarios = await destinatariosAdminEscopo(db, tenantId, alteracao.obra, chaveTelefone);
+    const estadosAtivacao = await carregarEstadosAtivacao(db, tenantId);
     let enviados = 0;
     let foraJanela = 0;
+    let pendentesAtivacao = 0;
     let falhas = 0;
     for (const telefone of destinatarios) {
+      if (!numeroVerificado(estadosAtivacao, telefone)) {
+        pendentesAtivacao++;
+        continue;
+      }
       const ultima = await ultimaAtividade(db, tenantId, telefone, chaveTelefone, variantesTelefone);
       if (!(ultima > 0) || (agora - ultima) > JANELA_MS) {
         foraJanela++;
@@ -203,7 +215,7 @@ async function enviarAvisoAdmin({
       if (r && r.ok) enviados++;
       else falhas++;
     }
-    resumo = { em: agora, destinatarios: destinatarios.length, enviados, foraJanela, falhas };
+    resumo = { em: agora, destinatarios: destinatarios.length, enviados, foraJanela, pendentesAtivacao, falhas };
   }
   await db.ref(`${path}/resumo`).set(resumo);
   return { avisado: true, ...resumo };
@@ -295,7 +307,8 @@ async function avisarAdminsAlteracoes({
     avisado: resultados.length > 0,
     alteracoes: resultados.length,
     enviados: resultados.reduce((acc, r) => acc + (r.enviados || 0), 0),
-    foraJanela: resultados.reduce((acc, r) => acc + (r.foraJanela || 0), 0)
+    foraJanela: resultados.reduce((acc, r) => acc + (r.foraJanela || 0), 0),
+    pendentesAtivacao: resultados.reduce((acc, r) => acc + (r.pendentesAtivacao || 0), 0)
   };
 }
 

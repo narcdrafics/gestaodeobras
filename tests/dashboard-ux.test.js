@@ -197,7 +197,7 @@ describe('dashboard — renderização com dados reais', () => {
     expect(passos).toHaveLength(3);
     expect(passos[0].textContent).toContain('Criar a primeira obra');
     expect(passos[1].textContent).toContain('Cadastrar a equipe');
-    expect(passos[2].textContent).toContain('Testar o WhatsApp');
+    expect(passos[2].textContent).toContain('Ativar o WhatsApp do admin');
     expect(passos[0].querySelector('button').getAttribute('onclick')).toBe("openModal('modal-obra')");
     expect(passos[2].querySelector('button').getAttribute('onclick')).toBe("showPage('admin')");
   });
@@ -206,8 +206,11 @@ describe('dashboard — renderização com dados reais', () => {
     globalThis.DB = baseDB();
     globalThis.DB.plano = 'free_trial';
     globalThis.DB.config.telefonesPermitidos = ['11999999999'];
+    // Número na allowlist não basta: só some com ativação verificada.
+    window.WA_ATIVACAO_ADMIN = { completo: true, pendencias: [] };
     render();
     expect(document.getElementById('dash-onboarding').style.display).toBe('none');
+    delete window.WA_ATIVACAO_ADMIN;
   });
 
   it('não mostra os primeiros passos para encarregado', () => {

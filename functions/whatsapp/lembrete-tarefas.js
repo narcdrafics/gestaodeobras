@@ -21,6 +21,11 @@
  * grava a mesma lista numerada, então "CONCLUIR n" também funciona a
  * partir dele e a resposta a lista expirada pode pedir TAREFA.
  *
+ * Ativação obrigatória (22/12/2026): vínculo pendente (número cadastrado
+ * mas nunca ativado com ATIVAR <codigo> nem interação legada registrada)
+ * NÃO recebe lembrete, nem por template — entra em `pendentesAtivacao`
+ * no resumo e é cobrado no banner do app.
+ *
  * Janela de 24h da Meta: fora dela (ou sem mensagem recebida registrada),
  * mensagem proativa só via template aprovado. O nome do template é
  * configuração: `tenants/<id>/config/whatsappTemplateLembrete`, padrão
@@ -38,6 +43,7 @@
  */
 
 const { chaveTelefone, variantesTelefone } = require('../whatsapp_auth');
+const { carregarEstadosAtivacao, vinculoVerificado } = require('./ativacao');
 const { obrasNoEscopo } = require('./obra-pendente');
 const { nomeObraDeRegistro, normCmd } = require('./comandos');
 const { formatarTextoTarefa } = require('./texto-tarefa');
@@ -462,17 +468,17 @@ async function enviarLembretesTarefasAtrasadas({
   ]);
   const tenants = tenantsSnap.val() || {};
   const users = usersSnap.val() || {};
-  const resumo = { tenants: 0, enviados: 0, silencios: 0, templates: 0, falhas: 0 };
+  const resumo = { tenants: 0, enviados: 0, silencios: 0, templates: 0, falhas: 0, pendentesAtivacao: 0 };
 
   const porTenant = new Map();
-  for (const u of Object.values(users)) {
+  for (const [chaveEmail, u] of Object.entries(users)) {
     if (!u || !u.tenantId) continue;
     const telefone = String(u.whatsappId || u.telefone || '').replace(/\D/g, '');
     if (!telefone) continue;
     if (!ROLES_LEMBRETE.has(papelDe(u))) continue;
     if (['inativo', 'bloqueado', 'desativado', 'pendente'].includes(String(u.status || '').toLowerCase())) continue;
     if (!porTenant.has(String(u.tenantId))) porTenant.set(String(u.tenantId), []);
-    porTenant.get(String(u.tenantId)).push({ user: u, telefone });
+    porTenant.get(String(u.tenantId)).push({ user: u, telefone, email: chaveEmail.replace(/,/g, '.') });
   }
 
   for (const [tenantId, tenant] of Object.entries(tenants)) {
@@ -489,15 +495,20 @@ async function enviarLembretesTarefasAtrasadas({
     const tarefas = tarefasSnap.val();
     const obras = obrasSnap.val();
     const templateName = String(tenant?.config?.whatsappTemplateLembrete || TEMPLATE_PADRAO);
+    const estadosAtivacao = await carregarEstadosAtivacao(db, tenantId);
 
     const jaEnviados = new Set();
-    for (const { user, telefone } of destinatarios) {
+    for (const { user, telefone, email } of destinatarios) {
       const chave = chaveTelefone(telefone) || telefone;
       if (jaEnviados.has(chave)) continue;
       jaEnviados.add(chave);
       const selecionadas = selecionarParaLembrete(tarefas, obras, user, hoje);
       const msg = montarMensagemLembrete(selecionadas, obras, hoje);
       if (!msg) { resumo.silencios++; continue; }
+      if (!vinculoVerificado(estadosAtivacao, email, telefone, agora)) {
+        resumo.pendentesAtivacao++;
+        continue;
+      }
 
       await gravarListaNumerada({ db, tenantId, from: telefone, tarefas: selecionadas, agora });
 

@@ -30,13 +30,17 @@ function estadoBase() {
       'uid-enc': { tenantId: 't1', role: 'encarregado', nome: 'Carlos Encarregado' }
     },
     users: {
-      'admin@exemplo,com': { tenantId: 't1', role: 'admin', telefone: '988988880000' },
+      'admin@exemplo,com': { tenantId: 't1', role: 'admin', telefone: '98988880000' },
       'enc@exemplo,com': { tenantId: 't1', role: 'encarregado', telefone: '98977770000' }
     },
     whatsapp_atividade: {
       t1: {
+        // Chaves da ultimaAtividade injetada nos testes + chaves
+        // canônicas reais que a ativação consulta (verificação legada).
         '8999990000': { ultimaMensagemEm: AGORA - 60 * 1000 },
-        '8988880000': { ultimaMensagemEm: AGORA - 60 * 1000 }
+        '8988880000': { ultimaMensagemEm: AGORA - 60 * 1000 },
+        '9899990000': { ultimaMensagemEm: AGORA - 60 * 1000 },
+        '9888880000': { ultimaMensagemEm: AGORA - 60 * 1000 }
       }
     }
   };
@@ -104,7 +108,7 @@ describe('aviso admin — envio', () => {
       ...deps(db, enviados), tipo: 'tarefa', itemId: '0', antes: null, depois
     });
     expect(r).toMatchObject({ avisado: true, destinatarios: 2, enviados: 2, foraJanela: 0 });
-    expect(enviados.map(e => e.para).sort()).toEqual(['988988880000', '98999990000']);
+    expect(enviados.map(e => e.para).sort()).toEqual(['98988880000', '98999990000']);
     expect(enviados[0].msg).toContain('Carlos Encarregado criou a tarefa');
     expect(enviados[0].msg).toContain('Rebocar parede (Timbumba)');
     expect(enviados[0].opts).toMatchObject({ tipo: 'text' });
@@ -116,7 +120,7 @@ describe('aviso admin — envio', () => {
     expect(enviados).toHaveLength(2);
   });
 
-  it('fora da janela de 24h não envia template pago, registra foraJanela', async () => {
+  it('sem interação com o bot não envia template pago: pendente de ativação', async () => {
     const inicial = estadoBase();
     inicial.whatsapp_atividade = { t1: {} };
     const db = criarFakeDB(inicial);
@@ -125,15 +129,39 @@ describe('aviso admin — envio', () => {
       ...deps(db, enviados), tipo: 'tarefa', itemId: '0', antes: null,
       depois: { obra: 'OB1', desc: 'X', status: 'Pendente', ...carimboEnc }
     });
-    expect(r).toMatchObject({ avisado: true, enviados: 0, foraJanela: 2 });
+    // Sem atividade e sem registro: vínculo não verificado (ativação
+    // obrigatória) — não é só janela fechada.
+    expect(r).toMatchObject({ avisado: true, enviados: 0, pendentesAtivacao: 2 });
     expect(enviados).toHaveLength(0);
+  });
+
+  it('admin pendente de ativação não recebe mesmo dentro da janela (código errado)', async () => {
+    const inicial = estadoBase();
+    // adminPhone mandou mensagem há 1 min (janela aberta, atividade no
+    // estado base), mas o vínculo está pendente explícito: código errado
+    // não ativa. O outro admin, legado com atividade, recebe normal.
+    inicial.whatsapp_ativacao = {
+      t1: {
+        'admin@exemplo,com': { numero: '98999990000', status: 'pendente' }
+      }
+    };
+    const db = criarFakeDB(inicial);
+    const enviados = [];
+    const r = await aviso.avisarAdminsAlteracao({
+      ...deps(db, enviados), tipo: 'tarefa', itemId: '0', antes: null,
+      depois: { obra: 'OB1', desc: 'Rebocar parede', status: 'Pendente', ...carimboEnc }
+    });
+    expect(r).toMatchObject({
+      avisado: true, destinatarios: 2, enviados: 1, foraJanela: 0, pendentesAtivacao: 1
+    });
+    expect(enviados.map(e => e.para)).toEqual(['98988880000']);
   });
 
   it('admin sem WhatsApp vinculado não recebe; escopo de obras é respeitado', async () => {
     const inicial = estadoBase();
     delete inicial.tenants.t1.adminPhone;
     inicial.users['admin@exemplo,com'] = {
-      tenantId: 't1', role: 'admin', telefone: '988988880000', obrasPermitidas: ['OB2']
+      tenantId: 't1', role: 'admin', telefone: '98988880000', obrasPermitidas: ['OB2']
     };
     const db = criarFakeDB(inicial);
     const enviados = [];

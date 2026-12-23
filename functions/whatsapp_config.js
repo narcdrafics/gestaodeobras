@@ -22,6 +22,13 @@ const {
   trialEncerrado
 } = require('./whatsapp_auth');
 const { hasFeature } = require('./plan_features');
+const {
+  atividadeDoNumero,
+  statusVinculo,
+  carregarEstadosAtivacao,
+  gerarCodigoAtivacao,
+  removerAtivacao
+} = require('./whatsapp/ativacao');
 
 const MAX_TELEFONES = 20;
 const RE_TENANT = /^[A-Za-z0-9_-]{1,128}$/;
@@ -128,6 +135,7 @@ async function mapaUsuarios(db) {
           tenantId: String(user.tenantId),
           email,
           nome: user.nome || user.name || '',
+          role: user.role || null,
           status: user.status || 'ativo'
         });
       }
@@ -366,22 +374,203 @@ function emailDeChave(chave) {
   return String(chave || '').replace(/,/g, '.');
 }
 
-async function acaoListarVinculos({ db }, dados, chamador) {
-  const tenantId = tenantDoChamador(dados, chamador);
-  const snap = await db.ref('users').once('value');
-  const users = (snap && typeof snap.val === 'function' ? snap.val() : null) || {};
-  const vinculos = [];
+
+/**
+ * Pessoas do tenant a partir das fontes que já existem (lista do tenant,
+ * passaporte global, perfil e dono). É a base da cobrança de ativação:
+ * admin sem número também precisa aparecer, não só quem já vinculou.
+ */
+async function carregarPessoas(db, tenantId, tenant) {
+  const [usersSnap, profilesSnap] = await Promise.all([
+    db.ref('users').once('value'),
+    db.ref('profiles').once('value')
+  ]);
+  const users = (usersSnap && usersSnap.val()) || {};
+  const profiles = (profilesSnap && profilesSnap.val()) || {};
+  const pessoas = new Map();
+
+  const garantir = (emailBruto) => {
+    const email = String(emailBruto || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) return null;
+    if (!pessoas.has(email)) {
+      pessoas.set(email, {
+        email, nome: '', role: null, status: null, numero: '', ehDono: false
+      });
+    }
+    return pessoas.get(email);
+  };
+  // Prioridade de papel/status: perfil > passaporte > lista do tenant
+  // (a lista pode estar velha após promoção/rebaixamento). O número
+  // canônico continua sendo o do passaporte, que é o que o webhook lê.
+  const mesclar = (pessoa, dados, { numeroCanonico = false, prioridade = 0 } = {}) => {
+    if (!pessoa || !dados) return;
+    if (!pessoa.nome) pessoa.nome = dados.nome || dados.name || '';
+    if (prioridade >= (pessoa._prioridade || 0)) {
+      if (dados.role) pessoa.role = dados.role;
+      if (dados.status) pessoa.status = dados.status;
+      pessoa._prioridade = prioridade;
+    }
+    const numero = normalizarTelefone(dados.whatsappId || dados.telefone);
+    if (numero && (numeroCanonico || !pessoa.numero)) pessoa.numero = numero;
+  };
+
+  const listaTenant = Array.isArray(tenant && tenant.usuarios)
+    ? tenant.usuarios
+    : Object.values((tenant && tenant.usuarios) || {});
+  for (const item of listaTenant) {
+    if (item) mesclar(garantir(item.email || item.username), item, { prioridade: 1 });
+  }
   for (const [chave, user] of Object.entries(users)) {
     if (!user || String(user.tenantId || '') !== tenantId) continue;
-    const numero = normalizarTelefone(user.whatsappId || user.telefone);
-    if (!numero) continue;
-    vinculos.push({
-      email: emailDeChave(chave),
-      nome: user.nome || user.name || '',
-      numero,
-      formatado: formatarTelefone(numero)
-    });
+    mesclar(garantir(emailDeChave(chave)), user, { numeroCanonico: true, prioridade: 2 });
   }
+  for (const perfil of Object.values(profiles)) {
+    if (!perfil || String(perfil.tenantId || '') !== tenantId) continue;
+    mesclar(garantir(perfil.email), perfil, { prioridade: 3 });
+  }
+  const dono = garantir(tenant && tenant.emailAdmin);
+  if (dono) {
+    dono.ehDono = true;
+    dono.role = 'admin';
+  }
+  return pessoas;
+}
+
+function pessoaAtiva(pessoa) {
+  return !['inativo', 'bloqueado', 'desativado', 'pendente']
+    .includes(String((pessoa && pessoa.status) || '').toLowerCase());
+}
+
+function statusDaPessoa(pessoa, estados) {
+  const registro = estados.ativacoes[chaveEmail(pessoa.email)] || null;
+  const atividade = atividadeDoNumero(estados.atividades, pessoa.numero);
+  return statusVinculo({ registro, atividade, numero: pessoa.numero });
+}
+
+function pessoaResposta(pessoa, estados) {
+  const ativacao = statusDaPessoa(pessoa, estados);
+  return {
+    email: pessoa.email,
+    nome: pessoa.nome || '',
+    role: pessoa.role || null,
+    ehDono: !!pessoa.ehDono,
+    numero: pessoa.numero || '',
+    formatado: pessoa.numero ? formatarTelefone(pessoa.numero) : '',
+    statusAtivacao: ativacao.status,
+    origemAtivacao: ativacao.origem,
+    verificadoEm: ativacao.verificadoEm || null,
+    codigoExpiraEm: ativacao.codigoExpiraEm || null,
+    codigoExpirado: !!ativacao.codigoExpirado
+  };
+}
+
+/** Admins/dono ativos: quem a ativação obrigatória cobra no banner. */
+async function listarAdminsAtivacao(db, tenantId, tenant) {
+  const [pessoas, estados] = await Promise.all([
+    carregarPessoas(db, tenantId, tenant),
+    carregarEstadosAtivacao(db, tenantId)
+  ]);
+  const admins = [...pessoas.values()]
+    .filter((p) => pessoaAtiva(p) && (p.ehDono || p.role === 'admin'))
+    .map((p) => pessoaResposta(p, estados))
+    .sort((a, b) => String(a.nome || a.email).localeCompare(String(b.nome || b.email)));
+  return { admins, estados, pessoas };
+}
+
+async function acaoAtivacaoStatus({ db }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  const tenant = await carregarTenant(db, tenantId);
+  const plano = statusDoPlano(tenant);
+  const { admins } = await listarAdminsAtivacao(db, tenantId, tenant);
+  const pendencias = plano.automacaoLiberada
+    ? admins.filter((a) => a.statusAtivacao !== 'verificado')
+    : [];
+  return {
+    ok: true,
+    tenantId,
+    ...plano,
+    admins,
+    pendencias,
+    completo: pendencias.length === 0
+  };
+}
+
+async function acaoGerarCodigoAtivacao({ db, auth }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  const tenant = await carregarTenant(db, tenantId);
+  const plano = statusDoPlano(tenant);
+  if (!plano.automacaoLiberada) {
+    throw erro(
+      403,
+      plano.trialVencido ? 'trial_encerrado' : 'plano_sem_automacao',
+      plano.trialVencido
+        ? 'Seu período de teste terminou. Faça upgrade para o Pro para ativar o WhatsApp.'
+        : 'A automação no WhatsApp está disponível nos planos Pro e superiores.'
+    );
+  }
+  const email = String(dados.email || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) {
+    throw erro(400, 'email_invalido', 'Informe o e-mail do usuário.');
+  }
+  const [pessoas, estados] = await Promise.all([
+    carregarPessoas(db, tenantId, tenant),
+    carregarEstadosAtivacao(db, tenantId)
+  ]);
+  const pessoa = pessoas.get(email);
+  if (!pessoa) throw erro(404, 'usuario_nao_encontrado', 'Usuário não encontrado nesta empresa.');
+  if (pessoa.role === 'super_admin' && !(chamador && chamador.ehMaster)) {
+    throw erro(403, 'sem_permissao', 'Somente o administrador geral pode ativar número de uma conta super_admin.');
+  }
+  if (!pessoa.numero) {
+    throw erro(400, 'sem_numero', 'Vincule um número de WhatsApp antes de gerar o código de ativação.');
+  }
+  // Número legado só no perfil/lista não existe no passaporte que o
+  // webhook lê: gerar código sem criar o vínculo canônico entregaria um
+  // código que o bot responde "sem vínculo". Vincular primeiro resolve.
+  const chave = chaveEmail(email);
+  const snapCanonico = await db.ref(`users/${chave}`).once('value');
+  const canonico = (snapCanonico && snapCanonico.val()) || null;
+  const numeroCanonico = normalizarTelefone(
+    canonico && (canonico.whatsappId || canonico.telefone)
+  );
+  if (!numeroCanonico || !mesmoNumero(numeroCanonico, pessoa.numero)) {
+    const vinculado = await acaoVincular(
+      { db, auth }, { email, telefone: pessoa.numero }, chamador
+    );
+    return {
+      ok: true, tenantId, email,
+      numero: vinculado.numero, formatado: vinculado.formatado,
+      ativacao: vinculado.ativacao
+    };
+  }
+  const atual = statusDaPessoa(pessoa, estados);
+  if (atual.status === 'verificado') {
+    return {
+      ok: true, tenantId, email,
+      numero: pessoa.numero, formatado: formatarTelefone(pessoa.numero),
+      ativacao: { status: 'verificado', origem: atual.origem, codigo: null }
+    };
+  }
+  const gerado = await gerarCodigoAtivacao({
+    db, tenantId, email, numero: pessoa.numero, respeitarCooldown: true
+  });
+  return {
+    ok: true, tenantId, email,
+    numero: pessoa.numero, formatado: formatarTelefone(pessoa.numero),
+    ativacao: gerado
+  };
+}
+
+async function acaoListarVinculos({ db }, dados, chamador) {
+  const tenantId = tenantDoChamador(dados, chamador);
+  const tenant = await carregarTenant(db, tenantId);
+  const [pessoas, estados] = await Promise.all([
+    carregarPessoas(db, tenantId, tenant),
+    carregarEstadosAtivacao(db, tenantId)
+  ]);
+  const vinculos = [...pessoas.values()]
+    .filter((p) => p.numero)
+    .map((p) => pessoaResposta(p, estados));
   return { ok: true, tenantId, vinculos };
 }
 
@@ -423,6 +612,9 @@ async function acaoVincular({ db, auth }, dados, chamador) {
     throw erro(403, 'sem_permissao', 'Somente o administrador geral pode vincular número a uma conta super_admin.');
   }
 
+  const numeroAnterior = normalizarTelefone(
+    (user && (user.whatsappId || user.telefone)) || perfil.whatsappId || perfil.telefone
+  );
   const bruto = String(dados.telefone == null ? '' : dados.telefone).trim();
   const numero = bruto ? normalizarTelefone(bruto) : '';
   if (bruto && !numero) {
@@ -456,12 +648,47 @@ async function acaoVincular({ db, auth }, dados, chamador) {
     try { await db.ref(`profiles/${uid}`).update({ whatsappId: numero || null }); } catch (_) { /* espelho best effort */ }
   }
 
+  // Ativação obrigatória: número novo/trocado nasce pendente com código;
+  // mesmo número já verificado (código ou atividade legada) não reseta;
+  // desvincular apaga o estado para o próximo vínculo começar do zero.
+  let ativacao;
+  if (!numero) {
+    await removerAtivacao(db, tenantId, email);
+    ativacao = { status: 'sem_numero', codigo: null };
+  } else if (numeroAnterior && mesmoNumero(numeroAnterior, numero)) {
+    const estados = await carregarEstadosAtivacao(db, tenantId);
+    const atual = statusVinculo({
+      registro: estados.ativacoes[chave] || null,
+      atividade: atividadeDoNumero(estados.atividades, numero),
+      numero
+    });
+    if (atual.status === 'verificado') {
+      ativacao = { status: 'verificado', origem: atual.origem, codigo: null };
+    } else {
+      try {
+        ativacao = await gerarCodigoAtivacao({
+          db, tenantId, email, numero, respeitarCooldown: true
+        });
+      } catch (e) {
+        if (!e || e.code !== 'ativacao_cooldown') throw e;
+        ativacao = {
+          status: 'pendente', codigo: null,
+          codigoExpiraEm: atual.codigoExpiraEm || null,
+          retryAfter: e.retryAfter || null
+        };
+      }
+    }
+  } else {
+    ativacao = await gerarCodigoAtivacao({ db, tenantId, email, numero });
+  }
+
   return {
     ok: true,
     tenantId,
     email,
     numero,
-    formatado: numero ? formatarTelefone(numero) : ''
+    formatado: numero ? formatarTelefone(numero) : '',
+    ativacao
   };
 }
 
@@ -470,7 +697,9 @@ const acoesWhatsapp = {
   whatsapp_salvar: acaoSalvar,
   whatsapp_testar: acaoTestar,
   whatsapp_vinculos: acaoListarVinculos,
-  whatsapp_vincular: acaoVincular
+  whatsapp_vincular: acaoVincular,
+  whatsapp_ativacao_status: acaoAtivacaoStatus,
+  whatsapp_ativacao_codigo: acaoGerarCodigoAtivacao
 };
 
 module.exports = {

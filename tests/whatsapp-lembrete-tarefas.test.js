@@ -210,6 +210,10 @@ describe('lembrete — job das 8h', () => {
   it('fora da janela de 24h usa template configurável', async () => {
     const db = cenario();
     db.store.whatsapp_atividade = {};
+    // Verificado por código, mas sem atividade recente: fora da janela.
+    db.store.whatsapp_ativacao = {
+      t1: { 'a@x,com': { status: 'verificado', numero: '9899990000', verificadoEm: 1000 } }
+    };
     const enviados = [];
     await enviarLembretesTarefasAtrasadas({
       db, hoje: HOJE, agora: 6000,

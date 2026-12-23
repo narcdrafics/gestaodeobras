@@ -180,6 +180,9 @@
     </p>
     <div id="wa-trial-aviso" style="display:none; font-size:12px; line-height:1.6; margin-bottom:12px; padding:10px 12px; border-radius:8px; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.35);"></div>
 
+    <div id="wa-ativacao-admin" class="wa-ativacao-panel" hidden></div>
+    <div id="wa-ativacao-codigo" class="wa-ativacao-codigo" hidden></div>
+
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
       <input type="tel" class="form-control" id="wa-numero-input" inputmode="tel"
         placeholder="(DDD) 99999-9999" style="flex:1 1 220px; min-width:0;"
@@ -200,6 +203,8 @@
       <p style="font-size:12px; color:var(--ux-muted); line-height:1.6; margin-bottom:10px;">
         O bot usa o papel do usuário vinculado (admin, engenheiro, RH...) para autorizar lançamentos
         de presença e tarefas. O usuário precisa já ter entrado no sistema.
+        <b>Ativação obrigatória:</b> número novo ou trocado nasce pendente e só recebe avisos
+        depois que o dono envia o código <b>ATIVAR</b> ao bot pelo próprio WhatsApp.
       </p>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
         <select class="form-control" id="wa-vinc-usuario" style="flex:1 1 200px; min-width:0;"></select>
