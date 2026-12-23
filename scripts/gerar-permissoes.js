@@ -153,9 +153,7 @@ function regrasConfigPermissoes() {
       $modulo: {
         '.validate': `newData.isBoolean() && (${modulos}) && auth != null && (${SUPER})`
       },
-      $other: { '.validate': false }
     },
-    $other: { '.validate': false }
   };
 }
 
@@ -168,9 +166,7 @@ function regrasMetaPermissoes() {
       $campo: {
         '.validate': `($campo === 'por' || $campo === 'em' || $campo === 'diff') && auth != null && (${SUPER})`
       },
-      $other: { '.validate': false }
     },
-    $other: { '.validate': false }
   };
 }
 

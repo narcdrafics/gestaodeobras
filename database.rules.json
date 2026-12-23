@@ -119,13 +119,7 @@
               ".validate": "$role === 'engenheiro' || $role === 'encarregado' || $role === 'comprador' || $role === 'rh'",
               "$modulo": {
                 ".validate": "newData.isBoolean() && ($modulo === 'obras' || $modulo === 'trabalhadores' || $modulo === 'presenca' || $modulo === 'almocos' || $modulo === 'tarefas' || $modulo === 'medicoes' || $modulo === 'orcamento' || $modulo === 'financeiro' || $modulo === 'estoque' || $modulo === 'compras' || $modulo === 'aprovacoes' || $modulo === 'bot_whatsapp') && auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'expresiveuk@gmail.com')"
-              },
-              "$other": {
-                ".validate": false
               }
-            },
-            "$other": {
-              ".validate": false
             }
           },
           "permissoesRolesMeta": {
@@ -134,13 +128,7 @@
               ".validate": "$escopo === 'engenheiro' || $escopo === 'encarregado' || $escopo === 'comprador' || $escopo === 'rh' || $escopo === 'geral'",
               "$campo": {
                 ".validate": "($campo === 'por' || $campo === 'em' || $campo === 'diff') && auth != null && (root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'expresiveuk@gmail.com')"
-              },
-              "$other": {
-                ".validate": false
               }
-            },
-            "$other": {
-              ".validate": false
             }
           }
         },

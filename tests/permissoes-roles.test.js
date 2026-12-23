@@ -400,11 +400,11 @@ describe('paridade catálogo cliente/functions/rules', () => {
       "config/permissoesRoles/comprador/estoque').val() !== false");
   });
 
-  it('rules: config só nasce pela function (.validate whitelist, $other fechado)', () => {
+  it('rules: config só nasce pela function (.validate whitelist no wildcard)', () => {
     const config = rules.rules.tenants.$tenantId.config;
     for (const chave of ['permissoesRoles', 'permissoesRolesMeta']) {
       expect(config[chave]['.validate']).toContain('super_admin');
-      expect(config[chave].$other['.validate']).toBe(false);
+      expect(Object.keys(config[chave]).filter(k => k.startsWith('$'))).toHaveLength(1);
     }
     const role = config.permissoesRoles.$role;
     expect(role['.validate']).toContain("$role === 'engenheiro'");
