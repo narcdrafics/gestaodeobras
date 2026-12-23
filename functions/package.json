@@ -16,7 +16,9 @@
     "axios": "^1.15.2",
     "firebase-admin": "^14.5.1",
     "firebase-functions": "^7.4.0",
-    "openai": "^4.104.0"
+    "google-auth-library": "^11.4.1",
+    "openai": "^4.104.0",
+    "sharp": "^0.34.5"
   },
   "private": true
 }

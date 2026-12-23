@@ -199,6 +199,22 @@
     <div id="wa-numeros-aviso" style="font-size:11px; color:var(--ux-muted); margin-bottom:14px;"></div>
 
     <div style="border-top:1px solid var(--ux-line); padding-top:14px; margin-top:6px;">
+      <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Fotos pelo WhatsApp</div>
+      <label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;font-size:13px;">
+        <input type="checkbox" id="wa-borrar-rostos" checked> Borrar rostos nas fotos
+      </label>
+      <p style="font-size:12px; color:var(--ux-muted); line-height:1.6; margin:4px 0 10px;">
+        Ligado por padrão: foto enviada ao bot (galeria da obra ou anexo de tarefa citada
+        pelo código, ex.: TF012) tem os rostos detectados e borrados no servidor antes de
+        ser salva — o original não é gravado. Desligar é decisão do administrador e fica
+        registrada; fotos já salvas não são alteradas.
+      </p>
+      <button class="btn btn-primary" type="button" onclick="whatsappSalvarDesfoque()">
+        <span class="material-symbols-outlined md-16" style="vertical-align:middle;margin-right:4px;">save</span> Salvar preferência
+      </button>
+    </div>
+
+    <div style="border-top:1px solid var(--ux-line); padding-top:14px; margin-top:6px;">
       <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Vincular número a um usuário</div>
       <p style="font-size:12px; color:var(--ux-muted); line-height:1.6; margin-bottom:10px;">
         O bot usa o papel do usuário vinculado (admin, engenheiro, RH...) para autorizar lançamentos

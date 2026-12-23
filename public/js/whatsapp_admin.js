@@ -558,12 +558,38 @@
     if (!WA_DIRTY) WA_NUMEROS = listaDoDB();
     renderLista();
     renderAviso();
+    renderDesfoque();
     renderUsuariosSelect();
     carregarVinculos();
     carregarAtivacao(false);
     renderAtivacao();
     renderLinkBot();
     if (WA_ULTIMO_RESULTADO) renderResultado(WA_ULTIMO_RESULTADO, false);
+  };
+
+  // Desfoque de rostos nas fotos do bot: ligado por padrão; só o
+  // `false` explícito em config desliga. Salvar registra quem e quando.
+  function renderDesfoque() {
+    var el = document.getElementById('wa-borrar-rostos');
+    if (!el) return;
+    var cfg = (typeof DB !== 'undefined' && DB && DB.config) || {};
+    el.checked = cfg.borrarRostosFotosWhatsApp !== false;
+  }
+
+  window.whatsappSalvarDesfoque = function whatsappSalvarDesfoque() {
+    var el = document.getElementById('wa-borrar-rostos');
+    if (!el || typeof DB === 'undefined' || !DB) return;
+    if (!DB.config) DB.config = {};
+    DB.config.borrarRostosFotosWhatsApp = !!el.checked;
+    var sessao = {};
+    try { sessao = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}'); } catch (e) { /* sem sessao */ }
+    DB.config.borrarRostosFotosWhatsAppAlteradoPor = sessao.email || sessao.name || '';
+    DB.config.borrarRostosFotosWhatsAppAlteradoEm = Date.now();
+    if (typeof persistDB === 'function') persistDB();
+    notificar(el.checked
+      ? 'Desfoque de rostos ligado: fotos do bot serão borradas antes de salvar.'
+      : 'Desfoque de rostos desligado por decisão do administrador. Fotos novas serão salvas como enviadas.',
+      'success');
   };
 
   window.whatsappAdicionarNumero = function whatsappAdicionarNumero() {

@@ -114,13 +114,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <h3>WhatsApp e áudios</h3>
       <p>O bot do ObraReal recebe mensagens pelo WhatsApp (Meta). Quando você envia um áudio, ele é <b>gravado e armazenado</b> nos nossos servidores e enviado à OpenAI para transcrição; o texto das mensagens também pode ser enviado à OpenAI para interpretação do comando (por exemplo, identificar obra, tarefa ou lançamento financeiro). Usamos esses serviços pela API, sem autorizar o uso dos seus dados para treinar modelos de IA. O áudio gravado é mantido enquanto a sua conta existir, como registro do lançamento feito, e pode ser excluído mediante solicitação pelo canal de suporte.</p>
 
+      <h3>Fotos pelo WhatsApp e desfoque de rostos</h3>
+      <p>Quando uma foto é enviada ao bot do ObraReal pelo WhatsApp, ela pode ser registrada na galeria da obra ou anexada à tarefa citada na legenda. Por padrão, os rostos presentes na foto são <b>detectados e borrados nos nossos servidores antes de a foto ser salva</b>, e o arquivo original não é gravado. A detecção é feita pela <b>Google Cloud Vision</b>, que recebe a imagem apenas para indicar a posição dos rostos — sem identificar pessoas e sem criar cadastro biométrico. O administrador da empresa pode desligar o desfoque na Administração; nesse caso, a foto é salva como enviada, por decisão da empresa controladora. O desfoque reduz a exposição, mas nenhum detector é perfeito: rostos muito pequenos, de perfil ou cobertos podem não ser detectados.</p>
+
       <h3>Finalidade e base legal</h3>
       <p>Usamos os dados para prestar e manter o serviço, processar assinaturas, responder ao suporte, proteger contas e cumprir obrigações legais. O tratamento se dá primordialmente na execução do contrato e no legítimo interesse na segurança da plataforma.</p>
 
       <h3>Armazenamento e compartilhamento</h3>
       <p>Os dados são armazenados em infraestrutura de nuvem do Firebase/Google Cloud. Não vendemos dados pessoais. Compartilhamos dados apenas com os provedores necessários à operação, listados abaixo, e quando exigido por lei:</p>
       <ul>
-        <li><b>Firebase / Google Cloud</b> — autenticação, banco de dados, armazenamento de arquivos e áudios, funções de servidor e hospedagem do site.</li>
+        <li><b>Firebase / Google Cloud</b> — autenticação, banco de dados, armazenamento de arquivos e áudios, funções de servidor e hospedagem do site. Inclui a <b>Google Cloud Vision</b>, suboperadora apenas da etapa de detecção de rostos para o desfoque das fotos recebidas pelo WhatsApp.</li>
         <li><b>Kiwify</b> — checkout, cobrança da assinatura, reembolsos e e-mails de pagamento.</li>
         <li><b>Meta (WhatsApp Cloud API)</b> — envio e recebimento das mensagens do bot.</li>
         <li><b>OpenAI</b> — transcrição de áudios e interpretação de texto dos comandos do bot.</li>

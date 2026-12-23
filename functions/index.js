@@ -83,6 +83,7 @@ const { handleCargoRequest } = require('./cargos');
 const { handleAprovacaoRequest } = require('./aprovacoes-api');
 const { avaliarSuperAdmin, normalizarRole } = require('./claims');
 const { processarFotoObra, LIMITE_FOTO } = require('./whatsapp/foto-obra');
+const { processarDesfoqueRosto } = require('./whatsapp/desfoque-rosto');
 const { consumirCota } = require('./abuso');
 const { executarLimpeza } = require('./retencao');
 
@@ -189,6 +190,61 @@ async function salvarFotoObra({ tenantId, bytes, contentType, extensao }) {
   });
   return `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
     `${encodeURIComponent(nome)}?alt=media&token=${tokenDownload}`;
+}
+
+/**
+ * Detecção de rostos na Google Cloud Vision (só caixas, sem
+ * reconhecimento). Autentica com a identidade da própria function
+ * (ADC) — nenhuma chave nova. Requer a Vision API ativada no projeto
+ * e a identidade com permissão de usar o serviço; sem isso a chamada
+ * falha e o fluxo da foto é fail-closed (não publica o original).
+ * Custo: 1.000 fotos/mês grátis no projeto, depois US$ 0,0015/foto.
+ * `sharp` e `google-auth-library` são requeridos tardiamente para
+ * não pesar o cold start das demais functions.
+ */
+let visionAuthPromise = null;
+async function detectarRostosVision(bytes) {
+  if (!visionAuthPromise) {
+    visionAuthPromise = (async () => {
+      const { GoogleAuth } = require('google-auth-library');
+      const auth = new GoogleAuth({
+        scopes: ['https://www.googleapis.com/auth/cloud-vision']
+      });
+      return auth.getClient();
+    })();
+  }
+  const client = await visionAuthPromise;
+  const token = await client.getAccessToken();
+  const accessToken = typeof token === 'string' ? token : token && token.token;
+  if (!accessToken) throw new Error('Sem token para a Vision API.');
+  const resposta = await axios.post(
+    'https://vision.googleapis.com/v1/images:annotate',
+    {
+      requests: [{
+        image: { content: Buffer.from(bytes).toString('base64') },
+        features: [{ type: 'FACE_DETECTION', maxResults: 50 }]
+      }]
+    },
+    {
+      timeout: 20000,
+      headers: { Authorization: `Bearer ${accessToken}` },
+      maxContentLength: 2 * 1024 * 1024
+    }
+  );
+  return resposta.data;
+}
+
+function processarDesfoqueFoto({ bytes }) {
+  return processarDesfoqueRosto({ bytes, detectarRostos: detectarRostosVision });
+}
+
+/** Apaga uma foto recém-salva que não foi anexada (órfã no bucket). */
+async function excluirFotoObra(url) {
+  const m = String(url || '').match(/\/o\/([^?]+)/);
+  if (!m) return;
+  const nome = decodeURIComponent(m[1]);
+  if (!nome.startsWith('tenants/') || !nome.includes('/evidencias/')) return;
+  await getStorage().bucket().file(nome).delete({ ignoreNotFound: true });
 }
 
 function parseDataFromText(texto) {
@@ -339,6 +395,8 @@ async function processarMensagem({ from, texto, audioUrl, imagem, tenantId, user
         responder, podeRegistrarEscrita,
         baixarFoto: baixarFotoWhatsApp,
         salvarFoto: salvarFotoObra,
+        excluirFoto: excluirFotoObra,
+        processarDesfoque: processarDesfoqueFoto,
         consumirCota
       });
       return;
@@ -468,6 +526,8 @@ async function processarMensagem({ from, texto, audioUrl, imagem, tenantId, user
           responder, podeRegistrarEscrita,
           baixarFoto: baixarFotoWhatsApp,
           salvarFoto: salvarFotoObra,
+          excluirFoto: excluirFotoObra,
+          processarDesfoque: processarDesfoqueFoto,
           consumirCota
         });
         return;
