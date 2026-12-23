@@ -35,10 +35,11 @@ describe('RH — normalização no servidor', () => {
     expect(MODULOS_RH.has('aprovacoes')).toBe(true);
   });
 
-  it('só guarda módulos/obras para RH', () => {
+  it('módulos por usuário só para RH; escopo de obras para todo role editável', () => {
     expect(normalizarModulosRh({ compras: true }, 'engenheiro')).toBeNull();
     const src = read('functions/cargos.js');
-    expect(src).toContain("cargo === 'rh'");
+    expect(src).toContain("cargo !== 'rh'");
+    expect(src).toContain('ROLES_EDITAVEIS.includes(cargo)');
     expect(src).toContain("perfilUpdates.obrasPermitidas = perfilUpdates.acessoObras === 'especificas'");
   });
 
@@ -111,12 +112,12 @@ describe('RH — fiação da UI e das regras', () => {
     expect(auth).toContain('...camposRhSessao(inviteData');
     expect(auth).toContain('camposRhSessao(user, registro.role)');
     expect(auth).toContain('modulosPermitidos: (dados && dados.modulosPermitidos)');
-    expect(auth).toContain("role === 'rh'");
-    expect(auth).toContain("modulosRh[modulo] !== true");
+    expect(auth).toContain('aplicarMenuPermissoes');
+    expect(auth).toContain('menuVisivel');
     expect(data).toContain('function rhNosPermitidos(');
     expect(data).toContain("role === 'rh'");
     expect(data).toContain('RH_MODULOS_PADRAO');
-    expect(data).toContain('function sanitizeComprasForRole(db, role, modulos)');
+    expect(data).toContain('function sanitizeComprasForRole(db, role, modulos, configPermissoes)');
     expect(ui).toContain('modulosRh[modulo] === true');
   });
 

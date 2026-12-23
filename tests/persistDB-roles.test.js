@@ -157,9 +157,9 @@ describe('buildCloudUpdate — filtro por papel', () => {
     ]);
   });
 
-  it('comprador envia compras e estoque; papel pendente não envia nada', () => {
+  it('comprador envia compras, estoque e movimentações; papel pendente não envia nada', () => {
     expect(Object.keys(helpers.buildCloudUpdate(db, 'comprador')).sort())
-      .toEqual(['compras', 'estoque']);
+      .toEqual(['compras', 'estoque', 'movEstoque']);
     expect(helpers.buildCloudUpdate(db, 'pendente')).toEqual({});
   });
 });

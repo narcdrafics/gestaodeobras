@@ -10,6 +10,7 @@
 // ficam a detecção do comando e a montagem das mensagens.
 
 const { formatarTextoTarefa } = require('./texto-tarefa');
+const { moduloEfetivo } = require('../permissoes');
 
 function normCmd(texto) {
   return String(texto || '')
@@ -50,11 +51,17 @@ function detectarComandoConsulta(texto) {
  * cadastro de trabalhador como aprovação; financeiro é admin direto ou
  * engenheiro/RH via aprovação).
  */
-function montarMenuBot(user = {}) {
+function montarMenuBot(user = {}, configPermissoes = null) {
   const papel = papelDoUsuario(user);
-  const escreve = ['admin', 'super_admin', 'engenheiro', 'rh'].includes(papel);
-  const financeiro = escreve;
-  const cadastraTrabalhador = escreve || papel === 'encarregado';
+  // Menu só promete o que a matriz permite: escrita geral = bot_whatsapp;
+  // financeiro/trabalhador também dependem do módulo do fluxo (com as
+  // exceções históricas do encarregado e do engenheiro/RH solicitantes).
+  const escreve = moduloEfetivo(papel, 'bot_whatsapp', { config: configPermissoes });
+  const financeiro = escreve && (['admin', 'super_admin', 'engenheiro', 'rh'].includes(papel)
+    || moduloEfetivo(papel, 'financeiro', { config: configPermissoes }));
+  const cadastraTrabalhador = papel === 'encarregado'
+    || (escreve && (['admin', 'super_admin', 'engenheiro', 'rh'].includes(papel)
+      || moduloEfetivo(papel, 'trabalhadores', { config: configPermissoes })));
 
   // Formato pensado para o celular (pedido do Tony, 16/12/2026): um
   // comando por bloco curto, exemplo em linha própria — nada de linha

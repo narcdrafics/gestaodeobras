@@ -8,6 +8,9 @@ const { EMAIL_MESTRA, chaveEmail, emailNormalizado, normalizarRole } = require('
 const { validarCorpo, hashIp, consumirCota } = require('./abuso');
 const { ACOES_DESTRUTIVAS, contextoRequisicao, registrar, reservarOperacao, liberarOperacao } = require('./auditoria');
 const { acoesWhatsapp } = require('./whatsapp_config');
+const {
+  ROLES_EDITAVEIS, validarEntradaPermissoes, aplicarEntradaPermissoes, matrizEfetiva
+} = require('./permissoes');
 
 const ROLES_TENANT = new Set(['admin', 'rh', 'engenheiro', 'encarregado', 'comprador', 'pendente']);
 const ROLES_MASTER = new Set([...ROLES_TENANT, 'super_admin', 'desativado', 'bloqueado']);
@@ -264,7 +267,11 @@ async function acaoDefinirCargo({ db, auth }, dados, chamador) {
   const obras = Array.isArray(dados.obrasPermitidas)
     ? dados.obrasPermitidas.map(o => String(o || '').trim()).filter(Boolean).slice(0, 500)
     : null;
-  if (cargo === 'rh') {
+  // Escopo de obras vale para todo role editável (engenheiro, encarregado,
+  // comprador e RH): o modal já coletava para qualquer não-admin, mas só o
+  // RH persistia no perfil — os demais perdiam o escopo no servidor/bot.
+  const temEscopo = ROLES_EDITAVEIS.includes(cargo);
+  if (temEscopo) {
     perfilUpdates.acessoObras = dados.acessoObras === 'especificas' ? 'especificas' : 'todas';
     perfilUpdates.obrasPermitidas = perfilUpdates.acessoObras === 'especificas' && obras && obras.length
       ? obras : null;
@@ -280,8 +287,8 @@ async function acaoDefinirCargo({ db, auth }, dados, chamador) {
     role: cargo,
     tenantId: tenantId || null,
     modulosPermitidos: modulos || null,
-    acessoObras: cargo === 'rh' ? (perfilUpdates.acessoObras || 'todas') : null,
-    obrasPermitidas: cargo === 'rh' ? (perfilUpdates.obrasPermitidas || null) : null
+    acessoObras: temEscopo ? (perfilUpdates.acessoObras || 'todas') : null,
+    obrasPermitidas: temEscopo ? (perfilUpdates.obrasPermitidas || null) : null
   };
   if (passaporte) {
     await db.ref(`users/${chaveEmail(alvo.email)}`).update(espelho);
@@ -313,8 +320,8 @@ async function acaoDefinirCargo({ db, auth }, dados, chamador) {
   return {
     uid: alvo.uid, email: alvo.email, role: cargo, tenantId: tenantId || null, status,
     modulosPermitidos: modulos,
-    acessoObras: cargo === 'rh' ? (perfilUpdates.acessoObras || 'todas') : null,
-    obrasPermitidas: cargo === 'rh' ? (perfilUpdates.obrasPermitidas || null) : null
+    acessoObras: temEscopo ? (perfilUpdates.acessoObras || 'todas') : null,
+    obrasPermitidas: temEscopo ? (perfilUpdates.obrasPermitidas || null) : null
   };
 }
 
@@ -461,12 +468,115 @@ async function acaoTransferirTitularidade({ db, auth }, dados, chamador) {
   return { uid: novo.uid, email: novo.email, tenantId, emailAdmin: novo.email, anterior: emailAtual || null };
 }
 
+/** Tenant alvo da matriz: admin só o próprio; master informa o tenant. */
+async function resolverTenantPermissoes(db, dados, chamador) {
+  let tenantId;
+  if (chamador.ehMaster) {
+    tenantId = String(dados.tenantId || chamador.tenantId || '').trim();
+    if (!tenantId || tenantId === 'MASTER_SYSTEM') {
+      throw erro(400, 'tenant_obrigatorio', 'Informe a empresa (tenantId) das permissões.');
+    }
+  } else {
+    if (!chamador.tenantId) throw erro(403, 'sem_tenant', 'Chamador sem tenant válido.');
+    if (dados.tenantId && dados.tenantId !== chamador.tenantId) {
+      throw erro(403, 'tenant_invalido', 'Você só altera as permissões da sua empresa.');
+    }
+    tenantId = chamador.tenantId;
+  }
+  const snap = await db.ref(`tenants/${tenantId}`).once('value');
+  const tenant = (snap && snap.val()) || null;
+  if (!tenant) throw erro(404, 'tenant_nao_encontrado', 'Empresa não encontrada.');
+  if (!chamador.ehMaster
+      && (tenant.billingState === 'somente_leitura' || tenant.billingState === 'bloqueado')) {
+    throw erro(403, 'plano_bloqueado', 'A empresa está com o plano bloqueado para alterações.');
+  }
+  return { tenantId, tenant };
+}
+
+function diffTexto(diff) {
+  return diff.map(d => `${d.modulo}:${d.de ? 1 : 0}>${d.para ? 1 : 0}`).join(',');
+}
+
+/**
+ * CMD: define módulos de um role editável na matriz da empresa.
+ * Grava só os desvios do padrão em config/permissoesRoles/<role> e o
+ * carimbo em config/permissoesRolesMeta/<role> (quem/quando/diff); a
+ * auditoria obrigatória do handler registra o mesmo diff. Admin e
+ * super_admin nunca são editáveis (lockout impossível pela matriz).
+ */
+async function acaoPermissoesDefinir({ db }, dados, chamador) {
+  const { role, modulos } = validarEntradaPermissoes(dados.role, dados.modulos);
+  const { tenantId, tenant } = await resolverTenantPermissoes(db, dados, chamador);
+  const configAtual = (tenant.config && tenant.config.permissoesRoles) || null;
+  const { gravado, efetivo, diff } = aplicarEntradaPermissoes(configAtual, role, modulos);
+  const agora = Date.now();
+  const meta = { por: chamador.email, em: agora, diff: diffTexto(diff) || 'sem_mudanca' };
+  await db.ref().update({
+    [`tenants/${tenantId}/config/permissoesRoles/${role}`]: gravado,
+    [`tenants/${tenantId}/config/permissoesRolesMeta/${role}`]: meta,
+    [`tenants/${tenantId}/config/permissoesRolesMeta/geral`]: meta
+  });
+  return {
+    tenantId, role, modulos: efetivo, diff, meta,
+    detalhesAuditoria: `${role} @ ${tenantId} ${meta.diff}`
+  };
+}
+
+/**
+ * CMD: reset da matriz — um role (volta ao padrão) ou total (sem role,
+ * apaga config/permissoesRoles inteiro). Meta e auditoria registram.
+ */
+async function acaoPermissoesReset({ db }, dados, chamador) {
+  const { tenantId, tenant } = await resolverTenantPermissoes(db, dados, chamador);
+  const configAtual = (tenant.config && tenant.config.permissoesRoles) || null;
+  const agora = Date.now();
+  if (dados.role != null && String(dados.role).trim() !== '') {
+    const { role } = validarEntradaPermissoes(dados.role, { obras: true });
+    const antes = matrizEfetiva(role, configAtual);
+    const depois = matrizEfetiva(role, null);
+    const diff = Object.keys(depois)
+      .filter(modulo => antes[modulo] !== depois[modulo])
+      .map(modulo => ({ modulo, de: antes[modulo], para: depois[modulo] }));
+    const meta = { por: chamador.email, em: agora, diff: diffTexto(diff) || 'sem_mudanca' };
+    await db.ref().update({
+      [`tenants/${tenantId}/config/permissoesRoles/${role}`]: null,
+      [`tenants/${tenantId}/config/permissoesRolesMeta/${role}`]: meta,
+      [`tenants/${tenantId}/config/permissoesRolesMeta/geral`]: meta
+    });
+    return {
+      tenantId, role, modulos: depois, diff, meta, reset: 'role',
+      detalhesAuditoria: `reset ${role} @ ${tenantId} ${meta.diff}`
+    };
+  }
+  const diff = ROLES_EDITAVEIS.flatMap(role => {
+    const antes = matrizEfetiva(role, configAtual);
+    const depois = matrizEfetiva(role, null);
+    return Object.keys(depois)
+      .filter(modulo => antes[modulo] !== depois[modulo])
+      .map(modulo => ({ role, modulo, de: antes[modulo], para: depois[modulo] }));
+  });
+  const meta = {
+    por: chamador.email, em: agora,
+    diff: diff.map(d => `${d.role}.${d.modulo}:${d.de ? 1 : 0}>${d.para ? 1 : 0}`).join(',') || 'sem_mudanca'
+  };
+  await db.ref().update({
+    [`tenants/${tenantId}/config/permissoesRoles`]: null,
+    [`tenants/${tenantId}/config/permissoesRolesMeta/geral`]: meta
+  });
+  return {
+    tenantId, diff, meta, reset: 'total',
+    detalhesAuditoria: `reset total @ ${tenantId} ${meta.diff}`.slice(0, 300)
+  };
+}
+
 // Leituras puras: a tela chama a cada render (renderWhatsappAdmin ->
 // carregarVinculos), entao auditar sucesso enchia a trilha de linhas
 // whatsapp_vinculos repetidas. Falhas continuam auditadas (seguranca).
 const ACOES_LEITURA = new Set(['whatsapp_listar', 'whatsapp_vinculos', 'whatsapp_ativacao_status']);
 
 const ACOES = {
+  permissoes_definir: acaoPermissoesDefinir,
+  permissoes_reset: acaoPermissoesReset,
   definir_cargo: acaoDefinirCargo,
   remover_usuario: acaoRemoverUsuario,
   transferir_titularidade: acaoTransferirTitularidade,
@@ -494,7 +604,10 @@ async function handleCargoRequest(req, res, options) {
     acao = String(dados.acao || '').slice(0, 64);
     alvo = String(
       dados.email || dados.uid || dados.telefone ||
-      (Array.isArray(dados.telefones) ? dados.telefones.join(',') : '') || ''
+      (Array.isArray(dados.telefones) ? dados.telefones.join(',') : '') ||
+      (acao.startsWith('permissoes_')
+        ? `${dados.tenantId || chamador.tenantId || ''}/${dados.role || 'total'}`
+        : '')
     ).slice(0, 300);
     if (!Object.prototype.hasOwnProperty.call(ACOES, acao)) {
       throw erro(400, 'acao_invalida', 'Ação não reconhecida.');
@@ -511,11 +624,13 @@ async function handleCargoRequest(req, res, options) {
 
     const resultado = await ACOES[acao](options, dados, chamador);
     efeitoAplicado = true;
-    const detalhes = acao === 'definir_cargo'
-      ? `${resultado.role} @ ${resultado.tenantId || 'sem tenant'}`
-      : acao === 'transferir_titularidade'
-        ? `${resultado.anterior || 'sem dono'} -> ${resultado.emailAdmin} @ ${resultado.tenantId}`
-        : String(resultado.tenantId || '');
+    const detalhes = resultado.detalhesAuditoria
+      ? String(resultado.detalhesAuditoria).slice(0, 300)
+      : acao === 'definir_cargo'
+        ? `${resultado.role} @ ${resultado.tenantId || 'sem tenant'}`
+        : acao === 'transferir_titularidade'
+          ? `${resultado.anterior || 'sem dono'} -> ${resultado.emailAdmin} @ ${resultado.tenantId}`
+          : String(resultado.tenantId || '');
     if (!ACOES_LEITURA.has(acao)) {
       await registrarAuditoria(options.db, chamador, acao, alvo, true, detalhes, contexto, true);
     }

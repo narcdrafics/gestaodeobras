@@ -86,7 +86,10 @@ describe('painel admin — exibição das credenciais', () => {
     expect(appSrc).toContain("fetch('/api/admin/criar-usuario'");
     expect(appSrc).toContain("'Authorization': 'Bearer ' + token");
     expect(appSrc).toContain('criarCredencialAuthUsuario(userData)');
-    expect(appSrc).toContain("const userData = { email, name, role, tenantId };");
+    expect(appSrc).toContain('const userData = {');
+    expect(appSrc).toContain('email, name, role, tenantId,');
+    // Convite carrega escopo de obras (todo role editável) e módulos do RH.
+    expect(appSrc).toContain('acessoObras: escopoObras.acessoObras');
     expect(appSrc).toContain('CRED_ERRORES_FATAIS.includes(erroCredencial.code)');
     expect(appSrc).toContain('inviteRef.remove()');
     expect(appSrc).toContain('superAdminActiveTenant.id'); // tenant correto no Super Admin

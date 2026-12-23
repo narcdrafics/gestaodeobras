@@ -497,7 +497,8 @@ function aplicarEscopoLocal(data) {
     ? window.getObrasPermitidas(data && data.usuarios, sessao.email, papel)
     : null;
   return ensureSchema(window.filterDbByObras(
-    sanitizeComprasForRole(data, papel, modulosRhSessao()), permitidas
+    sanitizeComprasForRole(data, papel, modulosRhSessao(),
+      data && data.config && data.config.permissoesRoles), permitidas
   ));
 }
 
@@ -983,7 +984,10 @@ const PROTECTED_TENANT_FIELDS = new Set([
 const PROTECTED_CONFIG_FIELDS = new Set([
   'limiteObras', 'limiteUsuarios', 'limiteTrabalhadores',
   // Autorização do webhook de WhatsApp: só o super_admin pode alterar.
-  'telefonesPermitidos'
+  'telefonesPermitidos',
+  // Matriz de permissões: só o endpoint (Admin SDK) escreve; o cliente
+  // nunca reenvia a config sincronizada no update em lote.
+  'permissoesRoles', 'permissoesRolesMeta'
 ]);
 
 // Nós gerenciados por escrita direta (Cloud Function) ou por trigger de servidor.
@@ -1001,7 +1005,9 @@ const SERVER_OR_TARGETED_NODES = new Set([
 const ROLE_WRITE_ALLOW = {
   encarregado: new Set(['presenca', 'tarefas', 'almocos']),
   engenheiro: new Set(['presenca', 'tarefas', 'almocos', 'obras', 'medicao']),
-  comprador: new Set(['compras', 'estoque'])
+  // Estoque inclui movEstoque (correção: comprador gravava estoque mas
+  // não a movimentação).
+  comprador: new Set(['compras', 'estoque', 'movEstoque'])
 };
 ROLE_WRITE_ALLOW.mestre = ROLE_WRITE_ALLOW.encarregado;
 
@@ -1021,12 +1027,12 @@ const RH_MODULO_NOS = {
   orcamento: ['orcamento']
 };
 
-/** Módulos do RH na sessão (fallback = padrão quando ainda não reidratou). */
+/** Override do RH na sessão; null = sem override (vale a matriz do role). */
 function modulosRhSessao() {
   const user = _getBillingSessionUser();
-  if (_sessionRole(user) !== 'rh') return {};
+  if (_sessionRole(user) !== 'rh') return null;
   return (user.modulosPermitidos && typeof user.modulosPermitidos === 'object')
-    ? user.modulosPermitidos : RH_MODULOS_PADRAO;
+    ? user.modulosPermitidos : null;
 }
 
 /** Conjunto de nós que o RH pode gravar, conforme os módulos habilitados. */
@@ -1052,9 +1058,23 @@ function _sessionRole(user) {
   return role === 'mestre' ? 'encarregado' : role;
 }
 
-function _nodeBloqueadoParaRole(role, key) {
+function _catalogoPermissoes() {
+  return (typeof window !== 'undefined' && window.PERMISSOES_ROLES) || null;
+}
+
+function _nodeBloqueadoParaRole(role, key, configPermissoes) {
   if (SERVER_OR_TARGETED_NODES.has(key)) return true;
   if (role === 'admin' || role === 'super_admin') return false;
+  const catalogo = _catalogoPermissoes();
+  if (catalogo && catalogo.ROLES_EDITAVEIS.includes(role)) {
+    // Escrita derivada da matriz sincronizada (config do tenant); RH com
+    // override por usuário continua vencendo a matriz do role.
+    const sessao = _getBillingSessionUser();
+    const modulosRh = role === 'rh' && sessao.modulosPermitidos
+      && typeof sessao.modulosPermitidos === 'object'
+      ? sessao.modulosPermitidos : null;
+    return !catalogo.nosPermitidos(role, { config: configPermissoes, modulosRh })[key];
+  }
   if (role === 'rh') return !rhNosPermitidos(_getBillingSessionUser()).has(key);
   const permitidos = ROLE_WRITE_ALLOW[role];
   // Papel desconhecido/pendente não ganha escrita irrestrita.
@@ -1063,9 +1083,20 @@ function _nodeBloqueadoParaRole(role, key) {
 
 // Remove campos comerciais das compras para papéis sem acesso. Não altera o DB
 // original: devolve uma cópia rasa dos objetos quando há algo a remover.
-function sanitizeComprasForRole(db, role, modulos) {
-  const semCompras = role === 'rh' && !(modulos && modulos.compras === true);
-  if ((!COMPRAS_RESTRICTED_ROLES.has(role) && !semCompras) || !Array.isArray(db.compras)) return db;
+function sanitizeComprasForRole(db, role, modulos, configPermissoes) {
+  const catalogo = _catalogoPermissoes();
+  const papel = role === 'mestre' ? 'encarregado' : role;
+  // Com catálogo, quem manda é o módulo compras efetivo (conceder na
+  // matriz libera os dados comerciais; revogar tira até do comprador).
+  // Sem catálogo, vale a lista fixa histórica.
+  const deveSanitizar = catalogo && catalogo.ROLES_EDITAVEIS.includes(papel)
+    ? !catalogo.moduloEfetivo(papel, 'compras', {
+        config: configPermissoes,
+        modulosRh: papel === 'rh' ? (modulos || null) : null
+      })
+    : COMPRAS_RESTRICTED_ROLES.has(role)
+      || (role === 'rh' && !(modulos && modulos.compras === true));
+  if (!deveSanitizar || !Array.isArray(db.compras)) return db;
   return {
     ...db,
     compras: db.compras.map(c => {
@@ -1081,9 +1112,10 @@ function buildCloudUpdate(db, role) {
   // Usa caminhos explícitos para não sobrescrever/apagar campos protegidos.
   const papel = role || _sessionRole(_getBillingSessionUser());
   const update = {};
+  const configPermissoes = db && db.config && db.config.permissoesRoles;
   Object.entries(db).forEach(([key, value]) => {
     if (PROTECTED_TENANT_FIELDS.has(key)) return;
-    if (_nodeBloqueadoParaRole(papel, key)) return;
+    if (_nodeBloqueadoParaRole(papel, key, configPermissoes)) return;
     if (key === 'config' && value && typeof value === 'object') {
       Object.entries(value).forEach(([cfgKey, cfgValue]) => {
         if (PROTECTED_CONFIG_FIELDS.has(cfgKey)) return;
@@ -1120,8 +1152,9 @@ function persistDB(force = false) {
     // Papéis sem acesso comercial não guardam fornecedor/valores/PIX no dispositivo.
     const usuarioSessao = _getBillingSessionUser();
     const modulosSessao = _sessionRole(usuarioSessao) === 'rh'
-      ? (usuarioSessao.modulosPermitidos || {}) : {};
-    const toCache = JSON.parse(JSON.stringify(sanitizeComprasForRole(DB, papel, modulosSessao)));
+      ? (usuarioSessao.modulosPermitidos || null) : null;
+    const toCache = JSON.parse(JSON.stringify(sanitizeComprasForRole(
+      DB, papel, modulosSessao, DB.config && DB.config.permissoesRoles)));
     toCache._tenantId = _currentTenantId;
 
     // Remove base64 do backup principal (economiza espaço no localStorage do mobile)

@@ -156,11 +156,14 @@ function normalizeRole(role) {
 }
 window.normalizeRole = normalizeRole;
 
-/** Campos exclusivos do RH que precisam acompanhar a sessão. */
+/** Campos de permissão que acompanham a sessão: módulos do RH e escopo
+ * de obras de todo role editável (engenheiro/encarregado/comprador/RH). */
 function camposRhSessao(dados, role) {
-  if (role !== 'rh') return {};
+  if (!['engenheiro', 'encarregado', 'comprador', 'rh'].includes(role)) return {};
   return {
-    modulosPermitidos: (dados && dados.modulosPermitidos) || null,
+    ...(role === 'rh'
+      ? { modulosPermitidos: (dados && dados.modulosPermitidos) || null }
+      : {}),
     acessoObras: (dados && dados.acessoObras) || 'todas',
     obrasPermitidas: (dados && dados.obrasPermitidas) || []
   };
@@ -861,6 +864,51 @@ function applyAccessControl(user) {
   }
 }
 
+/**
+ * Menu derivado da matriz de permissões sincronizada (DB.config).
+ * Sem config, vale o menu de hoje (menuPadrao do catálogo) — com as
+ * correções: engenheiro vê Presença e comprador não vê todas as páginas.
+ * RH com override por usuário segue o override. Reaplicado a cada
+ * firebaseSync: revogar/conceder reflete sem novo login.
+ */
+function aplicarMenuPermissoes(user) {
+  const catalogo = window.PERMISSOES_ROLES;
+  if (!catalogo || !user) return;
+  const role = normalizeRole(user.role);
+  if (role === 'admin' || role === 'super_admin' || role === 'pendente') return;
+  if (!catalogo.ROLES_EDITAVEIS.includes(role)) return;
+  const config = (typeof DB !== 'undefined' && DB && DB.config
+    && DB.config.permissoesRoles) || null;
+  const modulosRh = role === 'rh' && user.modulosPermitidos
+    && typeof user.modulosPermitidos === 'object'
+    ? user.modulosPermitidos : null;
+  catalogo.MODULOS.forEach(modulo => {
+    const visivel = catalogo.menuVisivel(role, modulo.id, { config, modulosRh });
+    modulo.paginas.forEach(pagina => {
+      const nav = document.querySelector(`.nav-item[onclick="showPage('${pagina}')"]`);
+      if (!nav) return;
+      if (visivel) {
+        delete nav.dataset.hiddenByRole;
+        // Grupos do menu começam recolhidos (display:none no HTML); quem
+        // abre é o toggleGroup. Só o item de Aprovações, fora de grupo,
+        // precisa voltar a aparecer aqui.
+        if (pagina === 'aprovacoes' || pagina === 'presenca') nav.style.display = '';
+      } else {
+        nav.dataset.hiddenByRole = '1';
+        nav.style.display = 'none';
+      }
+    });
+  });
+}
+window.aplicarMenuPermissoes = aplicarMenuPermissoes;
+
+window.addEventListener('firebaseSync', () => {
+  try {
+    const sessao = JSON.parse(sessionStorage.getItem('gestaoUser') || '{}');
+    if (sessao && sessao.role) aplicarMenuPermissoes(sessao);
+  } catch (e) { /* sessão ilegível: menu fica como está */ }
+});
+
 function setRestrictions(user) {
   const headerRight = document.querySelector('.header-right');
   const headerDate = document.querySelector('.header-date');
@@ -904,16 +952,7 @@ function setRestrictions(user) {
   }
 
   const role = normalizeRole(user.role);
-
-  // Aprovações: admin decide tudo; engenheiro decide movimentações; RH só
-  // quando o admin habilitou explicitamente o módulo de aprovações.
-  const modulosRh = (role === 'rh' && user.modulosPermitidos) ? user.modulosPermitidos : {};
-  const navAprovacoes = document.getElementById('nav-aprovacoes');
-  if (navAprovacoes) {
-    navAprovacoes.style.display =
-      (role === 'admin' || role === 'super_admin' || role === 'engenheiro' || modulosRh.aprovacoes === true)
-        ? '' : 'none';
-  }
+  aplicarMenuPermissoes(user);
 
   if (role === 'admin' || role === 'super_admin') {
     document.querySelectorAll('.admin-only').forEach(el => el.style.display = '');
@@ -935,32 +974,10 @@ function setRestrictions(user) {
     });
   }
 
-  let hidePages = [];
   if (role === ROLE_ENCARREGADO) {
-    hidePages = ['obras', 'estoque', 'compras', 'financeiro', 'orcamento'];
     const impBtn = document.getElementById('import-file');
     if (impBtn?.parentElement) impBtn.parentElement.style.display = 'none';
-  } else if (role === 'engenheiro') {
-    hidePages = ['trabalhadores', 'presenca', 'financeiro', 'orcamento'];
-  } else if (role === 'rh') {
-    // RH enxerga apenas os módulos marcados pelo admin no cadastro do usuário.
-    const paginaModulo = {
-      trabalhadores: 'funcionarios', presenca: 'presenca', almocos: 'almocos',
-      tarefas: 'tarefas', obras: 'obras', medicao: 'medicao', estoque: 'estoque',
-      compras: 'compras', financeiro: 'financeiro', orcamento: 'orcamento'
-    };
-    hidePages = Object.entries(paginaModulo)
-      .filter(([, modulo]) => modulosRh[modulo] !== true)
-      .map(([pagina]) => pagina);
   }
-
-  hidePages.forEach(p => {
-    const nav = document.querySelector(`.nav-item[onclick="showPage('${p}')"]`);
-    if (nav) {
-      nav.dataset.hiddenByRole = '1';
-      nav.style.display = 'none';
-    }
-  });
 
   // SaaS: Carrega página inicial automaticamente após aplicar restrições
   // (aguarda o primeiro sync de dados para não pintar o painel zerado).

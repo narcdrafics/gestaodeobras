@@ -408,9 +408,8 @@ describe('WhatsApp — fiação no webhook', () => {
   it('portão de escrita só abre para encarregado neste cadastro', () => {
     expect(indexSrc).toContain('cadastroTrabalhador: true');
     expect(indexSrc).toContain("opcoes.cadastroTrabalhador === true && papel === 'encarregado'");
-    // A lista geral de papéis do bot não mudou (F7 segue fora daqui).
-    expect(indexSrc).toContain(
-      "const ROLES_AUTORIZADOS_WA = new Set(['admin', 'super_admin', 'engenheiro', 'rh']);"
-    );
+    // Escrita geral do bot segue o módulo bot_whatsapp da matriz
+    // (padrão: engenheiro/RH; encarregado só nas exceções acima).
+    expect(indexSrc).toContain("moduloPermissaoEfetivo(papel, 'bot_whatsapp'");
   });
 });

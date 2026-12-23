@@ -18,9 +18,9 @@ describe('trabalhadores — admin edita sem aprovação', () => {
   it('saveTrabalhador só desvia/bloqueia quem requer aprovação', () => {
     const save = trecho(appSrc, 'async function saveTrabalhador(', 'async function editTrabalhador(');
     expect(save).toContain("typeof window.desviarParaAprovacao === 'function'");
-    expect(save).toContain("typeof window.requerAprovacao === 'function' && window.requerAprovacao()");
+    expect(save).toContain("typeof window.requerAprovacao === 'function' && window.requerAprovacao('trabalhadores')");
     // O bloqueio de edição fica dentro do desvio: admin não cai nele.
-    const desvio = save.slice(save.indexOf('window.requerAprovacao()'));
+    const desvio = save.slice(save.indexOf("window.requerAprovacao('trabalhadores')"));
     expect(desvio).toContain('Alteração de cadastro exige aprovação');
     expect(desvio).toContain("'trabalhador_add'");
   });

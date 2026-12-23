@@ -33,10 +33,10 @@ describe('aprovacoes — fiação no app', () => {
     expect(appSrc).toContain('window.renderAprovacoes');
   });
 
-  it('admin e engenheiro veem o menu; encarregado não', () => {
-    const restricoes = trecho(authSrc, 'function setRestrictions(', "window.addEventListener('firebaseSync'");
-    expect(restricoes).toContain("role === 'engenheiro'");
-    expect(restricoes).toContain('nav-aprovacoes');
+  it('menu de aprovações segue o módulo aprovações da matriz', () => {
+    const restricoes = trecho(authSrc, 'function aplicarMenuPermissoes(', 'function setRestrictions(');
+    expect(restricoes).toContain('menuVisivel');
+    expect(restricoes).toContain("'aprovacoes'");
   });
 
   it('a página traz filtros de status/tipo e o modal traz os campos usados pelo renderizador', () => {

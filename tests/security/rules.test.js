@@ -312,6 +312,13 @@ const TOK = {
 };
 const naoContem = (rule, ...papeis) => papeis.forEach(p => expect(rule).not.toContain(TOK[p]));
 const contem = (rule, ...papeis) => papeis.forEach(p => expect(rule).toContain(TOK[p]));
+// Matriz editável: o papel aparece na expressão, mas só escreve com a
+// config a favor — padrão desligado exige `=== true` gravado; padrão
+// ligado exige `!== false` (ausente = padrão, revogar grava false).
+const gated = (rule, role, modulo, padrao) => {
+  expect(rule).toContain(
+    `config/permissoesRoles/${role}/${modulo}').val() ${padrao ? '!== false' : '=== true'}`);
+};
 
 describe('database.rules.json — matriz de papéis no tenant', () => {
   it('a escrita no tenant deixa de ser放行 para qualquer membro', () => {
@@ -335,35 +342,52 @@ describe('database.rules.json — matriz de papéis no tenant', () => {
     contem(tenantRules.medicao.$itemId.photoUrl['.write'], 'encarregado', 'mestre');
   });
 
-  it('encarregado não escreve em estoque, trabalhadores, usuários, financeiro, orçamento, compras, medição ou config', () => {
-    ['estoque', 'movEstoque', 'trabalhadores', 'usuarios', 'financeiro',
-      'orcamento', 'compras', 'medicao', 'config'].forEach(no => {
-      const write = tenantRules[no]?.['.write'];
-      expect(write, `no ${no}`).toBeDefined();
-      naoContem(write, 'encarregado', 'mestre');
+  it('encarregado só escreve nos módulos sensíveis se a matriz liberar; usuários/config nunca', () => {
+    const gatedNos = {
+      estoque: 'estoque', movEstoque: 'estoque', trabalhadores: 'trabalhadores',
+      financeiro: 'financeiro', orcamento: 'orcamento', compras: 'compras',
+      medicao: 'medicoes'
+    };
+    Object.entries(gatedNos).forEach(([no, modulo]) => {
+      gated(tenantRules[no]['.write'], 'encarregado', modulo, false);
+    });
+    ['usuarios', 'config'].forEach(no => {
+      naoContem(tenantRules[no]['.write'], 'encarregado', 'mestre');
     });
   });
 
-  it('engenheiro não escreve em estoque, movimentação, trabalhadores, usuários, financeiro, orçamento ou config', () => {
-    ['estoque', 'movEstoque', 'trabalhadores', 'usuarios', 'financeiro', 'orcamento', 'config']
-      .forEach(no => naoContem(tenantRules[no]['.write'], 'engenheiro'));
+  it('engenheiro idem: sensíveis gated pela matriz; usuários/config nunca', () => {
+    const gatedNos = {
+      estoque: 'estoque', movEstoque: 'estoque', trabalhadores: 'trabalhadores',
+      financeiro: 'financeiro', orcamento: 'orcamento'
+    };
+    Object.entries(gatedNos).forEach(([no, modulo]) => {
+      gated(tenantRules[no]['.write'], 'engenheiro', modulo, false);
+    });
+    ['usuarios', 'config'].forEach(no => naoContem(tenantRules[no]['.write'], 'engenheiro'));
   });
 
-  it('engenheiro escreve obras/rascunho de medição, mas não compras', () => {
+  it('engenheiro escreve obras/rascunho de medição no padrão; compras só se a matriz liberar', () => {
     contem(tenantRules.obras['.write'], 'engenheiro');
-    contem(tenantRules.medicao['.write'], 'engenheiro');
-    naoContem(tenantRules.compras['.write'], 'engenheiro', 'encarregado', 'mestre');
+    gated(tenantRules.obras['.write'], 'engenheiro', 'obras', true);
+    gated(tenantRules.medicao['.write'], 'engenheiro', 'medicoes', true);
+    gated(tenantRules.compras['.write'], 'engenheiro', 'compras', false);
+    gated(tenantRules.compras['.write'], 'encarregado', 'compras', false);
     contem(tenantRules.compras['.write'], 'comprador');
+    gated(tenantRules.compras['.write'], 'comprador', 'compras', true);
   });
 
   it('canteiro e estoque continuam respeitando cobrança e agora exigem papel', () => {
     const estoqueWrite = tenantRules.estoque['.write'];
     expect(estoqueWrite).toContain("data.parent().child('billingState').val() !== 'somente_leitura'");
-    naoContem(estoqueWrite, 'encarregado', 'mestre', 'engenheiro');
+    gated(estoqueWrite, 'encarregado', 'estoque', false);
+    gated(estoqueWrite, 'engenheiro', 'estoque', false);
     contem(estoqueWrite, 'comprador');
+    gated(estoqueWrite, 'comprador', 'estoque', true);
     const canteiroWrite = tenantRules.estoque.canteiro.$obraId['.write'];
     expect(canteiroWrite).toContain("data.parent().parent().child('billingState').val() !== 'somente_leitura'");
-    naoContem(canteiroWrite, 'encarregado', 'mestre', 'engenheiro');
+    gated(canteiroWrite, 'encarregado', 'estoque', false);
+    gated(canteiroWrite, 'engenheiro', 'estoque', false);
   });
 });
 
@@ -429,11 +453,14 @@ describe('database.rules.json — nós sensíveis fora do tenant', () => {
     expect(tenantRules.notificacoes).toBeUndefined();
   });
 
-  it('comprasPrivadas só para admin/comprador do próprio tenant', () => {
+  it('comprasPrivadas segue o módulo compras da matriz, no próprio tenant', () => {
     const no = rules.rules.comprasPrivadas.$tenantId;
     contem(no['.read'], 'admin', 'comprador');
-    naoContem(no['.read'], 'encarregado', 'mestre', 'engenheiro');
+    gated(no['.read'], 'comprador', 'compras', true);
+    gated(no['.read'], 'encarregado', 'compras', false);
+    gated(no['.read'], 'engenheiro', 'compras', false);
     contem(no['.write'], 'admin', 'comprador');
+    gated(no['.write'], 'comprador', 'compras', true);
     expect(no['.write']).toContain("'/billingState').val() !== 'somente_leitura'");
   });
 
