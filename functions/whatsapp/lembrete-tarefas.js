@@ -414,6 +414,10 @@ async function concluirPorNumeros({
           conclusao: hoje,
           perc: 100,
           concluidaPor: String(user?.nome || user?.email || 'WhatsApp'),
+          alteradoPor: String(user?.nome || user?.email || 'WhatsApp'),
+          alteradoPorRole: String(user?.role || ''),
+          alteradoEm: agora,
+          alteradoVia: 'WhatsApp',
           concluidaVia: 'WhatsApp',
           concluidaEm: new Date(agora).toISOString()
         };

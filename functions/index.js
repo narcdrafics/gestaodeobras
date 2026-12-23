@@ -70,6 +70,7 @@ const { criarUsuarioTenant } = require('./usuarios');
 const { mintAutoLoginCode, exchangeAutoLoginCode } = require('./auto_login');
 const { aoEscreverAprovacao, processarAprovacoesJob } = require('./aprovacoes');
 const { avisarAdminsCorrecaoMedicao } = require('./whatsapp/aviso-correcao-medicao');
+const { avisarAdminsAlteracoes, avisarAdminsMedicaoPendente } = require('./whatsapp/aviso-admin-alteracao');
 const { handleAdminRequest } = require('./super_admin');
 const { handleCargoRequest } = require('./cargos');
 const { handleAprovacaoRequest } = require('./aprovacoes-api');
@@ -1515,6 +1516,26 @@ exports.aplicarAprovacao = onValueWritten(
       }
       return { ignorado: true, aviso: true };
     }
+    if (depois && !antes && depois.tipo === 'medicao_fechamento' && depois.status === 'pendente') {
+      try {
+        const aviso = await avisarAdminsMedicaoPendente({
+          db: getDatabase(),
+          tenantId: event.params.tenantId,
+          aprovacaoId: event.params.aprovacaoId,
+          aprovacao: depois,
+          responder: responderWhatsApp,
+          chaveTelefone,
+          variantesTelefone,
+          temModulo: (tenant) => hasFeature('whatsapp.automacao', tenant.plano, tenant),
+          tenantAtivo: (tenant) => verificarEstado(null, tenant).ok,
+          agora: Date.now()
+        });
+        console.log('[medicao-pendente] aviso WhatsApp:', JSON.stringify(aviso));
+      } catch (e) {
+        console.error('[medicao-pendente] falha ao avisar admins:', e);
+      }
+      return { ignorado: true, aviso: true };
+    }
     return aoEscreverAprovacao(
       getDatabase(),
       event.params.tenantId,
@@ -1554,3 +1575,39 @@ exports.dailyBillingStateJob = onSchedule({
 });
 
 
+
+// Aviso ao admin no WhatsApp quando o encarregado altera tarefa/medição
+// (pedido do Tony, 22/12/2026). Só dentro da janela de 24h, sem template
+// pago; autoria pelo carimbo alteradoPor* gravado no item. Ver
+// whatsapp/aviso-admin-alteracao.js.
+function triggerAvisoAdminAlteracao(tipo, ref) {
+  return onValueWritten(
+    { ref, secrets: [META_ACCESS_TOKEN, META_PHONE_NUMBER_ID] },
+    async (event) => {
+      try {
+        const aviso = await avisarAdminsAlteracoes({
+          db: getDatabase(),
+          tenantId: event.params.tenantId,
+          tipo,
+          antes: event.data.before.val(),
+          depois: event.data.after.val(),
+          responder: responderWhatsApp,
+          chaveTelefone,
+          variantesTelefone,
+          temModulo: (tenant) => hasFeature('whatsapp.automacao', tenant.plano, tenant),
+          tenantAtivo: (tenant) => verificarEstado(null, tenant).ok,
+          agora: Date.now()
+        });
+        if (aviso.avisado) console.log(`[aviso-admin-${tipo}]`, JSON.stringify(aviso));
+        return aviso;
+      } catch (e) {
+        console.error(`[aviso-admin-${tipo}] falha ao avisar admins:`, e);
+        return { avisado: false, motivo: 'erro' };
+      }
+    }
+  );
+}
+exports.avisarAdminTarefaAlterada = triggerAvisoAdminAlteracao(
+  'tarefa', 'tenants/{tenantId}/tarefas');
+exports.avisarAdminMedicaoAlterada = triggerAvisoAdminAlteracao(
+  'medicao', 'tenants/{tenantId}/medicao');

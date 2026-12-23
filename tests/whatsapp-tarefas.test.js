@@ -170,6 +170,10 @@ describe('WhatsApp — rascunho e gravação', () => {
       conclusao: '',
       perc: 0,
       criadoPor: 'Ana',
+      alteradoPor: 'Ana',
+      alteradoPorRole: '',
+      alteradoEm: expect.any(Number),
+      alteradoVia: 'WhatsApp',
       origem: 'WhatsApp'
     });
     expect(montarMensagemTarefaSalva(tarefa, { nome: 'Timbumba' }))
