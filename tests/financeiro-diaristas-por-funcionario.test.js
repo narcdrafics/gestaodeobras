@@ -80,11 +80,11 @@ describe('financeiro — dropdown por funcionário', () => {
   it('contagens dizem funcionários/lançamentos e totais não mudam', () => {
     montar();
     const texto = tbody().textContent;
-    expect(texto).toContain('2 funcionário(s) · 15 lançamento(s)');
-    expect(texto).toContain('2 funcionário(s) · 2 lançamento(s)');
-    expect(texto).toContain('2 empreiteiro(s) · 2 lançamento(s)');
-    expect(texto).toContain('2 beneficiário(s) · 2 lançamento(s)');
-    expect(texto).toContain('1 lançamento(s)');
+    expect(texto).toContain('2 funcionários · 15 lançamentos');
+    expect(texto).toContain('2 funcionários · 2 lançamentos');
+    expect(texto).toContain('2 empreiteiros · 2 lançamentos');
+    expect(texto).toContain('2 beneficiários · 2 lançamentos');
+    expect(texto).toContain('1 lançamento');
     expect(texto).not.toMatch(/Diaristas\s+10\b/);
 
     const diaristas = window._finUnits.find(u => u.kind === 'group' && u.rawKey === 'diaristas');
@@ -92,7 +92,7 @@ describe('financeiro — dropdown por funcionário', () => {
     expect(diaristas.total).toBe(1280);
     expect(diaristas.aPagar).toBe(1280);
     expect(document.getElementById('fin-tfoot').textContent)
-      .toContain('Total do filtro (22 lançamento(s))');
+      .toContain('Total do filtro (22 lançamentos)');
     expect(window._finSummary.kpis.total).toBe(11380);
     expect(window._finSummary.kpis.aPagar).toBe(10080);
   });
@@ -101,16 +101,16 @@ describe('financeiro — dropdown por funcionário', () => {
     montar();
     expect(personRows()).toHaveLength(8);
     expect(personRow('Valdenir').textContent).toContain('Ajudante');
-    expect(personRow('Valdenir').textContent).toContain('9 lançamento(s)');
-    expect(personRow('Valdenir').textContent).toContain('8 diária(s)');
+    expect(personRow('Valdenir').textContent).toContain('9 lançamentos');
+    expect(personRow('Valdenir').textContent).toContain('8 diárias');
     expect(personRow('Valdenir').textContent).toContain('Total R$ 560,00');
     expect(personRow('Valdenir').textContent).toContain('A pagar R$ 560,00');
     expect(personRow('Ribamar').textContent).toContain('Pedreiro');
     expect(personRow('Maria')).toBeTruthy();
     expect(personRow('Edmilson')).toBeTruthy();
     // Com vários funcionários, semanas não vêm misturadas na abertura.
-    expect(tbody().textContent).not.toContain('Semana 1');
-    expect(tbody().textContent).not.toContain('Semana 2');
+    expect(tbody().textContent).not.toContain('01–05/12');
+    expect(tbody().textContent).not.toContain('07–09/12');
   });
 
   it('expandir mostra semanas e adiantamento do funcionário, sem repetir o nome', () => {
@@ -119,8 +119,8 @@ describe('financeiro — dropdown por funcionário', () => {
     window.toggleFinPerson(indice);
 
     const texto = tbody().textContent;
-    expect(texto).toContain('Semana 1');
-    expect(texto).toContain('Semana 2');
+    expect(texto).toContain('01–05/12');
+    expect(texto).toContain('07–09/12');
     expect(texto).toContain('Adiantamento');
     expect(texto).not.toContain('Adiantamento — Valdenir');
     const filhas = [...document.querySelectorAll('#fin-tbody tr.fin-labor-row, #fin-tbody tr.fin-child-row')];
@@ -135,13 +135,13 @@ describe('financeiro — dropdown por funcionário', () => {
     const api = montar();
     api.finState.busca = 'ribamar';
     api.renderFinanceiro();
-    expect(tbody().textContent).toContain('Semana 2');
+    expect(tbody().textContent).toContain('07–12/12');
     expect(tbody().textContent).not.toContain('Valdenir');
 
     api.finState.busca = '';
     api.finState.status = 'a-pagar';
     api.renderFinanceiro();
-    expect(tbody().textContent).toContain('Semana 2');
+    expect(tbody().textContent).toContain('07–12/12');
 
     api.finState.status = '';
     api.renderFinanceiro();

@@ -107,7 +107,7 @@ describe('financeiro — adiantamento visível e separado no recorte', () => {
     expect(tbody).toContain('A compensar');
     expect(tbody).toContain('Compensado');
     expect(tbody).toContain('Quitado');
-    expect(tfoot).toContain('Total do filtro (6 lançamento(s))');
+    expect(tfoot).toContain('Total do filtro (6 lançamentos)');
     expect(tfoot).toContain(fmt(6157.5));
     expect(tfoot).toContain('Já adiantado, a compensar na próxima medição:');
     expect(tfoot).toContain(fmt(2100));
@@ -132,7 +132,7 @@ describe('financeiro — adiantamento visível e separado no recorte', () => {
     const { tbody, tfoot } = renderFinanceiro(baseDb(), { categoria: 'adiantamento' });
     expect(tbody).toContain('Adiantamentos');
     expect(tbody).not.toContain('Empreiteiros');
-    expect(tfoot).toContain('Total do filtro (3 lançamento(s))');
+    expect(tfoot).toContain('Total do filtro (3 lançamentos)');
     expect(tfoot).toContain(fmt(0));
     expect(tfoot).toContain(fmt(2100));
   });
