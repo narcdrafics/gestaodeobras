@@ -50,7 +50,7 @@ const { carregarEstadosAtivacao, vinculoVerificado } = require('./ativacao');
 const { obrasNoEscopo } = require('./obra-pendente');
 const { nomeObraDeRegistro, normCmd } = require('./comandos');
 const { formatarTextoTarefa } = require('./texto-tarefa');
-const { removerObraDaDescricao } = require('./obra-texto');
+const { removerObraDaDescricao, chaveDescricaoTarefa } = require('./obra-texto');
 
 const LIMITE_LEMBRETE = 15;
 const DIAS_SEM_PRAZO_LEMBRETE = 3;
@@ -200,8 +200,10 @@ function selecionarAtrasadas(tarefas, obras, user, hoje) {
 function itensNumerados(tarefas, limite = LIMITE_LEMBRETE) {
   return tarefas.slice(0, limite).map((t, i) => ({
     n: i + 1,
+    id: String(t.id || t._id || ''),
     cod: String(t.cod || ''),
     obra: String(t.obra || ''),
+    obraNome: String(t.obraNome || ''),
     desc: String(t.desc || t.titulo || '').trim()
   }));
 }
@@ -402,19 +404,47 @@ async function concluirPorNumeros({
     (gate && gate.ok ? autorizados : bloqueados).push(alvo);
   }
 
-  const encerradas = [];
-  const jaConcluidas = [];
-  const naoAchadas = [];
+  let encerradas = [];
+  let jaConcluidas = [];
+  let naoAchadas = [];
   if (autorizados.length > 0) {
     const ref = db.ref(`tenants/${tenantId}/tarefas`);
     await ref.transaction((current) => {
+      // A função pode rodar mais de uma vez (valor local velho, depois
+      // o do servidor): os resultados são da última chamada, sem
+      // duplicar encerradas/não achadas.
+      encerradas = [];
+      jaConcluidas = [];
+      naoAchadas = [];
       const tarefas = listaDe(current);
       for (const alvo of autorizados) {
-        const idx = tarefas.findIndex(t => t && (
-          (alvo.cod && String(t.cod || '') === alvo.cod) ||
-          (!alvo.cod && String(t.desc || t.titulo || '').trim() === alvo.desc &&
-            String(t.obra || '') === String(alvo.obra || ''))
-        ));
+        // Identidade: ID, código único, ou descrição normalizada na
+        // mesma obra (sem pontuação de borda/acento/caixa/sufixo de
+        // obra) — o mesmo casamento da foto, sem título exato frágil.
+        const daObra = tarefas.filter(t => t &&
+          String(t.obra || '') === String(alvo.obra || ''));
+        let achada = null;
+        if (alvo.id) {
+          const porId = daObra.filter(t => String(t.id || t._id || '') === String(alvo.id));
+          if (porId.length === 1) achada = porId[0];
+        }
+        if (!achada && alvo.cod) {
+          const porCodigo = daObra.filter(t => String(t.cod || '') === alvo.cod);
+          if (porCodigo.length === 1) achada = porCodigo[0];
+          else if (porCodigo.length > 1) {
+            const chave = chaveDescricaoTarefa(alvo.desc, alvo.obraNome);
+            const porDesc = porCodigo.filter(t =>
+              chaveDescricaoTarefa(t.desc || t.titulo, alvo.obraNome) === chave);
+            if (porDesc.length === 1) achada = porDesc[0];
+          }
+        }
+        if (!achada && !alvo.cod) {
+          const chave = chaveDescricaoTarefa(alvo.desc, alvo.obraNome);
+          const porDesc = chave ? daObra.filter(t =>
+            chaveDescricaoTarefa(t.desc || t.titulo, alvo.obraNome) === chave) : [];
+          if (porDesc.length === 1) achada = porDesc[0];
+        }
+        const idx = achada ? tarefas.indexOf(achada) : -1;
         if (idx === -1) { naoAchadas.push(alvo); continue; }
         if (normCmd(tarefas[idx].status) === 'concluida') { jaConcluidas.push(alvo); continue; }
         tarefas[idx] = {
