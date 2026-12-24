@@ -328,7 +328,7 @@ async function confirmarMovimentacao() {
         `${tipoAprovacao} de ${movimentacao.qtd} — ${item.mat}`
       );
       if (desviado) {
-        fecharModalMovimentacaoSalvo();
+        if (desviado === true) fecharModalMovimentacaoSalvo();
         setBotaoCarregando(false);
         return;
       }

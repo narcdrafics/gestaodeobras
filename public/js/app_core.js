@@ -3926,7 +3926,7 @@ async function confirmarEntrada() {
         obs: obs ? `${motivo} — ${obs}` : motivo
       }
     }, `Entrada de ${qtd} — ${e?.mat || codMat}`);
-    if (desviado) { fecharModalSalvo('modal-entrada-estoque'); return; }
+    if (desviado) { if (desviado === true) fecharModalSalvo('modal-entrada-estoque'); return; }
   }
 
   if (e) e.entrada = (parseFloat(e.entrada) || 0) + qtd;
@@ -6413,13 +6413,37 @@ function medicaoPendenteAlertaHtml(obra, empreiteiro) {
 
 // Correção de medição (regra do Tony, 22/12/2026): encarregado/engenheiro
 // submete, admin decide. A medição original não muda até a aprovação.
-function medicaoCorrecoesPendentes(obra) {
+function medicaoSolicitacoesPendentes(obra) {
   const todas = (typeof DB !== 'undefined' && DB && DB.aprovacoes) || {};
-  return Object.values(todas).filter(ap => ap
-    && ap.tipo === 'medicao_correcao' && ap.status === 'pendente'
-    && (!obra || String((ap.payload && ap.payload.obra) || '') === String(obra)));
+  return Object.values(todas).filter(ap => {
+    if (!ap || ap.status !== 'pendente') return false;
+    if (ap.tipo !== 'medicao_correcao' && ap.tipo !== 'medicao_fechamento') return false;
+    const p = ap.payload || {};
+    const obraAp = p.obra || (p.item && p.item.obra) || '';
+    return !obra || String(obraAp) === String(obra);
+  });
+}
+window.medicaoSolicitacoesPendentes = medicaoSolicitacoesPendentes;
+
+function medicaoCorrecoesPendentes(obra) {
+  return medicaoSolicitacoesPendentes(obra)
+    .filter(ap => ap.tipo === 'medicao_correcao');
 }
 window.medicaoCorrecoesPendentes = medicaoCorrecoesPendentes;
+
+/** Selo pendente do serviço: casa por índice da medição ou pela chave do serviço. */
+function medicaoPendenteDoServico(pendentes, servicoKey, obra) {
+  return (pendentes || []).some(ap => {
+    const p = (ap && ap.payload) || {};
+    const alvo = p.item || p.depois || p.antes
+      || (p.indice != null && DB.medicao ? DB.medicao[p.indice] : null);
+    if (!alvo) return false;
+    const chave = window.medicaoServiceKey
+      ? window.medicaoServiceKey({ obra, ...alvo }) : '';
+    return chave && String(chave) === String(servicoKey);
+  });
+}
+window.medicaoPendenteDoServico = medicaoPendenteDoServico;
 
 function medicaoPapelSessao() {
   try {
@@ -6444,10 +6468,10 @@ function renderMedicao() {
   const obra = obraSel?.value || '';
   const bannerCorrecoes = document.getElementById('med-correcoes-pendentes');
   if (bannerCorrecoes) {
-    const pendentes = medicaoCorrecoesPendentes(obra);
+    const pendentes = medicaoSolicitacoesPendentes(obra);
     bannerCorrecoes.style.display = pendentes.length ? '' : 'none';
     bannerCorrecoes.textContent = pendentes.length
-      ? `✏️ ${pendentes.length} correção(ões) de medição aguardando decisão do administrador — toque para abrir Aprovações`
+      ? `⏳ ${pendentes.length} solicitação(ões) de medição aguardando aprovação do administrador — toque para abrir Aprovações`
       : '';
   }
   const dataInicio = document.getElementById('med-filter-ini')?.value || '';
@@ -6547,6 +6571,11 @@ function renderMedicao() {
       const over = pct != null && pct > 100;
       const pctEx = pct == null ? null : (window.medicaoPctExibicao ? window.medicaoPctExibicao(pct) : { texto: `${Math.min(100, Math.max(0, pct)).toFixed(1)}%`, over: pct > 100 });
       const acoes = `${s.temOrcamento ? `<button class="btn btn-primary btn-sm" data-key="${medicaoEsc(s.key)}" onclick="openNovaMedicaoServico(this.dataset.key)">Medir</button> ` : ''}<button class="btn btn-secondary btn-sm" data-key="${medicaoEsc(s.key)}" onclick="openMedicaoHistorico(this.dataset.key)">Histórico</button>`;
+      const aguardandoAprovacao = medicaoPendenteDoServico(
+        medicaoSolicitacoesPendentes(obra), s.key, obra);
+      const seloAguardando = aguardandoAprovacao
+        ? '<br><span class="badge badge-orange" title="Alteração enviada, aguardando decisão do administrador">Aguardando aprovação</span>'
+        : '';
       const tagRevisar = medicoes.some(m => m.serviceIdReview)
         ? ' <span class="med-tag" title="Há medições ligadas a este serviço por aproximação (mesmo nome em mais de uma frente). Abra o Histórico para confirmar.">vínculo a revisar</span>'
         : '';
@@ -6564,7 +6593,7 @@ function renderMedicao() {
         return `<tr class="med-row" data-key="${medicaoEsc(s.key)}" title="Clique para adicionar medição neste serviço" onclick="medicaoServicoClick(event, this.dataset.key)">
           <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span>${alertaPendente ? `<br>${alertaPendente}` : ''}</td>
           <td class="num" data-label="Valor medido">${fmt(aprovacao ? valorFiltrado : s.valorAcum)}${quebraHtml}</td>
-          <td class="num" data-label="Aprovado">${fmt(aprovado)}${aprov === 'Aprovada parcial' ? `<br><span class="badge badge-orange">Aprovada parcial</span>${aprovDetalheHtml}` : ''}</td>
+          <td class="num" data-label="Aprovado">${fmt(aprovado)}${aprov === 'Aprovada parcial' ? `<br><span class="badge badge-orange">Aprovada parcial</span>${aprovDetalheHtml}` : ''}${seloAguardando}</td>
           <td class="num" data-label="Pago">${fmt(pago)}</td>
           <td class="num" data-label="A pagar">${fmt(aPagar)}</td>
           <td data-label="Pagamento"><span class="med-tag">${pgtoTxt}</span> <span class="med-muted">(somente leitura)</span></td>
@@ -6579,7 +6608,7 @@ function renderMedicao() {
         <td class="num" data-label="Previsto">${s.qprev || 0}</td>
         <td class="num ${s.saldo < 0 ? 'med-negative' : ''}" data-label="Acumulado">${s.qacum || 0}</td>
         <td data-label="% executado"><div class="med-progress"><div class="med-progress-bar${over ? ' is-over' : ''}"><i style="width:${fill}%"></i></div><span>${pctEx == null ? 'sem orçamento' : pctEx.texto}${pctEx && pctEx.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : ''}</span></div></td>
-        <td data-label="Aprovação">${aprov === '—' ? '—' : `<span class="badge ${aprovClass}">${aprov}</span>${aprovDetalheHtml}`}</td>
+        <td data-label="Aprovação">${aprov === '—' ? '—' : `<span class="badge ${aprovClass}">${aprov}</span>${aprovDetalheHtml}`}${seloAguardando}</td>
         <td data-label="Ações">${acoes}</td>
       </tr>`;
     }).join('')
@@ -6674,7 +6703,7 @@ function openMedicaoHistorico(key) {
         <tbody>${lista.length ? lista.map(m => {
     const photos = Array.isArray(m.photos) ? m.photos.filter(Boolean) : (m.photoUrl ? [m.photoUrl] : []);
     const aprovMed = window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada';
-    const correcaoPendente = medicaoCorrecoesPendentes(obra)
+    const correcaoPendente = medicaoSolicitacoesPendentes(obra)
       .some(ap => Number(ap.payload && ap.payload.indice) === m._idx);
     return `<tr>
             <td data-label="Data">${medicaoEsc(fmtDate(m.semana || m.data))}${m.serviceIdReview ? '<br><span class="med-tag" title="Ligada a este serviço por aproximação">vínculo a revisar</span>' : ''}</td>
@@ -6682,7 +6711,7 @@ function openMedicaoHistorico(key) {
             <td class="num" data-label="Acum.">${m.qacum || ((parseFloat(m.qant) || 0) + (parseFloat(m.qreal) || 0))}</td>
             <td class="num" data-label="Valor">${fmt(m.vtotal || 0)}${medicaoQuebraHtml(medicaoQuebraCompensacao([m], compMap))}</td>
             <td data-label="Equipe">${medicaoEsc(m.equipe || '—')}</td>
-            <td data-label="Aprovação">${(() => { const ex = aprovMed === 'Aprovada' && servico && servico.aprovacaoExibicao ? servico.aprovacaoExibicao : { rotulo: aprovMed, detalhe: '' }; return medicaoEsc(ex.rotulo) + (ex.detalhe ? `<br><span class="med-muted">${medicaoEsc(ex.detalhe)}</span>` : ''); })()}${correcaoPendente ? '<br><span class="med-tag" title="Correção submetida, aguardando decisão do administrador">correção pendente</span>' : ''}</td>
+            <td data-label="Aprovação">${(() => { const ex = aprovMed === 'Aprovada' && servico && servico.aprovacaoExibicao ? servico.aprovacaoExibicao : { rotulo: aprovMed, detalhe: '' }; return medicaoEsc(ex.rotulo) + (ex.detalhe ? `<br><span class="med-muted">${medicaoEsc(ex.detalhe)}</span>` : ''); })()}${correcaoPendente ? '<br><span class="med-tag" title="Alteração submetida, aguardando decisão do administrador">Aguardando aprovação</span>' : ''}</td>
             <td data-label="Pagamento">${medicaoEsc(medicaoPgtoExibicao(m, compMap.get(m._idx)))}</td>
             <td data-label="Evidências">${photos.length
         ? `<div class="med-history-photos">
@@ -9375,7 +9404,7 @@ async function saveTrabalhador() {
     }
     const desviado = await window.desviarParaAprovacao('trabalhador_add', { trabalhador: data },
       `Incluir trabalhador ${data.nome || cod} (${cod})`);
-    if (desviado) { fecharModalSalvo('modal-trabalhador'); return; }
+    if (desviado) { if (desviado === true) fecharModalSalvo('modal-trabalhador'); return; }
   }
 
   if (editIdx >= 0 && DB.trabalhadores[editIdx]) {
@@ -10571,7 +10600,7 @@ async function saveCompra() {
     const desviado = await window.desviarParaAprovacao('compra_criacao', {
       compra: { ...publicas, id: data.num || undefined }
     }, `Compra ${data.mat} (${data.qtd} ${data.unid || ''})`);
-    if (desviado) { fecharModalSalvo('modal-compra'); return; }
+    if (desviado) { if (desviado === true) fecharModalSalvo('modal-compra'); return; }
   }
 
   // Admin/comprador: registro público sem dados comerciais; os campos
@@ -10754,7 +10783,7 @@ async function saveFinanceiro() {
         ...(editIdx >= 0 ? { indice: editIdx } : {})
       }, `${data.desc || 'Lançamento'} — ${data.obra}`);
     }
-    if (desviado) { fecharModalSalvo('modal-financeiro'); return; }
+    if (desviado) { if (desviado === true) fecharModalSalvo('modal-financeiro'); return; }
   }
 
   if (editIdx >= 0) {
@@ -10887,7 +10916,7 @@ async function saveOrcamento() {
       ...(editIdx >= 0 ? { indice: editIdx } : { criar: true }),
       item: data
     }, `Orçamento — ${data.desc || data.id || ''} (${data.obra})`);
-    if (desviado) { fecharModalSalvo('modal-orcamento'); return; }
+    if (desviado) { if (desviado === true) fecharModalSalvo('modal-orcamento'); return; }
   }
 
   if (editIdx >= 0) {
@@ -11074,9 +11103,11 @@ async function saveMedicao() {
     return;
   }
 
-  // Medição com valor só entra no DB após aprovação. Fotos base64 ficam de fora
-  // da solicitação (o envio para o Storage é feito pelo fluxo normal da página).
-  if (typeof window.desviarParaAprovacao === 'function' && (Number(data.vtotal) > 0 || Number(data.vunit) > 0)) {
+  // Medição de não-admin só entra no DB após aprovação — inclusive com
+  // valor zerado (antes caía na gravação direta e sumia em silêncio).
+  // Fotos base64 ficam de fora da solicitação (o envio para o Storage é
+  // feito pelo fluxo normal da página).
+  if (typeof window.desviarParaAprovacao === 'function') {
     const fotos = (data.photos || []).filter(u => !String(u).startsWith('data:'));
     const item = {
       ...data,
@@ -11088,8 +11119,11 @@ async function saveMedicao() {
       item
     }, `Medição — ${data.servico || data.obra} (${data.semana})`);
     if (desviado) {
-      fecharModalSalvo('modal-medicao');
-      window._medicaoPhotos = [];
+      if (desviado === true) {
+        fecharModalSalvo('modal-medicao');
+        window._medicaoPhotos = [];
+        if (typeof renderMedicao === 'function') renderMedicao();
+      }
       return;
     }
   }
@@ -11508,7 +11542,7 @@ function filterTable(tbodyId, query, cols) {
 }
 
 // ==================== TOAST ====================
-function toast(msg, type = 'success') {
+function toast(msg, type = 'success', duracao = 3000) {
   let c = document.getElementById('toast-container');
   if (!c) {
     c = document.createElement('div');
@@ -11520,7 +11554,7 @@ function toast(msg, type = 'success') {
   el.className = `toast ${type}`;
   el.innerHTML = `${type === 'success' ? '<span class="material-symbols-outlined md-18">check_circle</span>' : '<span class="material-symbols-outlined md-18">error</span>'} ${msg}`;
   c.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+  setTimeout(() => el.remove(), duracao);
 }
 
 // ==================== INIT ====================

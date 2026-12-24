@@ -40,6 +40,7 @@
   let notificacoesUid = null;
   let tenantAtual = null;
   let filtroStatus = 'pendente';
+  let primeiraLeituraAprovacoes = true;
   let filtroTipo = '';
   // Papel efetivo = união de claim do token + perfil no RTDB (a mesma regra do
   // servidor). Uma claim desatualizada não pode rebaixar um admin cujo perfil
@@ -251,10 +252,19 @@
       tenantAtual = tid;
       aprovacoesRef = firebase.database().ref(`tenants/${tid}/aprovacoes`);
       aprovacoesRef.on('value', (snap) => {
+        const anterior = cache;
         cache = snap.val() || {};
         try { if (typeof DB !== 'undefined' && DB) DB.aprovacoes = cache; } catch (e) { }
+        if (!primeiraLeituraAprovacoes) avisarResultadoSolicitacoes(anterior, cache);
+        primeiraLeituraAprovacoes = false;
         renderAprovacoes();
         atualizarBadgeAprovacoes();
+        // Selo "Aguardando aprovação" da medição acompanha o cache ao vivo:
+        // decidiu, o selo some sem precisar recarregar a página.
+        if (typeof renderMedicao === 'function'
+          && document.getElementById('page-medicao')?.classList.contains('active')) {
+          renderMedicao();
+        }
       }, (erro) => console.warn('[aprovacoes] erro ao ouvir solicitações:', erro && erro.code));
     }
 
@@ -275,36 +285,96 @@
   window.addEventListener('firebaseSync', () => iniciarAprovacoes());
 
   // ==================== AÇÕES DO SOLICITANTE ====================
+  // Feedback de quem submete (pedido do Tony, 24/12/2026): confirmação
+  // imediata e específica, estado pendente visível e resultado na tela.
+  // Antes só o sino/painel do admin mostravam; quem enviava não sabia se foi.
+  function avisarSolicitante(mensagem, tipo) {
+    if (typeof toast === 'function') toast(mensagem, tipo || 'success', 6000);
+    else if (typeof window !== 'undefined' && typeof window.alert === 'function') window.alert(mensagem);
+  }
+
+  function atualizarCacheLocal(registro) {
+    if (!registro || !registro.id) return;
+    cache = { ...cache, [registro.id]: registro };
+    try { if (typeof DB !== 'undefined' && DB) DB.aprovacoes = cache; } catch (e) { }
+    try { renderAprovacoes(); } catch (e) { }
+    try { atualizarBadgeAprovacoes(); } catch (e) { }
+    try { if (typeof renderMedicao === 'function') renderMedicao(); } catch (e) { }
+  }
+
+  /**
+   * Identidade do alvo para travar duplicidade enquanto houver pendente:
+   * a mesma alteração não entra duas vezes, mesmo depois dos 60s do
+   * duplo clique e mesmo vindo de outro solicitante (conflito de decisão).
+   */
+  function chaveAlvoSolicitacao(tipo, payload) {
+    const p = payload || {};
+    if ((tipo === 'medicao_correcao' || tipo === 'medicao_fechamento') && p.indice != null) {
+      return `medicao:${p.obra || (p.item && p.item.obra) || ''}:${p.indice}`;
+    }
+    if (tipo === 'medicao_fechamento' && p.criar && p.item) {
+      const servico = p.item.serviceId || p.item.orcKey || p.item.servico || '';
+      return `medicao-nova:${p.item.obra || ''}:${servico}:${p.item.semana || ''}`;
+    }
+    if ((tipo === 'financeiro_lancamento' || tipo === 'financeiro_status') && p.indice != null) {
+      return `financeiro:${p.indice}`;
+    }
+    if (tipo === 'orcamento_fechamento' && p.indice != null) return `orcamento:${p.indice}`;
+    if (tipo === 'orcamento_fechamento' && p.criar && p.item && p.item.id) {
+      return `orcamento-novo:${p.item.id}`;
+    }
+    if (tipo === 'trabalhador_remove' && p.cod) return `trabalhador-remove:${p.cod}`;
+    if (tipo === 'trabalhador_add' && p.trabalhador) {
+      const chave = p.trabalhador.cod || p.trabalhador.cpf || '';
+      if (chave) return `trabalhador-add:${chave}`;
+    }
+    if (tipo === 'compra_criacao' && p.compra && (p.compra.id || p.compra.num)) {
+      return `compra:${p.compra.id || p.compra.num}`;
+    }
+    return '';
+  }
+
+  function solicitacaoPendenteDuplicada(tipo, payload, descricaoFinal, userId) {
+    const chave = chaveAlvoSolicitacao(tipo, payload);
+    return Object.values(cache).find(ap => {
+      if (!ap || ap.status !== 'pendente') return false;
+      if (chave && chaveAlvoSolicitacao(ap.tipo, ap.payload || {}) === chave) return true;
+      // Sem alvo identificável (estoque, lançamento novo): mesma operação
+      // idêntica do mesmo solicitante ainda pendente é duplicidade.
+      return ap.solicitadoPor === userId && ap.tipo === tipo
+        && ap.descricao === descricaoFinal
+        && JSON.stringify(ap.payload || {}) === JSON.stringify(payload || {});
+    }) || null;
+  }
+
   async function solicitarAprovacao(tipo, payload, descricao, alvo) {
     const tid = tenantId();
     const userId = uid();
     if (!tid || !userId) {
-      if (typeof toast === 'function') toast('Sessão inválida para solicitar aprovação.', 'error');
+      avisarSolicitante('Não foi possível enviar: sessão inválida. Entre novamente e tente outra vez.', 'error');
       return null;
     }
     if (!TIPOS[tipo]) {
-      if (typeof toast === 'function') toast('Tipo de solicitação inválido.', 'error');
+      avisarSolicitante('Não foi possível enviar: tipo de solicitação inválido.', 'error');
       return null;
     }
     // Não deixa o cliente solicitar uma mudança em obra fora do seu escopo.
     if (!aprovacaoNoEscopo({ payload: payload || {}, obra: (payload && payload.obra) || '' })) {
-      if (typeof toast === 'function') toast('Esta operação não pertence às suas obras.', 'error');
+      avisarSolicitante('Não foi possível enviar: esta operação não pertence às suas obras.', 'error');
       return null;
     }
     const agora = Date.now();
-
-    // Evita duplo clique/reenvio: mesma solicitação pendente nos últimos 60s.
     const descricaoFinal = descricao || labelTipo(tipo);
     const payloadFinal = payload || {};
-    const recente = Object.values(cache).find(ap =>
-      ap && ap.status === 'pendente' && ap.solicitadoPor === userId &&
-      ap.tipo === tipo && ap.descricao === descricaoFinal &&
-      agora - Number(ap.solicitadoEm || 0) < 60 * 1000 &&
-      JSON.stringify(ap.payload || {}) === JSON.stringify(payloadFinal)
-    );
-    if (recente) {
-      if (typeof toast === 'function') toast('Solicitação já enviada. Aguarde a decisão.', 'warning');
-      return recente.id || null;
+
+    const duplicada = solicitacaoPendenteDuplicada(tipo, payloadFinal, descricaoFinal, userId);
+    if (duplicada) {
+      atualizarCacheLocal(duplicada);
+      avisarSolicitante(
+        `Já existe uma solicitação aguardando aprovação: ${duplicada.descricao || labelTipo(duplicada.tipo)}. Não foi enviada de novo.`,
+        'warning'
+      );
+      return duplicada.id || null;
     }
 
     const ref = firebase.database().ref(`tenants/${tid}/aprovacoes`).push();
@@ -326,25 +396,65 @@
     };
     try {
       await ref.set(registro);
-      if (typeof toast === 'function') toast('Solicitação enviada para aprovação!', 'success');
+      // Estado pendente visível na hora, sem esperar o listener voltar.
+      atualizarCacheLocal(registro);
+      avisarSolicitante(
+        `Solicitação enviada para aprovação do administrador: ${descricaoFinal}. Aguardando aprovação.`,
+        'success'
+      );
       return ref.key;
     } catch (e) {
       console.error('[aprovacoes] erro ao solicitar:', e);
-      if (typeof toast === 'function') toast('Não foi possível enviar a solicitação.', 'error');
+      avisarSolicitante(
+        'Não foi possível enviar a solicitação. Nada foi gravado — confira a conexão e tente novamente.',
+        'error'
+      );
       return null;
     }
   }
   window.solicitarAprovacao = solicitarAprovacao;
 
-  /** Atalho usado pelos save* do app: retorna true quando o desvio foi feito. */
+  /**
+   * Atalho usado pelos save* do app. Retorna:
+   * - false: não requer aprovação, o chamador grava direto;
+   * - true: solicitação enviada (ou já pendente), chamador fecha o modal;
+   * - 'erro': requeria aprovação e o envio falhou — chamador NÃO grava
+   *   direto nem fecha o modal (antes o false da falha caía na gravação
+   *   direta, furando a segregação em silêncio).
+   */
   async function desviarParaAprovacao(tipo, payload, descricao, alvo) {
     const catalogo = window.PERMISSOES_ROLES;
     const modulo = catalogo && catalogo.MODULO_POR_TIPO_APROVACAO[tipo];
     if (!requerAprovacao(modulo)) return false;
     const id = await solicitarAprovacao(tipo, payload, descricao, alvo);
-    return !!id;
+    return id ? true : 'erro';
   }
   window.desviarParaAprovacao = desviarParaAprovacao;
+
+  /** Resultado visível para quem enviou quando o admin decide. */
+  function avisarResultadoSolicitacoes(anterior, atual) {
+    const userId = uid();
+    if (!userId) return;
+    Object.entries(atual || {}).forEach(([id, ap]) => {
+      const antes = (anterior || {})[id];
+      if (!ap || !antes || antes.status !== 'pendente') return;
+      if (ap.solicitadoPor !== userId || ap.status === 'pendente') return;
+      const desc = descricao(ap);
+      if (ap.status === 'aprovado') {
+        avisarSolicitante(`Solicitação aprovada: ${desc}.`, 'success');
+      } else if (ap.status === 'rejeitado') {
+        avisarSolicitante(
+          `Solicitação recusada: ${desc}.${ap.motivo ? ' Motivo: ' + ap.motivo : ''}`,
+          'error'
+        );
+      } else if (ap.status === 'expirado') {
+        avisarSolicitante(`Solicitação expirada sem decisão: ${desc}.`, 'warning');
+      } else if (ap.status === 'erro') {
+        avisarSolicitante(`Solicitação aprovada, mas falhou ao aplicar: ${desc}. Avise o administrador.`, 'error');
+      }
+    });
+  }
+  window.avisarResultadoSolicitacoes = avisarResultadoSolicitacoes;
 
   // ==================== DECISÃO ====================
   async function decidirAprovacao(id, decisao) {
@@ -720,7 +830,9 @@
           : `<button class="btn btn-secondary btn-sm" onclick="abrirAprovacao('${esc(ap._id)}')">Ver</button>`;
         return `<tr>
           <td data-label="Tipo">${esc(labelTipo(ap.tipo))}</td>
-          <td data-label="Descrição">${esc(descricao(ap))}</td>
+          <td data-label="Descrição">${esc(descricao(ap))}${ap.solicitadoPor === uid()
+            ? `<br><span class="badge ${ap.status === 'pendente' ? 'badge-orange' : 'badge-blue'}">${ap.status === 'pendente' ? 'Sua solicitação · Aguardando aprovação' : 'Sua solicitação'}</span>`
+            : ''}</td>
           <td data-label="Solicitante">${esc(nomeSolicitante(ap))}</td>
           <td data-label="Solicitado em">${ap.solicitadoEm ? esc(new Date(ap.solicitadoEm).toLocaleDateString('pt-BR')) : '—'}</td>
           <td data-label="Prazo">${prazo}</td>
@@ -764,13 +876,13 @@
   }
 
   function atualizarBadgeAprovacoes() {
-    const role = papel();
-    if (!ehAdmin() && role !== 'engenheiro') return;
     const el = garantirBadge('aprovacoes-badge', 'approval', 'Solicitações pendentes', () => {
       if (typeof showPage === 'function') showPage('aprovacoes');
     });
     if (!el) return;
-    const pendentes = Object.values(cache).filter(ap => ap && aprovacaoNoEscopo(ap) && ap.status === 'pendente' && podeDecidir(ap));
+    // Quem decide vê a fila; quem enviou vê as próprias aguardando decisão.
+    const pendentes = Object.values(cache).filter(ap => ap && aprovacaoNoEscopo(ap)
+      && ap.status === 'pendente' && (podeDecidir(ap) || ap.solicitadoPor === uid()));
     const contador = el.querySelector('.badge-count');
     if (contador) contador.textContent = String(pendentes.length);
     el.style.display = pendentes.length ? 'inline-flex' : 'none';
