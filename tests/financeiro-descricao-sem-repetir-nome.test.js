@@ -89,33 +89,33 @@ const celulasDescricao = () => [...document.querySelectorAll('#fin-tbody td[data
 const celulaCom = (trecho) => celulasDescricao().find(td => td.innerHTML.includes(trecho));
 
 describe('financeiro — descricao sem repetir o beneficiario', () => {
-  it('grupo de diarias: desktop "Semana 3 · 1 diaria(s)", nome so no Beneficiario; mobile mantem o nome', () => {
+  it('grupo de diarias dentro do funcionario: semana sem repetir o nome', () => {
     montar(baseDb());
     const linha = document.querySelector('#fin-tbody tr.fin-labor-row');
     expect(linha).toBeTruthy();
     const desktop = visivelDesktop(linha.outerHTML);
     expect(desktop).toContain('Semana 3');
     expect(desktop).toContain('· 1 diária(s)');
-    // Nome uma vez na linha desktop: a coluna Beneficiario.
-    expect(desktop.split('Valdenir').length - 1).toBe(1);
-    expect(desktop).toContain('data-label="Beneficiário">Valdenir</td>');
+    // Nome fica no dropdown do funcionário, não na linha da semana.
+    expect(desktop.split('Valdenir').length - 1).toBe(0);
+    expect(desktop).toContain('data-label="Beneficiário">—</td>');
     const mobile = visivelMobile(linha.outerHTML);
-    expect(mobile).toContain('<span class="fin-desc-mobile">Valdenir</span>');
-    expect(mobile).toContain('· Semana 3');
+    expect(mobile).not.toContain('Valdenir');
+    expect(mobile).toContain('Semana 3');
     expect(mobile).toContain('· 1 diária(s)');
   });
 
-  it('diaria expandida (desc == nome): desktop mostra a funcao, mobile o nome', () => {
+  it('diaria expandida (desc == nome): mostra a funcao, sem repetir o nome', () => {
     const api = montar(baseDb());
-    api.finState.expanded.add('labor:Valdenir|Semana 3');
+    const labor = window._finUnits.find(u => u.kind === 'labor');
+    api.finState.expanded.add(labor.key);
     api.renderFinanceiro();
     const filha = document.querySelector('#fin-tbody tr.fin-child-row');
     expect(filha).toBeTruthy();
     const desktop = visivelDesktop(filha.outerHTML);
-    expect(desktop).toContain('<span class="fin-desc-desktop">Pedreiro</span>');
-    expect(desktop.split('Valdenir').length - 1).toBe(1);
-    expect(visivelMobile(filha.outerHTML))
-      .toContain('<span class="fin-desc-mobile">Valdenir</span>');
+    expect(desktop).toContain('<b>Pedreiro</b>');
+    expect(desktop.split('Valdenir').length - 1).toBe(0);
+    expect(visivelMobile(filha.outerHTML)).not.toContain('Valdenir');
   });
 
   it('almoco (desc == nome): desktop mostra a qtd, mobile o nome', () => {
@@ -126,21 +126,19 @@ describe('financeiro — descricao sem repetir o beneficiario', () => {
     expect(visivelDesktop(celula.outerHTML)).not.toContain('Restaurante Sabor');
   });
 
-  it('medicao, adiantamento e CLT com nome abrindo a descricao cortam so no desktop', () => {
+  it('medicao, adiantamento e CLT dentro da pessoa nao repetem o nome', () => {
     montar(baseDb());
-    const medicao = celulaCom('Edmilson · Estrutura');
-    expect(medicao.innerHTML).toContain('<span class="fin-desc-desktop">Estrutura</span>');
-    expect(medicao.innerHTML).toContain('<span class="fin-desc-mobile">Edmilson · Estrutura</span>');
+    const medicao = celulaCom('Estrutura');
+    expect(medicao.innerHTML).toContain('<b>Estrutura</b>');
+    expect(medicao.innerHTML).not.toContain('Edmilson');
 
     const adiantamento = celulaCom('adiantamento estrutura');
-    expect(adiantamento.innerHTML)
-      .toContain('<span class="fin-desc-desktop">adiantamento estrutura</span>');
-    expect(adiantamento.innerHTML)
-      .toContain('<span class="fin-desc-mobile">Edmilson · adiantamento estrutura</span>');
+    expect(adiantamento.innerHTML).toContain('<b>adiantamento estrutura</b>');
+    expect(adiantamento.innerHTML).not.toContain('Edmilson');
 
     const cltManual = celulaCom('Salário dezembro');
-    expect(cltManual.innerHTML).toContain('<span class="fin-desc-desktop">Salário dezembro</span>');
-    expect(cltManual.innerHTML).toContain('<span class="fin-desc-mobile">Maria · Salário dezembro</span>');
+    expect(cltManual.innerHTML).toContain('<b>Salário dezembro</b>');
+    expect(cltManual.innerHTML).not.toContain('Maria');
   });
 
   it('CLT calculado ja nao repete (Fechamento CLT) e descricao sem prefixo fica intacta', () => {
