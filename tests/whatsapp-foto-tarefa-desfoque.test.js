@@ -133,7 +133,7 @@ describe('fase 2: foto anexada à tarefa citada', () => {
     expect(respostas[0]).toContain('Rostos borrados: 2');
   });
 
-  it('teto de 6 fotos: avisa sem baixar nem salvar', async () => {
+  it('teto de 6 fotos: avisa e pergunta outro destino, sem baixar nem salvar', async () => {
     const cheia = {
       ...TAREFA,
       photos: Array.from({ length: MAX_TAREFA_FOTOS }, (_, i) => `https://x/${i}.jpg`)
@@ -141,22 +141,24 @@ describe('fase 2: foto anexada à tarefa citada', () => {
     const db = fakeDb({ tarefas: [cheia] });
     const { args, respostas, salvas, chamadas } = deps(db);
     const r = await processarFotoObra(args);
-    expect(r).toMatchObject({ ok: false, motivo: 'tarefa_cheia' });
+    expect(r).toMatchObject({ ok: false, motivo: 'aguardando_destino' });
     expect(chamadas.baixar).toBe(0);
     expect(salvas).toHaveLength(0);
     expect(respostas[0]).toContain('limite');
+    expect(respostas[0]).toContain('Para onde ela vai');
   });
 
-  it('código inexistente: avisa e não cai na galeria da obra', async () => {
+  it('código inexistente: foto fica pendente e o bot pergunta o destino', async () => {
     const db = fakeDb({ tarefas: [{ ...TAREFA }] });
     const { args, respostas, salvas } = deps(db, {
       imagem: { id: 'm', legenda: 'TF999 reboco na Timbumba', mimeType: 'image/jpeg' }
     });
     const r = await processarFotoObra(args);
-    expect(r).toMatchObject({ ok: false, motivo: 'tarefa_nao_encontrada' });
+    expect(r).toMatchObject({ ok: false, motivo: 'aguardando_destino' });
     expect(db.pushed).toHaveLength(0);
     expect(salvas).toHaveLength(0);
-    expect(respostas[0]).toContain('não foi registrada em nenhum lugar');
+    expect(respostas[0]).toContain('Não encontrei a tarefa *TF999*');
+    expect(respostas[0]).toContain('Para onde ela vai');
   });
 
   it('tarefa fora do escopo do autor: não anexa nem vaza a obra', async () => {
@@ -184,15 +186,16 @@ describe('fase 2: foto anexada à tarefa citada', () => {
     expect(respostas[0]).toContain('Timbumba');
   });
 
-  it('dois códigos na legenda: ambíguo, não grava', async () => {
+  it('dois códigos na legenda: ambíguo, pergunta a obra/destino sem gravar', async () => {
     const db = fakeDb({ tarefas: [{ ...TAREFA }] });
-    const { args, salvas } = deps(db, {
+    const { args, respostas, salvas } = deps(db, {
       imagem: { id: 'm', legenda: 'TF001 TF002 reboco', mimeType: 'image/jpeg' }
     });
     const r = await processarFotoObra(args);
-    expect(r).toMatchObject({ ok: false, motivo: 'tarefa_ambigua' });
+    expect(r).toMatchObject({ ok: false, motivo: 'aguardando_obra' });
     expect(salvas).toHaveLength(0);
     expect(db.pushed).toHaveLength(0);
+    expect(respostas[0]).toContain('mais de uma tarefa');
   });
 });
 

@@ -99,4 +99,19 @@ function removerObraDaDescricao(descricao, nomeObra) {
   return limpo || texto;
 }
 
-module.exports = { identificarObraNoTexto, normTexto, removerObraDaDescricao };
+/**
+ * Chave de casamento de descrição de tarefa: sem acento/caixa, sem
+ * pontuação de borda (", mudar altura..." casa com "Mudar altura..."),
+ * sem o sufixo que só nomeia a obra ("... obra timbumba") e com
+ * separadores colapsados. É para RESOLVER a mesma tarefa entre lista e
+ * gravação, nunca para exibir.
+ */
+function chaveDescricaoTarefa(descricao, nomeObra) {
+  const semObra = nomeObra ? removerObraDaDescricao(descricao, nomeObra) : String(descricao == null ? '' : descricao);
+  return normTexto(semObra)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+module.exports = { identificarObraNoTexto, normTexto, removerObraDaDescricao, chaveDescricaoTarefa };
