@@ -5,7 +5,7 @@
   <div class="form-group"><label class="form-label">Obra *</label><select class="form-control" id="fn-obra" onchange="onFinObraChange()"></select></div>
   <div class="form-group"><label class="form-label">Etapa</label><input class="form-control" id="fn-etapa" list="fn-etapas-list" placeholder="Alvenaria"><datalist id="fn-etapas-list"></datalist></div>
   <div class="form-group"><label class="form-label">Tipo Custo</label>
-    <select class="form-control" id="fn-tipo" onchange="atualizarSaldoFinanceiroDiarista()"><option>Diarista</option><option>CLT</option><option>Empreiteiro</option><option>Material</option><option>Adiantamento</option><option>Desconto</option><option>Ajuste</option><option>Equipamento</option><option>Geral</option></select>
+    <select class="form-control" id="fn-tipo" onchange="this.dataset.editado='1'; atualizarSaldoFinanceiroDiarista()"><option>Diarista</option><option>CLT</option><option>Empreiteiro</option><option>Material</option><option>Adiantamento</option><option>Desconto</option><option>Ajuste</option><option>Equipamento</option><option>Geral</option></select>
   </div>
   <div class="form-group form-full"><label class="form-label" for="fn-desc">Descrição *</label><input class="form-control" id="fn-desc" required></div>
   <div class="form-group"><label class="form-label" for="fn-forn">Fornec./Benef.</label><input class="form-control" id="fn-forn"></div>
@@ -23,7 +23,7 @@
     <select class="form-control" id="fn-pgto"><option>PIX</option><option>Dinheiro</option><option>Boleto</option><option>Transferência</option><option>Cheque</option></select>
   </div>
   <div class="form-group"><label class="form-label">Status Pgto</label>
-    <select class="form-control" id="fn-status" onchange="toggleParcial('fn')"><option>Pendente</option><option>Pago</option><option>Parcial</option><option>Atrasado</option></select>
+    <select class="form-control" id="fn-status" onchange="this.dataset.editado='1'; toggleParcial('fn')"><option>Pendente</option><option>Pago</option><option>Parcial</option><option>Atrasado</option></select>
   </div>
   <div class="form-group" id="fn-parcial-grp" style="display:none"><label class="form-label">Vl. Pago (Parcial)</label><input type="text" inputmode="decimal" data-money="1" class="form-control" id="fn-valpago" oninput="this.dataset.editado='1'; calcParcial('fn')"></div>
   <div id="fn-parcial-msg" class="form-full form-parcial-msg" style="display:none"></div>
