@@ -6004,7 +6004,7 @@ function renderMedicao() {
   const descricao = document.getElementById('med-descricao');
   if (descricao) descricao.textContent = view === 'financeiro'
     ? 'Pagamento vem do Financeiro e aparece aqui somente em leitura.'
-    : 'Quantidades acumuladas consideram todo o histórico; a medição herda os dados do orçamento.';
+    : 'Clique na medição do serviço para editar ou adicionar as medições feitas. Medição nova nasce do orçamento.';
 
   if (!obra) {
     safeSetInner('med-kpis', '');
@@ -6075,7 +6075,7 @@ function renderMedicao() {
       const fill = pct == null ? 0 : Math.max(0, Math.min(100, pct));
       const over = pct != null && pct > 100;
       const pctEx = pct == null ? null : (window.medicaoPctExibicao ? window.medicaoPctExibicao(pct) : { texto: `${Math.min(100, Math.max(0, pct)).toFixed(1)}%`, over: pct > 100 });
-      const acoes = `<button class="btn btn-secondary btn-sm" data-key="${medicaoEsc(s.key)}" onclick="openMedicaoHistorico(this.dataset.key)">Histórico</button>`;
+      const acoes = `${s.temOrcamento ? `<button class="btn btn-primary btn-sm" data-key="${medicaoEsc(s.key)}" onclick="openNovaMedicaoServico(this.dataset.key)">Medir</button> ` : ''}<button class="btn btn-secondary btn-sm" data-key="${medicaoEsc(s.key)}" onclick="openMedicaoHistorico(this.dataset.key)">Histórico</button>`;
       const tagRevisar = medicoes.some(m => m.serviceIdReview)
         ? ' <span class="med-tag" title="Há medições ligadas a este serviço por aproximação (mesmo nome em mais de uma frente). Abra o Histórico para confirmar.">vínculo a revisar</span>'
         : '';
@@ -6090,7 +6090,7 @@ function renderMedicao() {
       const quebraHtml = medicaoQuebraHtml(medicaoQuebraCompensacao(listaQuebra, compMap));
 
       if (view === 'financeiro') {
-        return `<tr class="med-row">
+        return `<tr class="med-row" data-key="${medicaoEsc(s.key)}" title="Clique para adicionar medição neste serviço" onclick="medicaoServicoClick(event, this.dataset.key)">
           <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span>${alertaPendente ? `<br>${alertaPendente}` : ''}</td>
           <td class="num" data-label="Valor medido">${fmt(aprovacao ? valorFiltrado : s.valorAcum)}${quebraHtml}</td>
           <td class="num" data-label="Aprovado">${fmt(aprovado)}</td>
@@ -6101,7 +6101,7 @@ function renderMedicao() {
           <td data-label="Ações">${acoes}</td>
         </tr>`;
       }
-      return `<tr class="med-row">
+      return `<tr class="med-row" data-key="${medicaoEsc(s.key)}" title="Clique para adicionar medição neste serviço" onclick="medicaoServicoClick(event, this.dataset.key)">
         <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${s.temOrcamento ? '' : ' <span class="med-tag">sem orçamento</span>'}${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span></td>
         <td data-label="Subetapa / Equipe">${medicaoEsc(s.frente || '—')}<br><span class="med-muted">${medicaoEsc(s.empreiteiro || '—')}</span>${alertaPendente ? `<br>${alertaPendente}` : ''}</td>
         <td data-label="Unid.">${medicaoEsc(s.unid || '—')}</td>
@@ -6119,6 +6119,44 @@ function renderMedicao() {
   if (countEl) countEl.textContent = `${servicosVisiveis.length} serviço(s) · ${t.count} medição(ões) no período${nRevisar ? ` · ${nRevisar} com vínculo a revisar` : ''}`;
 }
 window.renderMedicao = renderMedicao;
+
+// Ajuste lógico (Tony, 23/12/2026): é válido o orçamento passar direto
+// para a medição zerada na lista. Não há botão de adicionar medição solta:
+// toda medição nasce de um serviço/orçamento. Clicar no item abre o modal
+// já nesse serviço para editar/adicionar as medições feitas (saveMedicao
+// exige quantidade > 0 e desvia encarregado/engenheiro para aprovação).
+async function openNovaMedicaoServico(key) {
+  const obra = document.getElementById('med-filter-obra')?.value || '';
+  const editIdxEl = document.getElementById('md-edit-idx');
+  if (editIdxEl) editIdxEl.value = '-1';
+  if (typeof openModal === 'function') await openModal('modal-medicao');
+  const obraEl = document.getElementById('md-obra');
+  if (obraEl && obra) obraEl.value = obra;
+  if (typeof populateMedicaoServicos === 'function') populateMedicaoServicos();
+  if (typeof populateMedicaoDatalists === 'function') populateMedicaoDatalists();
+  const sel = document.getElementById('md-orc-servico');
+  if (sel && key && [...sel.options].some(o => o.value === key)) sel.value = key;
+  if (typeof onMedicaoServicoChange === 'function') onMedicaoServicoChange();
+  const qreal = document.getElementById('md-qreal');
+  if (qreal && typeof qreal.focus === 'function') qreal.focus();
+}
+window.openNovaMedicaoServico = openNovaMedicaoServico;
+
+function medicaoServicoClick(event, key) {
+  // Cliques em botões/campos da linha têm ação própria (Medir/Histórico).
+  if (event && event.target && event.target.closest
+    && event.target.closest('button, a, input, select, textarea, label')) return;
+  const obra = document.getElementById('med-filter-obra')?.value || '';
+  const resumo = window.buildMedicaoResumo
+    ? window.buildMedicaoResumo(DB, obra)
+    : { servicos: [] };
+  const servico = (resumo.servicos || []).find(s => s.key === key);
+  // Serviço do orçamento: clicar adiciona a medição feita. Avulso sem
+  // orçamento não tem item para medir: abre o histórico para editar o que há.
+  if (servico && servico.temOrcamento) openNovaMedicaoServico(key);
+  else openMedicaoHistorico(key);
+}
+window.medicaoServicoClick = medicaoServicoClick;
 
 function openMedicaoHistorico(key) {
   const panel = document.getElementById('med-historico');
@@ -6149,7 +6187,7 @@ function openMedicaoHistorico(key) {
         <b>Histórico do serviço</b>
         <span>${medicaoEsc(servico?.etapa || '—')} · ${medicaoEsc(servico?.desc || 'Serviço')}</span>
       </div>
-      <button class="btn btn-secondary btn-sm" onclick="closeMedicaoHistorico()">Fechar</button>
+      <div>${servico && servico.temOrcamento ? `<button class="btn btn-primary btn-sm" data-key="${medicaoEsc(key)}" onclick="openNovaMedicaoServico(this.dataset.key)">Adicionar medição</button> ` : ''}<button class="btn btn-secondary btn-sm" onclick="closeMedicaoHistorico()">Fechar</button></div>
     </div>
     <div class="med-history-summary">
       <div><span>Previsto</span><b>${servico ? servico.qprev : 0} ${medicaoEsc(servico?.unid || '')}</b></div>
@@ -6405,7 +6443,7 @@ function populateMedicaoServicos() {
   const obra = document.getElementById('md-obra')?.value || '';
   const actual = sel.value;
   const linhas = medicaoBudgetLines(obra);
-  sel.innerHTML = '<option value="">— Serviço avulso (sem vínculo) —</option>' + linhas.map(o => {
+  sel.innerHTML = '<option value="">— Selecione o serviço do orçamento —</option>' + linhas.map(o => {
     const key = window.budgetServiceKey ? window.budgetServiceKey(o) : '';
     const sub = o.subEtapa || o.subetapa ? ` · ${o.subEtapa || o.subetapa}` : '';
     const equipe = o.empreiteiro || o.equipe ? ` · ${o.empreiteiro || o.equipe}` : '';
@@ -6493,7 +6531,7 @@ function onMedicaoServicoChange() {
     medicaoSetInfo('md-info-subetapa', '—');
     medicaoSetInfo('md-info-equipe', '—');
     medicaoSetInfo('md-info-unid', '—');
-    if (hint) hint.textContent = 'Serviço avulso: informe unidade e valor unitário apenas neste caso.';
+    if (hint) hint.textContent = 'Selecione o serviço do orçamento: medição nova nasce dele. Campos avulsos só aparecem editando medição antiga sem vínculo.';
   }
   updateMedicaoAnterior();
 }
@@ -10358,6 +10396,10 @@ async function saveMedicao() {
   if (!semana) { toast('Informe a data da medição.', 'error'); return; }
   if (!obra) { toast('Selecione a obra.', 'error'); return; }
   if (!serviceId && !avulso) { toast('Selecione o serviço medido.', 'error'); return; }
+  if (parseEditIdx(val('md-edit-idx')) < 0 && !serviceId) {
+    toast('Medição nova nasce de um serviço do orçamento. Selecione o serviço.', 'error');
+    return;
+  }
 
   const qreal = num('md-qreal');
   if (!(qreal > 0)) { toast('Informe a quantidade do dia.', 'error'); return; }

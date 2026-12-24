@@ -741,6 +741,10 @@ function efeitosMedicao(payload, estado, base, aprovacao, agora) {
   const medicao = comoArray(estado.medicao);
   const antes = criando ? null : { ...medicao[indice] };
   const item = { ...(antes || {}), ...(payload.item || {}) };
+  // Medição nova nasce de um serviço/orçamento (Tony, 23/12/2026): sem
+  // serviceId/orcKey não cria solta nem via aprovação. Editar medição
+  // antiga avulsa (indice existente) continua permitido.
+  if (criando && !item.serviceId && !item.orcKey) throw new Error('medicao_sem_servico');
   item.qreal = Number(item.qreal) || 0;
   item.vunit = Number(item.vunit) || 0;
   item.vtotal = item.qreal * item.vunit;

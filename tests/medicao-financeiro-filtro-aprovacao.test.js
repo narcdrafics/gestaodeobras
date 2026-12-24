@@ -48,7 +48,7 @@ function baseDB() {
 // Extrai as linhas da tabela (visão financeira) como { desc, valores[] } —
 // valores[] são os <td class="num"> na ordem: Valor medido, Aprovado, Pago, A pagar.
 function linhasFinanceiro(tbody) {
-  return tbody.split('<tr class="med-row">').slice(1).map((row) => {
+  return tbody.split('<tr class="med-row"').slice(1).map((row) => {
     const desc = (row.match(/<td[^>]*><b>([^<]*)<\/b>/) || [])[1] || '';
     const valores = [...row.matchAll(/<td class="num"[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]);
     return { desc, valores };
@@ -168,7 +168,7 @@ describe('renderMedicao — visão canteiro mantém o acumulado histórico', () 
     expect(tbody).toContain('<b>Parede</b>');
     expect(tbody).toContain('<b>Piso</b>');
     // Acumulado histórico da Laje: 30 + 20 = 50 (rejeitada fora).
-    const lajeRow = tbody.split('<tr class="med-row">').slice(1).find((r) => r.includes('<b>Laje</b>'));
+    const lajeRow = tbody.split('<tr class="med-row"').slice(1).find((r) => r.includes('<b>Laje</b>'));
     expect(lajeRow).toContain('>50</td>');
   });
 });

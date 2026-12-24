@@ -113,7 +113,7 @@ function renderizar({ view = 'canteiro', db = baseDB() } = {}) {
 }
 
 function linhaCanteiro(tbody, desc) {
-  return tbody.split('<tr class="med-row">').slice(1).find((r) => r.includes(`<b>${desc}</b>`));
+  return tbody.split('<tr class="med-row"').slice(1).find((r) => r.includes(`<b>${desc}</b>`));
 }
 
 describe('renderMedicao — visão Canteiro com teto de 100%', () => {
@@ -153,7 +153,7 @@ describe('renderMedicao — visão Canteiro com teto de 100%', () => {
 
   it('(e) visão Financeiro mantém o valor real em R$ (sem teto no dinheiro)', () => {
     const { tbody } = renderizar({ view: 'financeiro' });
-    const linhas = tbody.split('<tr class="med-row">').slice(1).map((row) => {
+    const linhas = tbody.split('<tr class="med-row"').slice(1).map((row) => {
       const desc = (row.match(/<td[^>]*><b>([^<]*)<\/b>/) || [])[1] || '';
       const valores = [...row.matchAll(/<td class="num"[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]);
       return { desc, valores };

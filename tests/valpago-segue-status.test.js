@@ -375,7 +375,7 @@ describe('saveAlmoco — valpago segue o status (garantia no save)', () => {
 
 function carregarSaveMedicao({ DB, campos = {} }) {
   const valores = {
-    'md-semana': '2026-12-08', 'md-obra': 'OB1', 'md-orc-key': '', 'md-servico': 'Laje',
+    'md-semana': '2026-12-08', 'md-obra': 'OB1', 'md-orc-key': 'svc-laje', 'md-servico': 'Laje',
     'md-qreal': '8', 'md-edit-idx': '-1', 'md-qprev': '100', 'md-vunit': '50',
     'md-unid': 'm²', 'md-obs': '', 'md-pgto-status': 'Parcial', 'md-valpago': '150',
     ...campos
