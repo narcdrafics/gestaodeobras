@@ -87,7 +87,7 @@ describe("quadro de presenca semanal — mobile", () => {
     const partes = bloco(".presenca-page .presence-board .worker-total-days,", iMobile);
     expect(partes).toMatch(/display:\s*block/);
     expect(partes).toMatch(/white-space:\s*nowrap/);
-    expect(appCore).toContain('<span class="worker-total-days">${workedDays}d</span><span class="worker-total-value">${fmt(workedValue)}</span>');
+    expect(appCore).toContain('<span class="worker-total-days">${formatarDiasPresenca(workedDays)}d</span><span class="worker-total-value">${fmt(workedValue)}</span>');
   });
 
   it("a regra generica de cards nao anula a largura do quadro", () => {

@@ -146,7 +146,7 @@ async function confirmPixPaid() {
     } else if (source === 'lote') {
         const item = window.lotePendentes?.[idx];
         if (item) {
-            item.indices.forEach(p => { p.pgtoStatus = 'Pago'; p.valpago = p.total; });
+            item.indices.forEach(p => { p.pgtoStatus = 'Pago'; p.valpago = window.getPresencaCusto ? window.getPresencaCusto(p) : p.total; });
             window.lotePendentes.splice(idx, 1);
             renderLoteTbody && renderLoteTbody();
         }

@@ -82,7 +82,7 @@ describe('fechamento por trabalhador sem dedup por data', () => {
     expect(res['Ana'].diasFalta).toBe(1);
     expect(res['Beto'].total).toBe(60);
     expect(res['Beto'].pendente).toBe(0); // Pago não entra no pendente
-    expect(res['Beto'].diasTrabalhados).toBe(1);
+    expect(res['Beto'].diasTrabalhados).toBe(0.5); // meio período vale 0,5 dia
   });
 
   it('dois lançamentos idênticos no mesmo dia somam (não há dedup por conteúdo)', () => {

@@ -130,7 +130,7 @@ describe('saldo do modal desconta o reservado', () => {
       saldo: 1610, diferencaFolhaHistorico: -500
     });
     expect(saldo.divergenciasFolhaHistorico).toEqual([
-      { motivo: 'reservado_lancamento_pendente', valor: -500, dias: 1 }
+      { motivo: 'reservado_lancamento_pendente', valor: -500, dias: 0 }
     ]);
     // Editar o proprio lancamento nao reserva contra si mesmo.
     const editando = saldoDiarista(dbCom([adiantamento()]), valdenir, {

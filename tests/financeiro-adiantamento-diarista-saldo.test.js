@@ -208,7 +208,7 @@ describe('modal financeiro — saldo automático e parcial coerente', () => {
     expect(el('fn-prev').value).toBe('1.500,00');
     expect(el('fn-desc').value).toBe('Adiantamento — Ribamar');
     expect(el('fn-saldo-diarista').textContent)
-      .toContain('Folha aberta de Ribamar nesta obra: 8 dia(s) pendente(s) R$ 1.500,00');
+      .toContain('Folha aberta de Ribamar nesta obra: 7,5 dia(s) pendente(s) R$ 1.500,00');
     expect(el('fn-valpago').value).toBe('1.000,00');
     expect(el('fn-parcial-msg').textContent).toBe('Aviso: Falta Pagar R$ 500,00');
   });

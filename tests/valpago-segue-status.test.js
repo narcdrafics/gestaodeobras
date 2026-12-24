@@ -20,7 +20,7 @@ const modalMedicao = fs.readFileSync(path.join(root, 'public/modals/modal-medica
 const modalAlmoco = fs.readFileSync(path.join(root, 'public/modals/modal-almoco.html'), 'utf8');
 
 const codigoToggle = appSrc.slice(
-  appSrc.indexOf('function togglePresenca() {'),
+  appSrc.indexOf('function togglePresenca(recalcular = false) {'),
   appSrc.indexOf('// ==================== CÁLCULOS DE FORMULÁRIO ====================')
 );
 const codigoToggleAlmoco = appSrc.slice(

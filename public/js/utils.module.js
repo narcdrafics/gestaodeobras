@@ -76,8 +76,8 @@ const summarizePresence = (presencaArray) => {
     const rows = presencaArray.filter(p => p.data === d);
     return {
       data: d,
-      total: rows.reduce((a, r) => a + (Number(r.total) || 0), 0),
-      presentes: rows.filter(r => r.presenca === 'Presente').length,
+      total: rows.reduce((a, r) => a + getPresencaCusto(r), 0),
+      presentes: rows.filter(r => r.presenca === 'Presente' || r.presenca === 'Meio período').length,
       faltas: rows.filter(r => r.presenca === 'Falta').length,
       registros: rows.length
     };
@@ -103,7 +103,7 @@ const calcWeeklyPendingPayments = (presencaArray, obrasArray, todayStr) => {
   // os soma — o dedup por data aqui divergia do fechamento.
   const filteredAll = presencaArray.filter(p => {
     if (!['Pendente', 'Parcial', 'Atrasado'].includes(p.pgtoStatus || 'Pendente')) return false;
-    if (!(Number(p.total) > 0)) return false;
+    if (!(getPresencaCusto(p) > 0)) return false;
     if (p.data < strWeek || p.data > todayStr) return false;
     return true;
   });
@@ -111,7 +111,7 @@ const calcWeeklyPendingPayments = (presencaArray, obrasArray, todayStr) => {
   return obrasArray.map(o => {
     const pPendentes = filteredAll.filter(p => p.obra === o.cod);
     const totalPendente = pPendentes.reduce((a, r) => {
-      const total = Number(r.total) || 0;
+      const total = getPresencaCusto(r);
       const pago = r.pgtoStatus === 'Parcial' ? (Number(r.valpago) || 0) : 0;
       return a + Math.max(0, total - pago);
     }, 0);
@@ -815,27 +815,64 @@ function calcCustoPresenca({ diaria = 0, presenca = '', hnorm = 0, hextra = 0, i
   return base + extra;
 }
 
+// Dias trabalhados de um registro: meio período vale 0,5 dia em toda
+// contagem (quadro semanal, folha, fechamento, saldo). Falta e status
+// desconhecido valem 0.
+const presencaDiasTrabalhados = (p) => {
+  const status = normalizeText(p && p.presenca);
+  if (status === 'presente') return 1;
+  if (status === 'meio periodo' || status === 'meio-periodo') return 0.5;
+  return 0;
+};
+
+// 2.5 -> "2,5"; 3 -> "3" (pt-BR, sem zero à direita).
+const formatarDiasPresenca = (dias) => {
+  const v = Math.round((Number(dias) || 0) * 10) / 10;
+  return Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ',');
+};
+
 const getPresencaCusto = (p) => {
   if (!p) return 0;
   const presenca = normalizeText(p.presenca);
   if (presenca === 'falta') return 0;
 
-  const totalGravado = parseMoney(p.total);
-  if (totalGravado > 0) return totalGravado;
-
   let diariaGravada = parseMoney(p.diaria);
   let vinculo = p.vinculo;
+  let worker = null;
   // Registros antigos podem não ter a diária gravada. Nesse caso, usa a diária
   // atual do cadastro apenas como fallback; o valor histórico continua tendo prioridade.
-  if ((!(diariaGravada > 0) || !vinculo) && typeof DB !== 'undefined' && Array.isArray(DB.trabalhadores)) {
-    const worker = DB.trabalhadores.find(t => t && (t.cod === p.trab || (!p.trab && t.nome === p.nome)));
+  // Código reaproveitado com outro nome não casa (mesma trava do CLT).
+  if (typeof DB !== 'undefined' && Array.isArray(DB.trabalhadores)) {
+    worker = DB.trabalhadores.find(t => t && (p.trab
+      ? String(t.cod) === String(p.trab) && (!p.nome || normalizeText(t.nome) === normalizeText(p.nome))
+      : t.nome === p.nome)) || null;
     if (worker) {
       if (!(diariaGravada > 0)) diariaGravada = parseMoney(worker.diaria);
       if (!vinculo) vinculo = worker.vinculo;
     }
   }
-  if (!(diariaGravada > 0)) return 0;
-  return calcCustoPresenca({ diaria: diariaGravada, presenca: p.presenca, hnorm: p.hnorm, hextra: p.hextra, isInformal: vinculo === 'Informal' });
+  // CLT (vínculo + salário base): ponto alimenta o fechamento mensal,
+  // nunca gera diária — mesmo com total gravado divergente.
+  if (worker && trabalhadorCLT(worker)) return 0;
+
+  const totalGravado = parseMoney(p.total);
+  const calculado = diariaGravada > 0
+    ? calcCustoPresenca({ diaria: diariaGravada, presenca: p.presenca, hnorm: p.hnorm, hextra: p.hextra, isInformal: vinculo === 'Informal' })
+    : null;
+  // Meio período e informal têm teto pela regra (metade + extra; informal
+  // sem extra): total gravado acima disso é resíduo de formulário que não
+  // recalculou ao trocar o status (print 24/12/2026: Raimundo meio período
+  // com total cheio de R$ 70) e não pode entrar em folha/financeiro/saldo.
+  // Total manual MENOR que o calculado continua valendo (desconto acerto).
+  // Sem diária conhecida não há como conferir: o total gravado manda.
+  const temTeto = presenca === 'meio periodo' || presenca === 'meio-periodo'
+    || normalizeText(vinculo) === 'informal';
+  if (temTeto && calculado != null) {
+    return totalGravado > 0 ? Math.min(totalGravado, calculado) : calculado;
+  }
+  // Presente: total gravado é override manual preservado.
+  if (totalGravado > 0) return totalGravado;
+  return calculado || 0;
 };
 
 // ==================== SALDO DO DIARISTA ====================
@@ -978,12 +1015,12 @@ const saldoDiarista = (db, trabalhador, options = {}) => {
   let folhaAbertaBruta = 0;
   let folhaAbertaDias = 0;
   const divergenciasMap = new Map();
-  const addDivergencia = (motivo, valor) => {
+  const addDivergencia = (motivo, valor, dias = 1) => {
     const v = centavosSaldoDiarista(valor);
     if (Math.abs(v) < 0.005) return;
     const atual = divergenciasMap.get(motivo) || { motivo, valor: 0, dias: 0 };
     atual.valor = centavosSaldoDiarista(atual.valor + v);
-    atual.dias += 1;
+    atual.dias += dias;
     divergenciasMap.set(motivo, atual);
   };
   if (!ehCLT) {
@@ -1006,9 +1043,9 @@ const saldoDiarista = (db, trabalhador, options = {}) => {
         // Histórico conta por código mesmo com outro nome (código
         // reaproveitado); a folha agrupa por nome e não mostra aqui.
         if (codMatch && presencaDoTrabalhador(p, t)) {
-          addDivergencia("codigo_reaproveitado_outro_nome", -contribHistorico);
+          addDivergencia("codigo_reaproveitado_outro_nome", -contribHistorico, presencaDiasTrabalhados(p));
         } else if (nomeMatch && !p.trab) {
-          addDivergencia("sem_codigo_fora_da_folha", -contribHistorico);
+          addDivergencia("sem_codigo_fora_da_folha", -contribHistorico, presencaDiasTrabalhados(p));
         }
         return;
       }
@@ -1017,7 +1054,7 @@ const saldoDiarista = (db, trabalhador, options = {}) => {
           - (status === "Parcial" ? parseMoney(p.valpago) : 0));
       if (devidoFolha > 0) {
         folhaAbertaBruta += devidoFolha;
-        folhaAbertaDias += 1;
+        folhaAbertaDias += presencaDiasTrabalhados(p);
       }
       const diff = centavosSaldoDiarista(
         Math.max(0, devidoFolha) - contribHistorico);
@@ -1027,13 +1064,13 @@ const saldoDiarista = (db, trabalhador, options = {}) => {
         else if (data && p.data && String(p.data) > data) motivo = "apos_a_data";
         else if (normalizeText(p.presenca) === "falta") motivo = "falta_com_total";
         else if (status === "Pago") motivo = "status_pago_nao_exato";
-        addDivergencia(motivo, diff);
+        addDivergencia(motivo, diff, presencaDiasTrabalhados(p));
       }
     });
   }
   folhaAbertaBruta = centavosSaldoDiarista(folhaAbertaBruta);
   if (reservadoManual > 0) {
-    addDivergencia('reservado_lancamento_pendente', -reservadoManual);
+    addDivergencia('reservado_lancamento_pendente', -reservadoManual, 0);
   }
   const folhaAbertaLiquida = centavosSaldoDiarista(
     folhaAbertaBruta - pagoManual - reservadoManual);
@@ -1427,6 +1464,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       valpago: valpagoRaw,
       totalBruto: total,
       trab: p.trab || '', funcao: p.funcao || '',
+      diasPresenca: presencaDiasTrabalhados(p),
       origem: 'Presença'
     });
   });
@@ -2428,6 +2466,8 @@ window.summarizeFinance = summarizeFinance;
 window.summarizeFinanceCosts = summarizeFinanceCosts;
 window.buildFinanceEntries = buildFinanceEntries;
 window.getPresencaCusto = getPresencaCusto;
+window.presencaDiasTrabalhados = presencaDiasTrabalhados;
+window.formatarDiasPresenca = formatarDiasPresenca;
 window.calcCustoPresenca = calcCustoPresenca;
 window.categorizeFinanceType = categorizeFinanceType;
 window.categorizeBudgetItem = categorizeBudgetItem;
@@ -2623,7 +2663,8 @@ const calcCustoObra = (db, obraCod, options = {}) => {
     medicoes,
     financeiro,
     almocos,
-    diarias: entries.filter(e => e.source === 'pre' && e.custoRealizado > 0).length
+    diarias: entries.filter(e => e.source === 'pre' && e.custoRealizado > 0)
+      .reduce((a, e) => a + (Number(e.diasPresenca) || 0), 0)
   };
 };
 
@@ -2754,7 +2795,7 @@ const calcDashboardResumo = (db, hoje, role, modulos) => {
   const presHoje = (db.presenca || []).filter(p => p && p.data === hoje);
 
   const kpis = {
-    presentes: presHoje.filter(p => p.presenca === 'Presente').length,
+    presentes: presHoje.filter(p => p.presenca === 'Presente' || p.presenca === 'Meio período').length,
     faltas: presHoje.filter(p => p.presenca === 'Falta').length,
     obrasAtivas: obras.filter(o => o.status === 'Em andamento').length,
     diariasHoje: calcCustosDiarias(db.presenca, { dataInicio: hoje, dataFim: hoje, trabalhadores: db.trabalhadores || [] }).custoTotal
