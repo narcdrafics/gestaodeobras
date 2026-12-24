@@ -23,7 +23,7 @@ function carregarSaveMedicao({ DB, campos = {} }) {
   const valores = {
     'md-semana': '2026-12-08',
     'md-obra': 'OB1',
-    'md-orc-key': '',
+    'md-orc-key': 'svc-laje',
     'md-servico': 'Laje',
     'md-qreal': '8',
     'md-edit-idx': '-1',

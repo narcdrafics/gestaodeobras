@@ -305,7 +305,7 @@ describe('aprovacoes — aplicação das operações', () => {
       tipo: 'medicao_fechamento',
       payload: {
         criar: true,
-        item: { obra: 'obra-a', servico: 'Aditivo', qreal: 4, vunit: 100 }
+        item: { obra: 'obra-a', servico: 'Aditivo', serviceId: 'SVC-NOVO', qreal: 4, vunit: 100 }
       }
     });
     const dbMed = preparar(med);

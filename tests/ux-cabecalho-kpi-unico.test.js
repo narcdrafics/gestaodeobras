@@ -81,7 +81,7 @@ describe("ação primária padronizada", () => {
   it("criação é Nova/Novo X com ícone add nas páginas de lançamento", () => {
     const casos = [
       ["obras", "Nova Obra"], ["estoque", "Novo Material"], ["compras", "Nova Compra"],
-      ["medicao", "Nova Medição"], ["orcamento", "Novo Serviço"], ["tarefas", "Nova Tarefa"],
+      ["orcamento", "Novo Serviço"], ["tarefas", "Nova Tarefa"],
       ["trabalhadores", "Novo Trabalhador"], ["almocos", "Novo Almoço"],
       ["presenca", "Nova Presença"], ["financeiro", "Novo Lançamento"],
       ["movEstoque", "Nova Movimentação"],
@@ -90,6 +90,11 @@ describe("ação primária padronizada", () => {
       const html = pagina(nome);
       expect(html, nome).toContain(`>add</span> ${rotulo}`);
     }
+  });
+
+  it("medições não tem botão de adicionar: medição nasce do orçamento", () => {
+    expect(pagina("medicao")).not.toContain("Nova Medição");
+    expect(pagina("medicao")).not.toContain("openModal('modal-medicao')");
   });
 
   it("rótulos confusos/antigos saíram", () => {

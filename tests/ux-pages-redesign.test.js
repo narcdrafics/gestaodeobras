@@ -26,7 +26,8 @@ describe('redesign UX das páginas restantes', () => {
   it('mediões preserva filtros, visões, tabela e histórico', () => {
     const html = paginas.medicao;
     expectCasca(html, 'medicao-page');
-    expect(html).toContain("onclick=\"openModal('modal-medicao')\"");
+    // Sem botão de adicionar medição solta (Tony, 23/12/2026): clica no item.
+    expect(html).not.toContain("openModal('modal-medicao')");
     for (const id of ['med-filter-obra', 'med-filter-etapa', 'med-filter-aprovacao', 'med-filter-ini', 'med-filter-fim']) {
       expect(html, id).toContain(`id="${id}"`);
       expect(html, id).toContain('onchange="renderMedicao()"');
