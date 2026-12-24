@@ -32,7 +32,6 @@
     medicao_fechamento: 'medicao',
     medicao_correcao: 'medicao'
   };
-  const CAMPOS_SENSIVEIS = ['forn', 'pixkey', 'vunit', 'vtotal', 'vorc', 'prazo'];
 
   let aprovacoesRef = null;
   let notificacoesRef = null;
@@ -314,6 +313,11 @@
       tipo,
       status: 'pendente',
       solicitadoPor: userId,
+      // Carimbo legível: o admin decide vendo nome/papel, nunca o UID cru.
+      // O uid continua sendo a identidade autoritativa (auto-aprovação).
+      solicitadoPorNome: sessao().name || sessao().nome || '',
+      solicitadoPorEmail: sessao().email || '',
+      solicitadoPorPapel: papel(),
       solicitadoEm: agora,
       expiraEm: agora + PRAZO_MS,
       descricao: descricaoFinal,
@@ -401,47 +405,235 @@
   }
   window.decidirAprovacao = decidirAprovacao;
 
-  function payloadParaExibicao(payload, ap) {
-    let copia;
-    try { copia = JSON.parse(JSON.stringify(payload || {})); } catch (e) { copia = {}; }
-    const restrito = !ehAdmin() && (papel() === 'encarregado' || papel() === 'engenheiro');
-    if (restrito) {
-      CAMPOS_SENSIVEIS.forEach(campo => {
-        delete copia[campo];
-        if (copia.compra) delete copia.compra[campo];
-        if (copia.compraPrivada) delete copia.compraPrivada[campo];
-        if (copia.lancamento) delete copia.lancamento[campo];
-        if (copia.movimentacao) delete copia.movimentacao[campo];
-      });
-      delete copia.compraPrivada;
-    }
-    return JSON.stringify(copia, null, 2);
+  const PAPEL_LABEL = {
+    super_admin: 'Administrador geral', admin: 'Administrador', rh: 'RH',
+    engenheiro: 'Engenheiro', encarregado: 'Encarregado', mestre: 'Encarregado',
+    comprador: 'Comprador', pendente: 'Pendente'
+  };
+
+  function papelLabel(role) {
+    return PAPEL_LABEL[normalizarPapel(role)] || '';
   }
 
-  /** Antes × depois legível da correção de medição (não JSON cru). */
-  function textoCorrecaoMedicao(payload) {
-    const p = payload || {};
-    const a = p.antes || {};
-    const d = p.depois || {};
-    const fmtData = (v) => {
-      const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-      return m ? `${m[3]}/${m[2]}/${m[1]}` : (v || '—');
+  /**
+   * Nome + papel do solicitante para exibição. Nunca devolve o UID cru:
+   * carimbo da criação, carimbo de autoria do item, cadastro do tenant,
+   * a própria sessão — nessa ordem; sem resolução, "Usuário".
+   */
+  function nomeSolicitante(ap) {
+    const p = (ap && ap.payload) || {};
+    const item = p.item || p.lancamento || p.trabalhador || p.movimentacao || p.compra || {};
+    let nome = ap.solicitadoPorNome || '';
+    let email = ap.solicitadoPorEmail || '';
+    let papelSolicitante = ap.solicitadoPorPapel || '';
+    if (!nome && item.alteradoPor) {
+      nome = item.alteradoPor;
+      papelSolicitante = papelSolicitante || item.alteradoPorRole || '';
+    }
+    const usuarios = (typeof DB !== 'undefined' && DB && Array.isArray(DB.usuarios)) ? DB.usuarios : [];
+    const cadastro = usuarios.find(u => u && (
+      (u.uid && String(u.uid) === String(ap.solicitadoPor || ''))
+      || (email && String(u.email || u.username || '').trim().toLowerCase() === String(email).trim().toLowerCase())
+    ));
+    if (cadastro) {
+      nome = nome || cadastro.name || cadastro.nome || '';
+      email = email || cadastro.email || cadastro.username || '';
+      papelSolicitante = papelSolicitante || cadastro.role || '';
+    }
+    if (!nome && !email && ap.solicitadoPor && ap.solicitadoPor === uid()) {
+      nome = sessao().name || sessao().nome || '';
+      email = sessao().email || '';
+      papelSolicitante = papelSolicitante || papel();
+    }
+    const quem = nome || email || 'Usuário';
+    const rotulo = papelLabel(papelSolicitante);
+    return rotulo ? `${quem} (${rotulo})` : quem;
+  }
+
+  function nomeObraExibicao(cod) {
+    if (!cod) return '';
+    const obras = (typeof DB !== 'undefined' && DB && Array.isArray(DB.obras)) ? DB.obras : [];
+    const obra = obras.find(o => o && String(o.cod) === String(cod));
+    if (obra) return obra.nome || '';
+    // Código cru sem cadastro não ajuda a decidir; nome gravado, sim.
+    return /^OB\d+$/i.test(String(cod).trim()) ? '' : String(cod);
+  }
+
+  function fmtMoeda(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n === 0) return '';
+    return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function fmtQtd(v, unid) {
+    if (v == null || v === '' || !Number.isFinite(Number(v))) return '';
+    const n = Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+    return unid ? `${n} ${unid}` : n;
+  }
+
+  function fmtData(v) {
+    const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+  }
+
+  /**
+   * Resumo legível da solicitação: linhas [rótulo, valor] por tipo, sem
+   * JSON, UID ou campo interno. Campos comerciais (fornecedor, Pix,
+   * valores) somem para encarregado/engenheiro, como antes.
+   */
+  function payloadParaExibicao(ap) {
+    const p = (ap && ap.payload) || {};
+    const restrito = !ehAdmin() && (papel() === 'encarregado' || papel() === 'engenheiro');
+    const linhas = [];
+    const add = (rotulo, valor) => {
+      if (valor != null && String(valor).trim() !== '') linhas.push([rotulo, String(valor)]);
     };
-    const linhas = [`Serviço: ${d.servico || a.servico || '—'}`, `Obra: ${p.obra || a.obra || '—'}`];
-    const cmp = (rotulo, va, vd) => {
-      if (String(va ?? '') !== String(vd ?? '')) linhas.push(`${rotulo}: ${va ?? '—'} → ${vd ?? '—'}`);
+    const addValor = (rotulo, valor) => { if (!restrito) add(rotulo, fmtMoeda(valor)); };
+    const foto = (urls) => {
+      const lista = (Array.isArray(urls) ? urls : [urls]).filter(u => /^https:\/\//.test(String(u || '')));
+      if (lista.length) linhas.push(['Foto', lista[0], 'foto']);
     };
-    cmp('Quantidade', a.qreal, d.qreal);
-    cmp('Data', fmtData(a.semana || a.data), fmtData(d.semana || d.data));
-    cmp('Etapa', a.etapa, d.etapa);
-    cmp('Serviço (troca)', a.servico, d.servico);
-    const fotosA = Array.isArray(a.photos) ? a.photos.length : (a.photoUrl ? 1 : 0);
-    const fotosD = Array.isArray(d.photos) ? d.photos.length : (d.photoUrl ? 1 : 0);
-    cmp('Fotos', fotosA, fotosD);
-    if (a.pgtoStatus) linhas.push(`Pagamento atual: ${a.pgtoStatus} (não muda com a correção)`);
-    if (p.motivo) linhas.push('', `Motivo da correção: ${p.motivo}`);
-    if (linhas.length <= 2) linhas.push('Sem diferença nos campos corrigíveis.');
-    return linhas.join('\n');
+
+    if (ap.tipo === 'medicao_fechamento') {
+      const i = p.item || {};
+      add('Serviço', i.servico);
+      add('Obra', nomeObraExibicao(i.obra));
+      add('Etapa', [i.etapa, i.subEtapa].filter(Boolean).join(' · '));
+      add('Frente', i.frente);
+      add('Equipe / empreiteiro', i.equipe);
+      add('Data da medição', fmtData(i.semana || i.data));
+      add('Quantidade prevista', fmtQtd(i.qprev, i.unid));
+      add('Quantidade anterior', fmtQtd(i.qant, i.unid));
+      add('Quantidade realizada', fmtQtd(i.qreal, i.unid));
+      add('Quantidade acumulada', fmtQtd(i.qacum, i.unid));
+      if (Number(i.retrQtd) > 0) add('Retrabalho', fmtQtd(i.retrQtd, i.unid));
+      addValor('Valor unitário', i.vunit);
+      addValor('Valor da medição', i.vtotal);
+      if (i.pgtoStatus && i.pgtoStatus !== 'Pendente') add('Pagamento', i.pgtoStatus);
+      add('Observação', i.obs);
+      foto(i.photos && i.photos.length ? i.photos : i.photoUrl);
+    } else if (ap.tipo === 'medicao_correcao') {
+      const a = p.antes || {};
+      const d = p.depois || {};
+      add('Serviço', d.servico || a.servico);
+      add('Obra', nomeObraExibicao(p.obra || a.obra));
+      const cmp = (rotulo, va, vd) => {
+        if (String(va ?? '') !== String(vd ?? '')) {
+          add(rotulo, `${va ?? '—'} → ${vd ?? '—'}`);
+        }
+      };
+      cmp('Quantidade', fmtQtd(a.qreal, a.unid), fmtQtd(d.qreal, d.unid));
+      cmp('Data', fmtData(a.semana || a.data), fmtData(d.semana || d.data));
+      cmp('Etapa', a.etapa, d.etapa);
+      cmp('Serviço (troca)', a.servico, d.servico);
+      if (a.pgtoStatus) add('Pagamento atual', `${a.pgtoStatus} (não muda com a correção)`);
+      add('Motivo da correção', p.motivo);
+      foto(d.photos && d.photos.length ? d.photos : d.photoUrl);
+      if (linhas.length <= 2) add('Diferenças', 'Sem diferença nos campos corrigíveis.');
+    } else if (ap.tipo === 'movimentacao_estoque') {
+      const m = p.movimentacao || {};
+      add('Movimentação', m.tipo);
+      add('Material', m.mat);
+      add('Quantidade', fmtQtd(m.qtd, m.unid));
+      add('Obra', nomeObraExibicao(m.obra));
+      add('Obra de destino', nomeObraExibicao(m.obraDestino));
+      add('Frente', m.frente);
+      add('Retirado por', m.retirado);
+      add('Data', fmtData(m.data));
+      add('Observação', m.obs);
+    } else if (ap.tipo === 'trabalhador_add') {
+      const t = p.trabalhador || {};
+      add('Nome', t.nome);
+      add('Função', t.funcao || t.cargo);
+      add('Obra', String(t.obras || t.obra || p.obra || '')
+        .split(/[,;|]/).map(c => nomeObraExibicao(c.trim())).filter(Boolean).join(', '));
+      add('Equipe', t.equipe);
+      add('Vínculo', t.vinculo || t.tipo);
+      addValor('Diária', t.diaria);
+      addValor('Salário base', t.salarioBase);
+      add('Admissão', fmtData(t.admissao));
+      add('Contato', t.contato);
+      if (!restrito && t.pixkey) add('Pix', t.pixkey);
+    } else if (ap.tipo === 'trabalhador_remove') {
+      const lista = (typeof DB !== 'undefined' && DB && Array.isArray(DB.trabalhadores)) ? DB.trabalhadores : [];
+      const t = lista.find(x => x && String(x.cod) === String(p.cod || ap.alvo || '')) || {};
+      add('Nome', t.nome);
+      add('Função', t.funcao || t.cargo);
+      add('Obra', nomeObraExibicao(t.obra));
+      if (!linhas.length) add('Trabalhador', 'Cadastro não localizado na lista atual.');
+    } else if (ap.tipo === 'financeiro_lancamento') {
+      const l = p.lancamento || {};
+      add('Descrição', l.desc);
+      add('Obra', nomeObraExibicao(l.obra || p.obra));
+      add('Etapa', l.etapa);
+      add('Categoria', l.tipo);
+      const destino = String(l.destino || '');
+      if (destino.startsWith('emp:')) add('Beneficiário', destino.slice(4));
+      else if (destino.startsWith('trab:')) {
+        const lista = (typeof DB !== 'undefined' && DB && Array.isArray(DB.trabalhadores)) ? DB.trabalhadores : [];
+        const t = lista.find(x => x && String(x.cod) === destino.slice(5));
+        add('Beneficiário', t ? t.nome : '');
+      }
+      if (!restrito) add('Beneficiário', l.forn);
+      addValor('Valor previsto', l.prev);
+      addValor('Valor real', l.real);
+      addValor('Valor pago', l.valpago);
+      add('Status', l.status);
+      add('Forma de pagamento', l.pgto);
+      add('Data', fmtData(l.data));
+      add('Nota fiscal', l.nf);
+      add('Observação', l.obs);
+    } else if (ap.tipo === 'financeiro_status') {
+      const lista = (typeof DB !== 'undefined' && DB && Array.isArray(DB.financeiro)) ? DB.financeiro : [];
+      const l = lista[Number(p.indice)] || {};
+      add('Lançamento', l.desc);
+      add('Obra', nomeObraExibicao(l.obra));
+      addValor('Valor', Number(l.real) > 0 ? l.real : l.prev);
+      add('Status atual', l.status);
+      add('Novo status', p.status);
+      addValor('Valor pago', p.valpago);
+    } else if (ap.tipo === 'orcamento_fechamento') {
+      const i = p.item || {};
+      add('Serviço', i.desc || i.servico);
+      add('Obra', nomeObraExibicao(i.obra));
+      add('Etapa', [i.etapa, i.subEtapa || i.subetapa].filter(Boolean).join(' · '));
+      add('Frente', i.frente);
+      add('Empreiteiro', i.empreiteiro);
+      add('Equipe', i.equipe);
+      add('Tipo', i.tipo);
+      add('Quantidade', fmtQtd(i.qtd, i.unid));
+      addValor('Valor unitário', i.vunit);
+      addValor('Valor total', i.vtotal);
+      add('Operação', p.criar ? 'Novo serviço no orçamento' : 'Alteração de serviço existente');
+      add('Observação', i.obs);
+    } else if (ap.tipo === 'compra_criacao') {
+      const c = p.compra || {};
+      add('Material', c.mat);
+      add('Obra', nomeObraExibicao(c.obra));
+      add('Etapa', c.etapa);
+      add('Quantidade', fmtQtd(c.qtd, c.unid));
+      add('Status', c.status);
+      add('Recebimento', c.receb);
+      add('Conferência', c.conf);
+      if (!restrito) {
+        add('Fornecedor', c.forn);
+        addValor('Valor unitário', c.vunit);
+        addValor('Valor total', c.vtotal);
+        if (c.pixkey) add('Pix', c.pixkey);
+      }
+      add('Observação', c.obs);
+    }
+    if (!linhas.length) linhas.push(['Detalhes', 'Sem detalhes adicionais para esta solicitação.']);
+    return linhas;
+  }
+
+  function renderResumoAprovacao(ap) {
+    const el = document.getElementById('ap-resumo');
+    if (!el) return;
+    el.innerHTML = payloadParaExibicao(ap).map(([rotulo, valor, tipo]) => tipo === 'foto'
+      ? `<div class="aprovacao-linha ap-foto"><span class="ap-label">${esc(rotulo)}</span><a href="${esc(valor)}" target="_blank" rel="noopener"><img src="${esc(valor)}" alt="Foto da solicitação"></a></div>`
+      : `<div class="aprovacao-linha"><span class="ap-label">${esc(rotulo)}</span><span class="ap-valor">${esc(valor)}</span></div>`
+    ).join('');
   }
 
   async function abrirAprovacao(id) {
@@ -474,20 +666,16 @@
     set('ap-id', id);
     set('ap-tipo', labelTipo(ap.tipo));
     set('ap-desc', descricao(ap));
-    set('ap-solicitante', ap.solicitadoPor || '—');
+    set('ap-solicitante', nomeSolicitante(ap));
     set('ap-criado', ap.solicitadoEm ? new Date(ap.solicitadoEm).toLocaleString('pt-BR') : '—');
     const restante = diasRestantes(ap);
     set('ap-prazo', ap.expiraEm
       ? `${new Date(ap.expiraEm).toLocaleDateString('pt-BR')} (${restante == null ? '—' : restante + ' dia(s)'})`
       : '—');
-    set('ap-status', String(ap.status || '—'));
+    const STATUS_LABEL = { pendente: 'Pendente', aprovado: 'Aprovado', rejeitado: 'Rejeitado', expirado: 'Expirado', erro: 'Erro' };
+    set('ap-status', STATUS_LABEL[ap.status] || '—');
     set('ap-motivo-decisao', ap.motivo || '—');
-    const pre = document.getElementById('ap-payload');
-    if (pre) {
-      pre.textContent = ap.tipo === 'medicao_correcao'
-        ? textoCorrecaoMedicao(ap.payload)
-        : payloadParaExibicao(ap.payload, ap);
-    }
+    renderResumoAprovacao(ap);
 
     const pode = podeDecidir(ap);
     if (!pode && ap.status === 'pendente' && typeof toast === 'function') {
@@ -533,7 +721,7 @@
         return `<tr>
           <td data-label="Tipo">${esc(labelTipo(ap.tipo))}</td>
           <td data-label="Descrição">${esc(descricao(ap))}</td>
-          <td data-label="Solicitante">${esc(ap.solicitadoPor || '—')}</td>
+          <td data-label="Solicitante">${esc(nomeSolicitante(ap))}</td>
           <td data-label="Solicitado em">${ap.solicitadoEm ? esc(new Date(ap.solicitadoEm).toLocaleDateString('pt-BR')) : '—'}</td>
           <td data-label="Prazo">${prazo}</td>
           <td data-label="Status">${statusBadgeAprovacao(ap.status)}</td>
