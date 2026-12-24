@@ -365,7 +365,7 @@
     var role = normalizarRole(roleBruto);
     if (role === 'admin' || role === 'super_admin') return true;
     var tipo = aprovacao && aprovacao.tipo;
-    if (tipo === 'medicao_correcao') return false;
+    if (tipo === 'medicao_correcao' || tipo === 'medicao_fechamento') return false;
     if (DADOS.ROLES_EDITAVEIS.indexOf(role) < 0) return false;
     if (!moduloEfetivo(role, 'aprovacoes', opcoes)) return false;
     var modulo = DADOS.MODULO_POR_TIPO_APROVACAO[tipo];

@@ -252,6 +252,6 @@ describe('correção de medição — UI', () => {
     expect(bloco.slice(0, 500)).not.toMatch(/--bg3|--text3/);
     const ui = read('public/js/aprovacoes_ui.js');
     expect(ui).toContain("medicao_correcao: 'Correção de medição'");
-    expect(ui).toContain("ap.tipo === 'medicao_correcao') return false");
+    expect(ui).toContain("ap.tipo === 'medicao_correcao' || ap.tipo === 'medicao_fechamento') return false");
   });
 });

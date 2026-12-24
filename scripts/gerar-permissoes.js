@@ -107,8 +107,9 @@ function exprComprasPrivadas(leitura) {
 
 /**
  * Ramo de decisão da expressão de aprovações/$id: admin decide tudo;
- * role editável precisa de `aprovacoes` + módulo do tipo (correção de
- * medição fora do mapa = admin-only). Engenheiro mantém a delegação
+ * role editável precisa de `aprovacoes` + módulo do tipo (medição —
+ * fechamento e correção — fora dos ramos editáveis = admin-only).
+ * Engenheiro mantém a delegação
  * histórica de movimentação com aviso ao admin. A trava de
  * auto-aprovação e a integridade do payload ficam no trecho anterior da
  * expressão, que este gerador não toca.
@@ -117,6 +118,7 @@ function exprDecisaoAprovacoes() {
   const admin = `((auth.token.role === 'admin' || root.child('profiles/' + auth.uid + '/role').val() === 'admin' || root.child('tenants/' + $tenantId + '/emailAdmin').val() === auth.token.email || ${SUPER}) && newData.child('decididoPorPapel').val() === 'admin')`;
   const ramos = ROLES_EDITAVEIS.map(role => {
     const tipos = Object.entries(MODULO_POR_TIPO_APROVACAO)
+      .filter(([tipo]) => tipo !== 'medicao_fechamento')
       .map(([tipo, modulo]) => `(data.child('tipo').val() === '${tipo}' && ${exprEfetivo(role, modulo)})`)
       .join(' || ');
     const legado = role === 'engenheiro'
@@ -179,6 +181,17 @@ function noEm(raiz, caminho) {
   }, raiz);
 }
 
+/**
+ * Validação de medição é do admin: o campo `aprovacao` de um item só
+ * muda por admin/super; item novo criado por não-admin nasce 'Pendente'
+ * e reescrever o mesmo valor passa (persistDB grava o array inteiro).
+ * Sem isto, quem tem o módulo medicoes na matriz aprova a própria
+ * medição gravando o nó direto, sem passar pela aprovação.
+ */
+function regraValidacaoAprovacaoMedicao() {
+  return `newData.isString() && ((${ADMIN}) || (!data.exists() && newData.val() === 'Pendente') || newData.val() === data.val())`;
+}
+
 /** Aplica todas as expressões geradas sobre o objeto de rules (cópia). */
 function aplicarRules(rulesOriginal) {
   const rules = JSON.parse(JSON.stringify(rulesOriginal));
@@ -186,6 +199,7 @@ function aplicarRules(rulesOriginal) {
   NOS_REGRAS.forEach(({ caminho, modulo, billing, excecaoEncarregado }) => {
     noEm(tenant, caminho)['.write'] = exprEscritaNo(modulo, { billing, excecaoEncarregado });
   });
+  tenant.medicao.$itemId.aprovacao = { '.validate': regraValidacaoAprovacaoMedicao() };
   tenant.config.permissoesRoles = regrasConfigPermissoes();
   tenant.config.permissoesRolesMeta = regrasMetaPermissoes();
   const aprovacoes = tenant.aprovacoes.$id;
@@ -267,7 +281,7 @@ function gerarEspelhoCliente() {
     var role = normalizarRole(roleBruto);
     if (role === 'admin' || role === 'super_admin') return true;
     var tipo = aprovacao && aprovacao.tipo;
-    if (tipo === 'medicao_correcao') return false;
+    if (tipo === 'medicao_correcao' || tipo === 'medicao_fechamento') return false;
     if (DADOS.ROLES_EDITAVEIS.indexOf(role) < 0) return false;
     if (!moduloEfetivo(role, 'aprovacoes', opcoes)) return false;
     var modulo = DADOS.MODULO_POR_TIPO_APROVACAO[tipo];
@@ -312,5 +326,6 @@ module.exports = {
   exprEfetivo,
   exprComprasPrivadas,
   exprDecisaoAprovacoes,
+  regraValidacaoAprovacaoMedicao,
   NOS_REGRAS
 };

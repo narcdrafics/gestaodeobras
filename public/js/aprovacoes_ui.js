@@ -167,7 +167,7 @@
         ? { ...ap, notificarAdmin: true } : ap;
       return catalogo.podeDecidirAprovacao(papel(), apDecisao, { config, modulosRh });
     }
-    if (ap.tipo === 'medicao_correcao') return false;
+    if (ap.tipo === 'medicao_correcao' || ap.tipo === 'medicao_fechamento') return false;
     if (papel() === 'rh' && modulosRh && modulosRh.aprovacoes === true) {
       const modulo = MODULO_POR_TIPO[ap.tipo];
       return !!modulo && modulosRh[modulo] === true;
@@ -182,6 +182,12 @@
    */
   function requerAprovacao(moduloId) {
     const role = papel();
+    // Medição nunca entra direta por não-admin: módulo medicoes ligado
+    // na matriz dá acesso à página/escrita, não validação. O desvio
+    // para o admin decidir não cai com concessão explícita.
+    if (moduloId === 'medicoes') {
+      return !(role === 'admin' || role === 'super_admin');
+    }
     if (!(role === 'encarregado' || role === 'engenheiro' || role === 'rh')) return false;
     // Concessão explícita na matriz (boolean gravado true) libera a
     // escrita direta do módulo: o desvio para aprovação cai. Padrão do

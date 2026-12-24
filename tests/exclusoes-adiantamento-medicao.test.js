@@ -336,14 +336,14 @@ describe('cliente — setMedicaoAprovacao (rejeitar)', () => {
     const fabrica = new Function(
       'window', 'DB', 'document', 'sessionStorage', 'persistDB', 'renderMedicao',
       'openMedicaoHistorico', 'renderFinanceiro', 'renderDashboard', 'toast',
-      'confirmarAcao', 'fmt', 'parseMoney', 'getTodayBR',
+      'confirmarAcao', 'fmt', 'parseMoney', 'getTodayBR', 'medicaoPapelSessao',
       codigo + '\nreturn { setMedicaoAprovacao };'
     );
     const api = fabrica(
       fakeWindow, DB, { getElementById: () => null },
       { getItem: () => '{}' }, async () => {}, () => {}, () => {}, () => {}, () => {},
       () => {}, async (opcoes) => { confirmacoes.push(opcoes); return confirmar; },
-      fmt, parseMoney, () => '13/12/2026'
+      fmt, parseMoney, () => '13/12/2026', () => 'admin'
     );
     return { ...api, confirmacoes };
   }
