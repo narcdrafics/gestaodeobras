@@ -3293,17 +3293,40 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 .financeiro-page .fin-num { text-align: right; }
 .financeiro-page .fin-actions-column { width: 70px; text-align: center; }
 .financeiro-page .fin-row td { vertical-align: top; }
-.financeiro-page .fin-check { transform: scale(1.15); margin-right: 6px; cursor: pointer; }
+.financeiro-page .fin-check { transform: scale(1.15); margin-right: 6px; cursor: pointer; vertical-align: middle; }
+/* Hierarquia de selecao: grupo maior e na cor da marca, pessoa media,
+   filho/linha menores e discretos (print 24/12/2026). */
+.financeiro-page .fin-check-grupo { transform: scale(1.35); accent-color: var(--ux-safety); }
+.financeiro-page .fin-check-pessoa { transform: scale(1.2); accent-color: var(--ux-safety); }
+.financeiro-page .fin-check-filho { transform: scale(1.05); }
+.financeiro-page .fin-check-linha { transform: scale(.95); opacity: .75; }
+.financeiro-page .fin-data-cell { white-space: nowrap; }
+/* Indentacao consistente por nivel: grupo < pessoa < semana/manual < diaria. */
+.financeiro-page tr.fin-depth-1 td:first-child { padding-left: 30px; }
+.financeiro-page tr.fin-depth-2 td:first-child { padding-left: 52px; }
+.financeiro-page tr.fin-depth-3 td:first-child { padding-left: 74px; }
+.financeiro-page .fin-labor-detail { color: var(--ux-muted); font-weight: 600; }
+/* Progresso da pessoa: verde pago, laranja reservado, trilho neutro. */
+.financeiro-page .fin-progress {
+  display: flex; height: 6px; margin-top: 6px; border-radius: 999px;
+  background: var(--ux-surface-3); overflow: hidden; min-width: 120px;
+}
+.financeiro-page .fin-progress-pago { background: var(--ux-green); }
+.financeiro-page .fin-progress-reservado { background: var(--ux-safety); }
+.financeiro-page .fin-pay-btn { white-space: nowrap; margin-right: 2px; }
 .financeiro-page .fin-group-row td { background: var(--ux-surface-3); font-weight: 800; padding: 10px 14px; border-top: 2px solid var(--ux-line); }
 .financeiro-page .fin-group-row .fin-group-label { display: flex; align-items: center; gap: 8px; }
 .financeiro-page .fin-group-row .fin-group-total { margin-left: auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ux-muted); }
 .financeiro-page .fin-group-toggle { background: none; border: 0; color: var(--ux-muted); cursor: pointer; font-size: 12px; padding: 2px 4px; }
-.financeiro-page .fin-child-row td { background: var(--ux-surface-2); border-left: 2px solid var(--ux-safety); font-size: 12px; }
-.financeiro-page .fin-group-count { white-space: nowrap; }
+.financeiro-page .fin-child-row td { background: var(--ux-surface-2); font-size: 12px; }
+.financeiro-page .fin-child-row td:first-child { border-left: 2px solid var(--ux-safety); }
+/* Contagem do grupo em texto normal, sem a caixa alta do selo. */
+.financeiro-page .fin-group-count { white-space: nowrap; text-transform: none; letter-spacing: normal; }
 .financeiro-page .fin-person-row td { background: var(--ux-surface-2); border-top: 1px solid var(--ux-line); font-weight: 700; }
 .financeiro-page .fin-person-row td:first-child { border-left: 3px solid var(--ux-safety); }
 .financeiro-page .fin-person-detail { display: block; margin-top: 2px; color: var(--ux-muted); font-size: 11px; font-weight: 600; }
-.financeiro-page .fin-child-row td:first-child { padding-left: 34px; }
+.financeiro-page .fin-labor-row td { background: var(--ux-surface-2); font-size: 12px; }
+.financeiro-page .fin-labor-row td:first-child { border-left: 2px solid var(--ux-safety); }
 .financeiro-page .fin-detail-row td { background: var(--ux-surface-2); padding: 10px 16px; }
 .financeiro-page .fin-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 16px; font-size: 11px; color: var(--ux-muted); }
 .financeiro-page .fin-detail-grid b { color: var(--ux-ink); display: block; font-size: 12px; margin-top: 2px; }
@@ -3327,7 +3350,10 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
 }
 .financeiro-page .fin-pagination .fin-page-buttons { display: flex; gap: 6px; align-items: center; }
 .financeiro-page .fin-tag { font-size: 10px; opacity: .8; margin-left: 4px; }
-.financeiro-page .fin-selo-compensacao { white-space: normal; }
+.financeiro-page .fin-selo-compensacao {
+  white-space: normal; text-transform: none; letter-spacing: normal;
+  line-height: 1.35; max-width: 100%; overflow-wrap: break-word;
+}
 .financeiro-page .fin-compensacao-detalhe { display: block; margin-top: 2px; font-size: 10.5px; color: var(--ux-muted); }
 .financeiro-page .fin-liquido { color: var(--ux-muted); font-weight: 600; }
 .financeiro-page .fin-adiantado-compensar { color: var(--ux-muted); font-weight: 600; }
@@ -3463,6 +3489,12 @@ button.ux-kpi.is-clickable:hover { border-color: var(--ux-red); transform: trans
   .financeiro-page .fin-table-wrap tbody tr.fin-person-row {
     background: var(--ux-surface-2); border-left: 3px solid var(--ux-safety);
   }
+  .financeiro-page .fin-table-wrap tbody tr.fin-depth-2 { margin-left: 10px; width: calc(100% - 10px); }
+  .financeiro-page .fin-table-wrap tbody tr.fin-depth-3 { margin-left: 20px; width: calc(100% - 20px); }
+  .financeiro-page .fin-table-wrap tbody tr.fin-row td:first-child,
+  .financeiro-page .fin-table-wrap tbody tr.fin-child-row td:first-child { padding-left: 0; }
+  .financeiro-page .fin-progress { min-width: 0; width: 100%; }
+  .financeiro-page .fin-table-wrap tbody tr.fin-person-row td[data-label="Valor"] small { white-space: normal; }
   .financeiro-page .fin-group-count { white-space: normal; }
   .financeiro-page .fin-table-wrap tbody tr.fin-row td,
   .financeiro-page .fin-table-wrap tbody tr.fin-child-row td {

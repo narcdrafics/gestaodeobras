@@ -100,7 +100,8 @@ describe('reservado pendente — totais inalterados, exibicao verdadeira', () =>
     const presPago = pago.all.filter(e => e.source === 'pre');
     expect(ui.finStatusExibicao(presPago[6])).toBe('Pago');
     expect(ui.finStatusExibicao(presPago[7])).toBe('Parcial');
-    expect(ui.finValueHtml(presPago[7])).toContain('abatido R$ 10,00');
+    expect(ui.finValueHtml(presPago[7])).toContain('R$ 10,00 pago');
+    expect(ui.finValueHtml(presPago[7])).not.toContain('abatido R$');
     expect(ui.finAdiantamentoSeloHtml(pago.all.find(e => e.source === 'fin')))
       .toContain('Abatido do saldo R$ 500,00');
 

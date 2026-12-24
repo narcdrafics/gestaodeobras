@@ -94,15 +94,16 @@ describe('financeiro — descricao sem repetir o beneficiario', () => {
     const linha = document.querySelector('#fin-tbody tr.fin-labor-row');
     expect(linha).toBeTruthy();
     const desktop = visivelDesktop(linha.outerHTML);
-    expect(desktop).toContain('Semana 3');
-    expect(desktop).toContain('· 1 diária(s)');
+    expect(desktop).toContain('14/12');
+    expect(desktop).toContain('· 1 diária');
     // Nome fica no dropdown do funcionário, não na linha da semana.
     expect(desktop.split('Valdenir').length - 1).toBe(0);
-    expect(desktop).toContain('data-label="Beneficiário">—</td>');
+    expect(desktop).not.toContain('data-label="Beneficiário"');
+    expect(desktop).toContain('colspan="2"');
     const mobile = visivelMobile(linha.outerHTML);
     expect(mobile).not.toContain('Valdenir');
-    expect(mobile).toContain('Semana 3');
-    expect(mobile).toContain('· 1 diária(s)');
+    expect(mobile).toContain('14/12');
+    expect(mobile).toContain('· 1 diária');
   });
 
   it('diaria expandida (desc == nome): mostra a funcao, sem repetir o nome', () => {
@@ -113,7 +114,8 @@ describe('financeiro — descricao sem repetir o beneficiario', () => {
     const filha = document.querySelector('#fin-tbody tr.fin-child-row');
     expect(filha).toBeTruthy();
     const desktop = visivelDesktop(filha.outerHTML);
-    expect(desktop).toContain('<b>Pedreiro</b>');
+    expect(desktop).toContain('<b>Diária</b>');
+    expect(desktop).not.toContain('Pedreiro');
     expect(desktop.split('Valdenir').length - 1).toBe(0);
     expect(visivelMobile(filha.outerHTML)).not.toContain('Valdenir');
   });
@@ -161,14 +163,14 @@ describe('financeiro — descricao sem repetir o beneficiario', () => {
 
     api.finState.busca = 'valdenir';
     api.renderFinanceiro();
-    expect(tbody()).toContain('Semana 3');
+    expect(tbody()).toContain('14/12');
     expect(tbody()).not.toContain('Restaurante Sabor');
 
     api.finState.busca = 'edmilson';
     api.renderFinanceiro();
     expect(tbody()).toContain('Estrutura');
     expect(tbody()).toContain('adiantamento estrutura');
-    expect(tbody()).not.toContain('Semana 3');
+    expect(tbody()).not.toContain('14/12');
   });
 
   it('CSS alterna as versoes por breakpoint e imprime a desktop', () => {

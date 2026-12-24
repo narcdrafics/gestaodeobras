@@ -4274,7 +4274,10 @@ function finDescricaoHtml(entry, hideBenef = false) {
   if (hideBenef && entry.benef) {
     const nome = String(entry.benef).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     resumida = resumida.replace(new RegExp(`\\s*[·\-—–:;,/|]+\\s*${nome}\\s*$`, 'i'), '').trim();
-    return `<b>${finText(resumida || finDescFallback(entry))}</b>`;
+    // Dentro da pessoa a funcao ja esta junto ao nome no cabecalho:
+    // diaria sem descricao propria mostra o tipo, nao a funcao de novo.
+    const fallback = entry.source === 'pre' ? 'Diária' : finDescFallback(entry);
+    return `<b>${finText(resumida || fallback)}</b>`;
   }
   if (resumida === completa) return `<b>${finText(completa)}</b>`;
   const desktop = resumida || finDescFallback(entry);
@@ -4291,6 +4294,40 @@ function finEntriesMap() {
 function finWeekLabel(dateStr) {
   if (window.getPeriodLabel) return window.getPeriodLabel(dateStr, 'semanal');
   return 'Semana';
+}
+
+// Contagem legivel no singular/plural ("1 funcionario", "5 funcionarios"),
+// sem o "(s)" nem caixa alta do selo (print 24/12/2026).
+function finPlural(n, singular, plural) {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
+// Periodo coberto pelas linhas do agrupamento ("01-30/12"), no lugar da
+// data mais recente solta no cabecalho, que lia como vencimento.
+function finPeriodoLabel(entries) {
+  const datas = (entries || []).map(e => String(e.data || ''))
+    .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  if (!datas.length) return '—';
+  const ini = datas[0];
+  const fim = datas[datas.length - 1];
+  const ddmm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  if (ini === fim) return ddmm(ini);
+  if (ini.slice(0, 7) === fim.slice(0, 7)) return `${ini.slice(8, 10)}–${ddmm(fim)}`;
+  return `${ddmm(ini)}–${ddmm(fim)}`;
+}
+
+// Barra do quanto do total da pessoa ja esta coberto: verde = pago,
+// laranja = reservado (abatido/compensavel de lancamento ainda pendente).
+function finProgressoHtml(pago, reservado, total) {
+  if (!(Number(total) > 0)) return '';
+  const pct = (v) => Math.min(100, Math.max(0, (Number(v) || 0) / total * 100));
+  const p = pct(pago);
+  const r = Math.min(100 - p, pct(reservado));
+  const coberto = Math.round(p + r);
+  return `<span class="fin-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${coberto}" aria-label="${coberto}% do total coberto (pago ou reservado)">`
+    + `<span class="fin-progress-pago" style="width:${p.toFixed(1)}%"></span>`
+    + (r > 0 ? `<span class="fin-progress-reservado" style="width:${r.toFixed(1)}%"></span>` : '')
+    + '</span>';
 }
 
 const FIN_PERSON_CATEGORIES = ['diaristas', 'clt', 'empreiteiro', 'adiantamento'];
@@ -4350,14 +4387,14 @@ function finPeopleCount(entries) {
 }
 
 function finGroupCountLabel(unit) {
-  const lancamentos = `${unit.entries.length} lançamento(s)`;
+  const lancamentos = finPlural(unit.entries.length, 'lançamento', 'lançamentos');
   if (finState.groupBy !== 'tipo') return lancamentos;
   const people = unit.peopleCount || 0;
   if (unit.rawKey === 'diaristas' || unit.rawKey === 'clt') {
-    return `${people} funcionário(s) · ${lancamentos}`;
+    return `${finPlural(people, 'funcionário', 'funcionários')} · ${lancamentos}`;
   }
-  if (unit.rawKey === 'empreiteiro') return `${people} empreiteiro(s) · ${lancamentos}`;
-  if (unit.rawKey === 'adiantamento') return `${people} beneficiário(s) · ${lancamentos}`;
+  if (unit.rawKey === 'empreiteiro') return `${finPlural(people, 'empreiteiro', 'empreiteiros')} · ${lancamentos}`;
+  if (unit.rawKey === 'adiantamento') return `${finPlural(people, 'beneficiário', 'beneficiários')} · ${lancamentos}`;
   return lancamentos;
 }
 
@@ -4450,15 +4487,16 @@ function finValueHtml(entry) {
   } else if (entry.status === 'Pago') {
     sub = '<span style="color:var(--green)">Pago</span>';
   } else if (entry.jaPago > 0) {
-    sub = `<span style="color:var(--orange)">Pago ${fmt(entry.jaPago)} · falta ${fmt(entry.pendente)}</span>`;
+    sub = `<span style="color:var(--orange)">${fmt(entry.jaPago)} pago · falta ${fmt(entry.pendente)}</span>`;
   }
   if (entry.source === 'pre' && Number(entry.abatidoDiarista) > 0) {
     const abatidoPago = Number(entry.abatidoDiaristaPago) || 0;
     const reservado = Number(entry.abatidoDiaristaPendente) || 0;
     const pago = (Number(entry.jaPago) || 0) + abatidoPago;
+    // Abatido ja pago entra no "pago" uma vez so (sem "Pago X - abatido X"
+    // duplicado); reservado mantem rotulo proprio, pois o dinheiro nao saiu.
     const partes = [];
-    if (pago > 0.005) partes.push(`Pago ${fmt(pago)}`);
-    if (abatidoPago > 0.005) partes.push(`abatido ${fmt(abatidoPago)}`);
+    if (pago > 0.005) partes.push(`${fmt(pago)} pago`);
     if (reservado > 0.005) {
       partes.push(`reservado p/ lançamento pendente ${fmt(reservado)}`);
     }
@@ -4747,21 +4785,26 @@ function finEntryRow(entry, options = {}) {
   const detailToggle = (entry.manual || entry.clt)
     ? `<button class="fin-group-toggle" onclick="toggleFinDetail('${key}')" title="Ver detalhes">${expanded ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span>' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">chevron_right</span>'}</button>`
     : '';
-  const childClass = options.child ? 'fin-child-row' : 'fin-row';
+  const childClass = (options.child ? 'fin-child-row' : 'fin-row')
+    + (options.depth ? ` fin-depth-${options.depth}` : '');
+  const checkClass = options.depth >= 3 ? 'fin-check fin-check-linha'
+    : options.depth === 2 ? 'fin-check fin-check-filho' : 'fin-check';
   const catBadge = finCategoryBadgeClass(entry.categoria);
   const autoTag = entry.auto ? '<span class="badge badge-gray fin-tag">Automático</span>' : '';
 
+  // Dentro da pessoa nao ha coluna Beneficiario vazia: a descricao ocupa
+  // as duas colunas e o nome/funcao ficam so no cabecalho da pessoa.
   let html = `<tr class="${childClass}">
-    <td data-label="Data">
-      <input type="checkbox" class="fin-check" ${checked} onchange="toggleFinSelect('${key}', this.checked)">
+    <td data-label="Data" class="fin-data-cell">
+      <input type="checkbox" class="${checkClass}" ${checked} onchange="toggleFinSelect('${key}', this.checked)">
       ${detailToggle}${fmtDate(entry.data)}
     </td>
     <td data-label="Obra">${finText(finObraName(entry.obra))}</td>
-    <td data-label="Descrição">
+    <td data-label="Descrição"${options.hideBenef ? ' colspan="2"' : ''}>
       <span class="badge ${catBadge} fin-tag">${finText(entry.tipo)}</span>
       ${finDescricaoHtml(entry, options.hideBenef)}${autoTag}${finAdiantamentoSeloHtml(entry)}
     </td>
-    <td data-label="Beneficiário">${options.hideBenef ? '—' : finText(entry.benef)}</td>
+    ${options.hideBenef ? '' : `<td data-label="Beneficiário">${finText(entry.benef)}</td>`}
     <td data-label="Valor" style="text-align:right">${finValueHtml(entry)}</td>
     <td data-label="Status">${statusBadge(finStatusExibicao(entry))}</td>
     <td data-label="Ações" style="text-align:center">${finEntryActions(entry)}</td>
@@ -4784,21 +4827,22 @@ function finLaborGroupHtml(unit, unitIndex, options = {}) {
     status: finDerivedStatus(unit.entries)
   };
 
-  let html = `<tr class="fin-row fin-labor-row">
-    <td data-label="Data">
-      <input type="checkbox" class="fin-check" ${allSelected ? 'checked' : ''} onchange="toggleFinGroupSelection(${unitIndex}, this.checked)">
+  // Rotulo pelo periodo real das diarias ("21-23/12 - 3 diarias"); a
+  // semana do mes fica so como apoio, pois sozinha nao diz nada.
+  const periodo = finPeriodoLabel(unit.entries);
+  let html = `<tr class="fin-row fin-labor-row fin-depth-2">
+    <td data-label="Data" class="fin-data-cell">
+      <input type="checkbox" class="fin-check fin-check-filho" ${allSelected ? 'checked' : ''} onchange="toggleFinGroupSelection(${unitIndex}, this.checked)">
       <button class="fin-group-toggle" onclick="toggleFinLabor(${unitIndex})" title="Expandir diárias">${expanded ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span>' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">chevron_right</span>'}</button>
-      ${fmtDate(unit.entries[0]?.data)}
+      ${periodo}
     </td>
     <td data-label="Obra">${finText(obras)}</td>
-    <td data-label="Descrição">
+    <td data-label="Descrição"${options.hideBenef ? ' colspan="2"' : ''}>
       <span class="badge badge-blue fin-tag">Diária</span>
-      ${options.hideBenef
-        ? `<b>${finText(unit.week)}</b>`
-        : `<b><span class="fin-desc-desktop">${finText(unit.week)}</span><span class="fin-desc-mobile">${finText(unit.benef)}</span></b>`}
-      <small style="color:var(--text3)">${options.hideBenef ? '' : `<span class="fin-desc-mobile"> · ${finText(unit.week)}</span>`} · ${unit.entries.length} diária(s)</small>
+      <b>${periodo}</b>
+      <small class="fin-labor-detail">· ${finPlural(unit.entries.length, 'diária', 'diárias')} · ${finText(unit.week)}</small>
     </td>
-    <td data-label="Beneficiário">${options.hideBenef ? '—' : finText(unit.benef)}</td>
+    ${options.hideBenef ? '' : `<td data-label="Beneficiário">${finText(unit.benef)}</td>`}
     <td data-label="Valor" style="text-align:right">${finValueHtml(pseudoEntry)}</td>
     <td data-label="Status">${statusBadge(pseudoEntry.status)}</td>
     <td data-label="Ações" style="text-align:center">
@@ -4813,7 +4857,7 @@ function finLaborGroupHtml(unit, unitIndex, options = {}) {
   </tr>`;
 
   if (expanded) {
-    html += unit.entries.map(e => finEntryRow(e, { child: true, hideBenef: options.hideBenef })).join('');
+    html += unit.entries.map(e => finEntryRow(e, { child: true, depth: 3, hideBenef: options.hideBenef })).join('');
   }
   return html;
 }
@@ -4825,27 +4869,45 @@ function finPersonHeaderHtml(unit, unitIndex) {
   const detalhe = [
     unit.funcao,
     finState.groupBy === 'obra' ? finCategoryMeta(unit.category).label : '',
-    `${unit.entries.length} lançamento(s)`,
-    diarias ? `${diarias} diária(s)` : ''
+    finPlural(unit.entries.length, 'lançamento', 'lançamentos'),
+    diarias ? finPlural(diarias, 'diária', 'diárias') : ''
   ].filter(Boolean).join(' · ');
+  // Progresso da pessoa: pago + reservado contra o total. Reservado e o
+  // abatido/compensavel de lancamento ainda pendente (dinheiro nao saiu);
+  // o resto do coberto (total - a pagar) e pago de verdade.
+  // So o lado da presenca/medicao: a linha manual espelha o mesmo
+  // abatido e somar os dois duplicaria o reservado.
+  const reservado = unit.entries.reduce((a, e) => a
+    + (e.source === 'pre' ? (Number(e.abatidoDiaristaPendente) || 0) : 0)
+    + (e.source === 'med' && !e.compensacaoGravada ? (Number(e.compensavel) || 0) : 0), 0);
+  const pago = Math.max(0, (unit.total - unit.aPagar) - reservado);
+  const compensado = Math.max(0, unit.adiantado - unit.aCompensar - unit.saldoReceber);
   const valor = unit.category === 'adiantamento'
-    ? `Adiantado ${fmt(unit.adiantado)}<br><small>A compensar ${fmt(unit.aCompensar)}${unit.saldoReceber > 0 ? ` · Saldo a receber ${fmt(unit.saldoReceber)}` : ''}</small>`
-    : `Total ${fmt(unit.total)}<br><small>A pagar ${fmt(unit.aPagar)}</small>`;
-  return `<tr class="fin-row fin-person-row">
-    <td data-label="Data">
-      <input type="checkbox" class="fin-check" ${allSelected ? 'checked' : ''} onchange="toggleFinGroupSelection(${unitIndex}, this.checked)" aria-label="Selecionar lançamentos de ${finText(unit.name)}">
+    ? `Adiantado ${fmt(unit.adiantado)}<br><small>${[
+        compensado > 0.005 ? `Compensado ${fmt(compensado)}` : '',
+        `A compensar ${fmt(unit.aCompensar)}`,
+        unit.saldoReceber > 0 ? `Saldo a receber ${fmt(unit.saldoReceber)}` : ''
+      ].filter(Boolean).join(' · ')}</small>${finProgressoHtml(compensado, 0, unit.adiantado)}`
+    : `Total ${fmt(unit.total)}<br><small>${[
+        pago > 0.005 ? `Pago ${fmt(pago)}` : '',
+        reservado > 0.005 ? `Reservado ${fmt(reservado)}` : '',
+        `A pagar ${fmt(unit.aPagar)}`
+      ].filter(Boolean).join(' · ')}</small>${finProgressoHtml(pago, reservado, unit.total)}`;
+  return `<tr class="fin-row fin-person-row fin-depth-1">
+    <td data-label="Data" class="fin-data-cell">
+      <input type="checkbox" class="fin-check fin-check-pessoa" ${allSelected ? 'checked' : ''} onchange="toggleFinGroupSelection(${unitIndex}, this.checked)" aria-label="Selecionar lançamentos de ${finText(unit.name)}">
       <button class="fin-group-toggle" onclick="toggleFinPerson(${unitIndex})" title="${unit.expanded ? 'Recolher' : 'Expandir'} lançamentos de ${finText(unit.name)}" aria-expanded="${unit.expanded}">${unit.expanded ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span>' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">chevron_right</span>'}</button>
-      ${fmtDate(unit.latestDate)}
+      ${finPeriodoLabel(unit.entries)}
     </td>
     <td data-label="Obra">${finText(obras)}</td>
-    <td data-label="Descrição">
+    <td data-label="Descrição" colspan="2">
       <b>${finText(unit.name)}</b>
       <small class="fin-person-detail">${finText(detalhe)}</small>
     </td>
-    <td data-label="Beneficiário">${finText(unit.funcao || '—')}</td>
     <td data-label="Valor" style="text-align:right"><b>${valor}</b></td>
     <td data-label="Status">${statusBadge(finDerivedStatus(unit.entries))}</td>
     <td data-label="Ações" style="text-align:center">
+      ${unit.aPagar > 0 ? `<button class="btn btn-secondary btn-sm fin-pay-btn" onclick="markFinUnitPaid(${unitIndex})" title="Marcar lançamentos pendentes de ${finText(unit.name)} como pagos"><span class="material-symbols-outlined md-16" style="vertical-align:middle;">check_circle</span> Marcar pago</button>` : ''}
       <details class="fin-actions" onclick="event.stopPropagation()">
         <summary title="Ações" aria-label="Ações">⋯</summary>
         <div class="fin-actions-menu">
@@ -4863,7 +4925,7 @@ function finGroupHeaderHtml(unit, unitIndex) {
   return `<tr class="fin-group-row">
     <td colspan="7">
       <div class="fin-group-label">
-        <input type="checkbox" class="fin-check" ${allSelected ? 'checked' : ''} onchange="toggleFinGroupSelection(${unitIndex}, this.checked)">
+        <input type="checkbox" class="fin-check fin-check-grupo" ${allSelected ? 'checked' : ''} onchange="toggleFinGroupSelection(${unitIndex}, this.checked)" aria-label="Selecionar grupo">
         <button class="fin-group-toggle" onclick="toggleFinGroupCollapse(${unitIndex})" title="Recolher/expandir grupo">${collapsed ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">chevron_right</span>' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span>'}</button>
         <span>${unit.label}</span>
         <span class="badge badge-gray fin-group-count">${finGroupCountLabel(unit)}</span>
@@ -5070,7 +5132,7 @@ function renderFinTable(summary) {
   if (tfoot) {
     tfoot.innerHTML = filtered.length
       ? `<tr style="font-weight:700;background:var(--bg1);border-top:2px solid var(--accent)">
-          <td colspan="4" style="text-align:right">Total do filtro (${filtered.length} lançamento(s))</td>
+          <td colspan="4" style="text-align:right">Total do filtro (${finPlural(filtered.length, 'lançamento', 'lançamentos')})</td>
           <td style="text-align:right">${fmt(total)}<br><small style="color:var(--orange)">A pagar ${fmt(totalAPagar)}</small>${adiantadoACompensar > 0.005 ? `<br><small class="fin-adiantado-compensar">Já adiantado, a compensar na próxima medição: ${fmt(adiantadoACompensar)}</small>` : ''}</td>
           <td colspan="2"></td>
         </tr>`
@@ -5095,7 +5157,7 @@ function renderFinTable(summary) {
     if (u.kind === 'group') return finGroupHeaderHtml(u, i);
     if (u.kind === 'person') return finPersonHeaderHtml(u, i);
     if (u.kind === 'labor') return finLaborGroupHtml(u, i, { hideBenef: true });
-    return finEntryRow(u.entry, { child: u.child, hideBenef: u.hideBenef });
+    return finEntryRow(u.entry, { child: u.child, depth: u.child ? 2 : 0, hideBenef: u.hideBenef });
   }).join('');
 
   renderFinPagination(units.length, finState.page, totalPages, start, end);
