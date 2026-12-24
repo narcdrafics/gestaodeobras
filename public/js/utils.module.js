@@ -796,6 +796,226 @@ const getPresencaCusto = (p) => {
   return calcCustoPresenca({ diaria: diariaGravada, presenca: p.presenca, hnorm: p.hnorm, hextra: p.hextra, isInformal: vinculo === 'Informal' });
 };
 
+// ==================== SALDO DO DIARISTA ====================
+// O custo do diarista nasce uma única vez, na presença. Pagamento manual
+// vinculado a ele (adiantamento ou baixa da folha pelo Financeiro) é caixa
+// que abate esse saldo; nunca um segundo custo. O marcador
+// `pagamentoDiarista` distingue esse lançamento do adiantamento de
+// empreiteiro, que compensa medição. Destino legado `trab:` sozinho não
+// basta: empreiteiro também pode estar cadastrado como trabalhador e o
+// adiantamento antigo dele usava esse destino.
+const centavosSaldoDiarista = (v) => Math.round(((Number(v) || 0) + 1e-9) * 100) / 100;
+
+const codigoTrabalhadorLancamento = (f) => {
+  const destino = String((f && f.destino) || '');
+  if (destino.startsWith('trab:')) return destino.slice(5);
+  return f && f.trab ? String(f.trab) : '';
+};
+
+const trabalhadorDoLancamentoDiarista = (db, f) => {
+  const trabalhadores = (db && db.trabalhadores) || [];
+  const cod = codigoTrabalhadorLancamento(f);
+  if (cod) return trabalhadores.find(t => t && String(t.cod) === cod) || null;
+  if (f && f.pagamentoDiarista && f.forn) {
+    return trabalhadores.find(t => t && normalizeText(t.nome) === normalizeText(f.forn)) || null;
+  }
+  return null;
+};
+
+const ehPagamentoDiarista = (db, f) => Boolean(f) && f.pagamentoDiarista === true;
+
+const presencaDoTrabalhador = (p, t) => {
+  if (!p || !t) return false;
+  if (p.trab) return String(p.trab) === String(t.cod);
+  return normalizeText(p.nome) === normalizeText(t.nome);
+};
+
+const lancamentoVinculadoSaldoDiarista = (f, t) => {
+  if (!f || !t) return false;
+  if (t.admissao && f.data && String(f.data) < String(t.admissao)) return false;
+  const cod = codigoTrabalhadorLancamento(f);
+  if (cod) return cod === String(t.cod);
+  if (f.source === 'pre') return normalizeText(f.forn) === normalizeText(t.nome);
+  return ['adiantamento', 'empreiteiro'].includes(normalizeText(f.tipo))
+    && normalizeText(f.forn) === normalizeText(t.nome);
+};
+
+const valorFaceLancamentoSaldo = (f) => {
+  const real = parseMoney(f && f.real);
+  return real > 0 ? real : parseMoney(f && f.prev);
+};
+
+const valorPagoLancamentoSaldo = (f) => {
+  const status = normalizePgtoStatus(f && (f.status || f.pgtoStatus));
+  const face = valorFaceLancamentoSaldo(f);
+  if (status === 'Pago') return centavosSaldoDiarista(face);
+  if (status === 'Parcial') {
+    const pago = parseMoney(f && f.valpago);
+    return centavosSaldoDiarista(face > 0 ? Math.min(pago, face) : pago);
+  }
+  return 0;
+};
+
+/**
+ * Saldo a receber do diarista, com a composição que o modal exibe.
+ * `options.obra` recorta as presenças da obra (pagamento antigo sem obra
+ * continua abatendo: o trabalhador recebeu, esteja em qual obra estiver);
+ * `options.data` acumula só até a data do lançamento. Almoço não entra:
+ * é custo da obra com terceiro, não ganho do trabalhador. CLT não tem
+ * saldo de diária (fecha mensal). `excludeFinanceiroIdx` tira o próprio
+ * lançamento ao editar, para ele não abater contra si mesmo.
+ */
+const saldoDiarista = (db, trabalhador, options = {}) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const t = trabalhador || {};
+  const ehCLT = trabalhadorCLT(t);
+  const obra = options.obra ? String(options.obra) : '';
+  const data = options.data ? String(options.data).slice(0, 10) : '';
+  const aposAdmissao = (d) => !t.admissao || !d || String(d) >= String(t.admissao);
+
+  let gerado = 0;
+  let pagoPresenca = 0;
+  let presencas = 0;
+  if (!ehCLT) {
+    (safeDb.presenca || []).forEach(p => {
+      if (!presencaDoTrabalhador(p, t) || !aposAdmissao(p.data)) return;
+      if (obra && String(p.obra || '') !== obra) return;
+      if (data && (!p.data || String(p.data) > data)) return;
+      const total = getPresencaCusto(p);
+      if (!(total > 0)) return;
+      presencas++;
+      gerado += total;
+      const status = normalizePgtoStatus(p.pgtoStatus);
+      if (status === 'Pago') pagoPresenca += total;
+      else if (status === 'Parcial') pagoPresenca += Math.min(parseMoney(p.valpago), total);
+    });
+  }
+
+  let pagoManual = 0;
+  (safeDb.financeiro || []).forEach((f, idx) => {
+    if (idx === options.excludeFinanceiroIdx) return;
+    if (!lancamentoVinculadoSaldoDiarista(f, t)) return;
+    if (obra && f.obra && String(f.obra) !== obra) return;
+    if (data && f.data && String(f.data) > data) return;
+    pagoManual += valorPagoLancamentoSaldo(f);
+  });
+
+  gerado = centavosSaldoDiarista(gerado);
+  pagoPresenca = centavosSaldoDiarista(pagoPresenca);
+  pagoManual = centavosSaldoDiarista(pagoManual);
+  const jaPago = centavosSaldoDiarista(pagoPresenca + pagoManual);
+  const saldo = centavosSaldoDiarista(gerado - jaPago);
+  return {
+    ehCLT, gerado, pagoPresenca, pagoManual, jaPago, saldo,
+    saldoPositivo: Math.max(0, saldo), presencas
+  };
+};
+window.saldoDiarista = saldoDiarista;
+window.ehPagamentoDiarista = ehPagamentoDiarista;
+
+/**
+ * Aloca cada pagamento de diarista contra as presenças em aberto do mesmo
+ * trabalhador/obra, FIFO. A parte já paga e a parte ainda pendente do
+ * lançamento abatem o aPagar da presença: sem isso, adiantamento parcial
+ * de R$ 1.000 com R$ 400 pagos sobre saldo de R$ 1.500 mostraria
+ * R$ 1.100 (presença) + R$ 600 (lançamento) = R$ 1.700 a pagar, quando o
+ * caixa futuro é R$ 1.100. Calculado sobre os arrays inteiros, antes dos
+ * filtros de período, como a compensação de medição.
+ */
+const alocacaoPagamentosDiarista = (fin, pres, trabalhadores) => {
+  const db = { financeiro: fin || [], presenca: pres || [], trabalhadores: trabalhadores || [] };
+  const porFinanceiro = new Map();
+  const porPresenca = new Map();
+  const ordem = (item) => `${String(item.data || '')}|${String(item.idx).padStart(12, '0')}`;
+
+  const pagamentos = [];
+  (fin || []).forEach((f, idx) => {
+    if (!ehPagamentoDiarista(db, f)) return;
+    if (normalizeText(f.tipo).includes('desconto')) return;
+    const trabalhador = trabalhadorDoLancamentoDiarista(db, f);
+    if (trabalhador && trabalhadorCLT(trabalhador)) return;
+    const face = valorFaceLancamentoSaldo(f);
+    if (!(face > 0)) return;
+    const pago = valorPagoLancamentoSaldo(f);
+    pagamentos.push({
+      idx, f, data: f.data || '', trabalhador,
+      cod: codigoTrabalhadorLancamento(f),
+      nome: (trabalhador && trabalhador.nome) || f.forn || '',
+      restantePago: pago,
+      restantePendente: centavosSaldoDiarista(Math.max(0, face - pago)),
+      abatido: 0, abatidoPago: 0, abatidoPendente: 0
+    });
+  });
+  pagamentos.sort((a, b) => ordem(a).localeCompare(ordem(b)));
+
+  const abertas = [];
+  (pres || []).forEach((p, idx) => {
+    const total = getPresencaCusto(p);
+    if (!(total > 0)) return;
+    const status = normalizePgtoStatus(p.pgtoStatus);
+    const pagoProprio = status === 'Pago'
+      ? total
+      : (status === 'Parcial' ? Math.min(parseMoney(p.valpago), total) : 0);
+    const aberto = centavosSaldoDiarista(total - pagoProprio);
+    if (!(aberto > 0)) return;
+    abertas.push({
+      idx, p, data: p.data || '', restante: aberto,
+      abatido: 0, abatidoPago: 0, abatidoPendente: 0
+    });
+  });
+  abertas.sort((a, b) => ordem(a).localeCompare(ordem(b)));
+
+  const mesmoTrabalhador = (pagamento, aberta) => {
+    const p = aberta.p;
+    if (pagamento.cod && p.trab) return String(p.trab) === pagamento.cod;
+    if (pagamento.trabalhador) return presencaDoTrabalhador(p, pagamento.trabalhador);
+    return !p.trab && normalizeText(p.nome) === normalizeText(pagamento.nome);
+  };
+
+  pagamentos.forEach(pagamento => {
+    abertas.forEach(aberta => {
+      if (!(aberta.restante > 0)) return;
+      if (!(pagamento.restantePago > 0) && !(pagamento.restantePendente > 0)) return;
+      if (!mesmoTrabalhador(pagamento, aberta)) return;
+      if (pagamento.f.obra && String(aberta.p.obra || '') !== String(pagamento.f.obra)) return;
+      if (pagamento.trabalhador && pagamento.trabalhador.admissao
+        && aberta.p.data && String(aberta.p.data) < String(pagamento.trabalhador.admissao)) return;
+
+      const usoPago = centavosSaldoDiarista(Math.min(aberta.restante, pagamento.restantePago));
+      aberta.restante = centavosSaldoDiarista(aberta.restante - usoPago);
+      pagamento.restantePago = centavosSaldoDiarista(pagamento.restantePago - usoPago);
+      const usoPendente = centavosSaldoDiarista(Math.min(aberta.restante, pagamento.restantePendente));
+      aberta.restante = centavosSaldoDiarista(aberta.restante - usoPendente);
+      pagamento.restantePendente = centavosSaldoDiarista(pagamento.restantePendente - usoPendente);
+
+      const uso = centavosSaldoDiarista(usoPago + usoPendente);
+      if (!(uso > 0)) return;
+      pagamento.abatido = centavosSaldoDiarista(pagamento.abatido + uso);
+      pagamento.abatidoPago = centavosSaldoDiarista(pagamento.abatidoPago + usoPago);
+      pagamento.abatidoPendente = centavosSaldoDiarista(pagamento.abatidoPendente + usoPendente);
+      aberta.abatido = centavosSaldoDiarista(aberta.abatido + uso);
+      aberta.abatidoPago = centavosSaldoDiarista(aberta.abatidoPago + usoPago);
+      aberta.abatidoPendente = centavosSaldoDiarista(aberta.abatidoPendente + usoPendente);
+    });
+    porFinanceiro.set(pagamento.idx, {
+      abatido: pagamento.abatido,
+      abatidoPago: pagamento.abatidoPago,
+      abatidoPendente: pagamento.abatidoPendente,
+      excedente: centavosSaldoDiarista(pagamento.restantePago + pagamento.restantePendente)
+    });
+  });
+  abertas.forEach(aberta => {
+    if (aberta.abatido > 0) {
+      porPresenca.set(aberta.idx, {
+        abatido: aberta.abatido,
+        abatidoPago: aberta.abatidoPago,
+        abatidoPendente: aberta.abatidoPendente
+      });
+    }
+  });
+  return { porFinanceiro, porPresenca };
+};
+
 function buildFinancePeriodBounds(options = {}) {
   let dataInicio = options.dataInicio || '';
   let dataFim = options.dataFim || '';
@@ -918,6 +1138,10 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
   // Financeiro. Calculado sobre os arrays inteiros, como o compensável
   // acima: filtro de período não muda o estado do lançamento.
   const compensacaoAdiantamentos = compensacaoPorAdiantamento(contexto);
+  // Pagamento de diarista abate as presenças em aberto (ver
+  // alocacaoPagamentosDiarista): custo uma vez, na presença; o lançamento
+  // manual é só caixa e o aPagar cai pelo valor abatido.
+  const alocacaoDiarista = alocacaoPagamentosDiarista(fin, pres, contexto.trabalhadores);
 
   // Fechamento do contrato (branch 6): quando o contrato do adiantamento
   // está executado por completo (ou a obra concluída), a parte ainda não
@@ -956,8 +1180,14 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     const categoria = categorizeFinanceType(f.tipo);
     // Adiantamento fora do custo: soma só no caixa (jaPago/pendente). O
     // valor de face continua na linha; quem soma custo usa custo*.
+    // Pagamento de diarista idem, mesmo com tipo "Diarista": o custo já
+    // está nas presenças que ele abate.
     const isAdiantamento = categoria === 'adiantamento';
-    const compAdiant = isAdiantamento ? compensacaoAdiantamentos.get(i) : null;
+    const isPagamentoDiarista = ehPagamentoDiarista(contexto, f);
+    const abatimentoDiarista = isPagamentoDiarista
+      ? alocacaoDiarista.porFinanceiro.get(i) : null;
+    const compAdiant = isAdiantamento && !isPagamentoDiarista
+      ? compensacaoAdiantamentos.get(i) : null;
     const saldoReceberAdiant = compAdiant && compAdiant.aCompensar > 0
       && contratoComSaldoReceber(f) ? compAdiant.aCompensar : 0;
 
@@ -982,8 +1212,15 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       obs: f.obs || '',
       real: valor, prev, valor, hasPrev: prevRaw !== 0,
       valorRealizado, valorPrevisto,
-      custo: isAdiantamento ? 0 : valor,
-      custoRealizado: isAdiantamento ? 0 : valorRealizado,
+      custo: isAdiantamento || isPagamentoDiarista ? 0 : valor,
+      custoRealizado: isAdiantamento || isPagamentoDiarista ? 0 : valorRealizado,
+      ...(isPagamentoDiarista ? {
+        pagamentoDiarista: true,
+        abatidoDiarista: abatimentoDiarista ? abatimentoDiarista.abatido : 0,
+        abatidoDiaristaPago: abatimentoDiarista ? abatimentoDiarista.abatidoPago : 0,
+        abatidoDiaristaPendente: abatimentoDiarista ? abatimentoDiarista.abatidoPendente : 0,
+        excedenteDiarista: abatimentoDiarista ? abatimentoDiarista.excedente : valor
+      } : {}),
       ...(compAdiant ? {
         adiantamentoCompensado: compAdiant.compensado,
         adiantamentoACompensar: compAdiant.aCompensar,
@@ -1021,7 +1258,14 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     const status = normalizePgtoStatus(p.pgtoStatus);
     const valpagoRaw = parseMoney(p.valpago);
     const jaPago = status === 'Pago' ? total : (status === 'Parcial' ? Math.min(valpagoRaw, total) : 0);
-    const pendente = status === 'Pago' ? 0 : Math.max(0, total - jaPago);
+    // Pagamento manual de diarista já abateu parte (ou tudo) desta
+    // presença: o aPagar cai pelo abatido, mas jaPago não sobe aqui —
+    // o caixa já contou na linha do lançamento manual.
+    const abatimento = alocacaoDiarista.porPresenca.get(i);
+    const abatidoDiarista = abatimento ? abatimento.abatido : 0;
+    const pendente = status === 'Pago'
+      ? 0
+      : Math.max(0, centavosSaldoDiarista(total - jaPago - abatidoDiarista));
     const nome = p.nome || p.trab || 'Trabalhador';
 
     entries.push({
@@ -1037,6 +1281,9 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       valorRealizado: total, valorPrevisto: 0,
       custo: total, custoRealizado: total,
       status, jaPago, pendente,
+      abatidoDiarista,
+      abatidoDiaristaPago: abatimento ? abatimento.abatidoPago : 0,
+      abatidoDiaristaPendente: abatimento ? abatimento.abatidoPendente : 0,
       valpago: valpagoRaw,
       totalBruto: total,
       trab: p.trab || '', funcao: p.funcao || '',
@@ -1203,7 +1450,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     const custo = f.custo != null ? f.custo : f.valor;
     const cod = f.obra || 'Geral';
     if (!totalsByObra[cod]) totalsByObra[cod] = { prev: 0, real: 0, diff: 0 };
-    totalsByObra[cod].prev += f.categoria === 'adiantamento' ? 0 : f.prev;
+    totalsByObra[cod].prev += f.categoria === 'adiantamento' || f.pagamentoDiarista ? 0 : f.prev;
     totalsByObra[cod].real += custo;
     totalsByObra[cod].diff = totalsByObra[cod].real - totalsByObra[cod].prev;
 
@@ -1342,7 +1589,7 @@ const adiantamentoPendente = (db, obra, empreiteiro) => {
 
   let adiantado = 0;
   (safeDb.financeiro || []).forEach(f => {
-    if (!f || normalizeText(f.tipo) !== 'adiantamento') return;
+    if (!f || normalizeText(f.tipo) !== 'adiantamento' || ehPagamentoDiarista(safeDb, f)) return;
     if (obraCod && f.obra && String(f.obra) !== obraCod) return;
     if (!lancamentoDoContrato(safeDb, f, alvo)) return;
     adiantado += adiantamentoValorPago(f);
@@ -1473,7 +1720,7 @@ const poolAdiantamentosContrato = (db, obra, empreiteiro, excludeIdx) => {
 
   const lista = [];
   (safeDb.financeiro || []).forEach((f, idx) => {
-    if (!f || normalizeText(f.tipo) !== 'adiantamento') return;
+    if (!f || normalizeText(f.tipo) !== 'adiantamento' || ehPagamentoDiarista(safeDb, f)) return;
     if (obraCod && f.obra && String(f.obra) !== obraCod) return;
     if (!lancamentoDoContrato(safeDb, f, alvo)) return;
     const valor = adiantamentoValorPago(f);
@@ -1546,7 +1793,7 @@ const compensacaoPorAdiantamento = (db) => {
   const safeDb = db && typeof db === 'object' ? db : {};
   const lista = [];
   (safeDb.financeiro || []).forEach((f, idx) => {
-    if (!f || normalizeText(f.tipo) !== 'adiantamento') return;
+    if (!f || normalizeText(f.tipo) !== 'adiantamento' || ehPagamentoDiarista(safeDb, f)) return;
     lista.push({
       idx, id: f.id ? String(f.id) : '', f,
       valorPago: adiantamentoValorPago(f), compensado: 0, medicoes: []
@@ -1727,7 +1974,7 @@ window.aplicarCompensacaoMedicao = aplicarCompensacaoMedicao;
 const bloqueioExclusaoAdiantamento = (db, idx) => {
   const safeDb = db && typeof db === 'object' ? db : {};
   const f = (safeDb.financeiro || [])[idx];
-  if (!f || normalizeText(f.tipo) !== 'adiantamento') return null;
+  if (!f || normalizeText(f.tipo) !== 'adiantamento' || ehPagamentoDiarista(safeDb, f)) return null;
   const info = compensacaoPorAdiantamento(safeDb).get(idx);
   if (!info || !(info.compensado > 0)) return null;
   return info;
@@ -1836,7 +2083,7 @@ const buildOrcamentoBoard = (db, options = {}) => {
   const benefsNoOrcamento = new Set(budget.map(o => normalizeText(o.empreiteiro)).filter(Boolean));
   (safeDb.financeiro || []).forEach((f, finIdx) => {
     if (!f || String(f.serviceId || '') !== '') return;
-    if (normalizeText(f.tipo) !== 'adiantamento') return;
+    if (normalizeText(f.tipo) !== 'adiantamento' || ehPagamentoDiarista(safeDb, f)) return;
     const status = normalizePgtoStatus(f.status || f.pgtoStatus);
     if (status !== 'Pago' && status !== 'Parcial') return;
     if (obra && f.obra && f.obra !== obra) return;

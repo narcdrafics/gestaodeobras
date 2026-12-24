@@ -41,7 +41,7 @@ describe('trabalhadores — saldo não herda código reaproveitado', () => {
     const bloco = render.length > 200 ? render : appSrc.slice(appSrc.indexOf('function renderTrabalhadores('), appSrc.indexOf('function renderTrabalhadores(') + 4000);
     expect(bloco).toContain('const aposAdmissao = (data) =>');
     expect(bloco).toContain('aposAdmissao(p.data)');
-    expect(bloco).toContain('aposAdmissao(f.data)');
+    expect(bloco).toContain('window.saldoDiarista(DB, t)');
   });
 
   it('aposAdmissao exclui registro anterior à admissão e mantém os demais', () => {
