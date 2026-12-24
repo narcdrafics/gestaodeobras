@@ -49,6 +49,7 @@ export const calcDashboardResumo = window.calcDashboardResumo;
 export const buildObraReport = window.buildObraReport;
 export const normalizeAprovacao = window.normalizeAprovacao;
 export const medicaoAprovacao = window.medicaoAprovacao;
+export const medicaoAprovacaoExibicao = window.medicaoAprovacaoExibicao;
 export const budgetServiceKey = window.budgetServiceKey;
 export const medicaoServiceKey = window.medicaoServiceKey;
 export const normalizeServiceKey = window.normalizeServiceKey;

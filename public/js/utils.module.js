@@ -472,6 +472,44 @@ const medicaoAprovacao = (m) => (m && (m.aprovacao || m.aprovado))
   ? normalizeAprovacao(m.aprovacao || m.aprovado)
   : 'Aprovada';
 
+/**
+ * Rótulo de aprovação para exibição (fix/medicao-aprovada-parcial, pedido do
+ * Tony em 24/12/2026): aprovar uma fração do serviço não é aprovar o
+ * serviço. "Aprovada" sozinha só quando o acumulado APROVADO fecha o
+ * previsto; abaixo disso é "Aprovada parcial" com fração, percentual e
+ * saldo a executar. Tolerância de arredondamento: saldo de até 0,1% do
+ * previsto (mínimo 0,01) conta como fechado. Sem quantidade prevista
+ * (qprev <= 0) não há percentual inventado: fica "Aprovada", sem detalhe.
+ * É só clareza de status — nenhum cálculo lê este rótulo; quem decide
+ * continua sendo medicaoAprovacao() e a aprovação segue admin-only.
+ */
+const fmtQtdMedicao = (v) => {
+  const n = Math.round((Number(v) || 0) * 100) / 100;
+  return n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+};
+const medicaoAprovacaoExibicao = (info = {}) => {
+  const status = normalizeAprovacao(info.aprovacao || info.status || 'Aprovada');
+  const qprev = parseMoney(info.qprev);
+  const qacum = parseMoney(info.qacum);
+  const unid = String(info.unid || '').trim();
+  const base = { rotulo: status, detalhe: '', parcial: false, pct: null, saldo: null };
+  if (status !== 'Aprovada' || !(qprev > 0)) return base;
+  const saldo = qprev - qacum;
+  const pct = (qacum / qprev) * 100;
+  const pctTxt = `${(Math.round(pct * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+  const fracao = `${fmtQtdMedicao(qacum)} de ${fmtQtdMedicao(qprev)}${unid ? ` ${unid}` : ''}`;
+  if (saldo > Math.max(0.01, qprev * 0.001)) {
+    return {
+      rotulo: 'Aprovada parcial', parcial: true, pct, saldo,
+      detalhe: `${fracao} · ${pctTxt} · faltam ${fmtQtdMedicao(saldo)}${unid ? ` ${unid}` : ''}`
+    };
+  }
+  if (saldo < -Math.max(0.01, qprev * 0.001)) {
+    return { rotulo: 'Aprovada', parcial: false, pct, saldo, detalhe: `${fracao} · acima do previsto` };
+  }
+  return { rotulo: 'Aprovada', parcial: false, pct, saldo, detalhe: `${fracao} · 100%` };
+};
+
 /** Chave textual legada (obra + etapa + descrição), usada só como fallback/migração. */
 const normalizeServiceKey = (o) => {
   if (!o) return '';
@@ -606,7 +644,7 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
       servicos.set(key, {
         key, etapa: '', subEtapa: '', empreiteiro: '', frente: '',
         desc: '', unid: '', qprev: 0, vunit: 0, vtotal: 0,
-        qacum: 0, valorAcum: 0, count: 0, aprovPend: 0, temOrcamento: false
+        qacum: 0, qacumAprovado: 0, valorAcum: 0, count: 0, aprovPend: 0, temOrcamento: false
       });
     }
     const s = servicos.get(key);
@@ -655,6 +693,7 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
       empreiteiro: m.equipe, frente: m.frente
     });
     s.qacum += parseMoney(m.qreal);
+    if (medicaoAprovacao(m) === 'Aprovada') s.qacumAprovado += parseMoney(m.qreal);
     s.valorAcum += parseMoney(m.vtotal);
     s.count++;
     if (!(s.vunit > 0)) s.vunit = parseMoney(m.vunit);
@@ -685,7 +724,10 @@ const buildMedicaoResumo = (db, obraCod, options = {}) => {
     .map(s => ({
       ...s,
       saldo: s.qprev - s.qacum,
-      pct: s.qprev > 0 ? (s.qacum / s.qprev) * 100 : null
+      pct: s.qprev > 0 ? (s.qacum / s.qprev) * 100 : null,
+      aprovacaoExibicao: medicaoAprovacaoExibicao({
+        aprovacao: 'Aprovada', qprev: s.qprev, qacum: s.qacumAprovado, unid: s.unid
+      })
     }))
     .filter(s => s.temOrcamento || s.count > 0)
     .sort((a, b) => (a.etapa || '').localeCompare(b.etapa || '') || (a.desc || '').localeCompare(b.desc || ''));
@@ -1087,6 +1129,10 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       custo: total, custoRealizado: total,
       status, jaPago, pendente,
       aprovacao: medicaoAprovacao(m),
+      aprovacaoExibicao: medicaoAprovacaoExibicao({
+        aprovacao: medicaoAprovacao(m), qprev: m.qprev,
+        qacum: parseMoney(m.qacum) || (parseMoney(m.qant) + parseMoney(m.qreal)), unid: m.unid
+      }),
       compensado, compensavel, liquido,
       compensacaoGravada: temCompensacao,
       valpago: valpagoRaw,
@@ -1925,6 +1971,9 @@ const buildOrcamentoBoard = (db, options = {}) => {
       subEtapa: o.subEtapa || o.subetapa || '',
       medidoQtd,
       medidoValor,
+      qacumAprovado: medido ? (medido.qacumAprovado || 0) : 0,
+      aprovacaoExibicao: medido && medido.qacumAprovado > 0
+        ? medido.aprovacaoExibicao : null,
       saldo: qtd - medidoQtd,
       pct: qtd > 0 ? (medidoQtd / qtd) * 100 : null,
       pago,
@@ -2049,6 +2098,7 @@ window.CLT_REGIMES_JORNADA = CLT_REGIMES_JORNADA;
 window.cltRegimeJornada = cltRegimeJornada;
 window.normalizeAprovacao = normalizeAprovacao;
 window.medicaoAprovacao = medicaoAprovacao;
+window.medicaoAprovacaoExibicao = medicaoAprovacaoExibicao;
 window.budgetServiceKey = budgetServiceKey;
 window.medicaoServiceKey = medicaoServiceKey;
 window.normalizeServiceKey = normalizeServiceKey;
@@ -2549,6 +2599,9 @@ const buildObraReport = (db, obraCod, options = {}) => {
         qacum,
         valor: parseMoney(m.vtotal),
         aprovacao: medicaoAprovacao(m),
+        aprovacaoExibicao: medicaoAprovacaoExibicao({
+          aprovacao: medicaoAprovacao(m), qprev, qacum, unid: m.unid
+        }),
         photos: Array.isArray(m.photos) ? m.photos.filter(Boolean) : (m.photoUrl ? [m.photoUrl] : []),
         avanco: qprev > 0 ? Math.min(100, (qreal / qprev) * 100) : null,
         pctAcum: qprev > 0 ? Math.min(100, (qacum / qprev) * 100) : null

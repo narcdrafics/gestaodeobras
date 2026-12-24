@@ -194,7 +194,7 @@ describe('openMedicaoHistorico — mesmo teto no "Executado"', () => {
     expect(html).toContain('Executado</span><b>100.0%');
     expect(html).toContain('acima do previsto');
     expect(html).not.toContain('200.0%');
-    expect(html).toContain('>Aprovada</td>');
+    expect(html).toContain('Aprovada<br>'); // detalhe da fracao sob o rotulo
   });
 
   it('Laje 50% → Executado 50.0% sem selo', () => {
