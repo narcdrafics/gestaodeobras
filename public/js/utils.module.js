@@ -937,17 +937,31 @@ const saldoDiarista = (db, trabalhador, options = {}) => {
   }
 
   let pagoManual = 0;
+  // Reservado: parte ainda nao paga de lancamento pagamentoDiarista ja
+  // lancado (face - pago). Ela ja abate a presenca no Financeiro e na
+  // folha em lote (alocacaoPagamentosDiarista), entao o saldo que o
+  // modal sugere tambem desconta — senao um novo adiantamento sugere
+  // pagar o mesmo valor duas vezes (print 24/12/2026: quatro
+  // adiantamentos Pendentes abatendo presenca como se pagos). So o
+  // marcador pagamentoDiarista reserva: legado sem marcador nao abate
+  // presenca e nao entra aqui.
+  let reservadoManual = 0;
   (safeDb.financeiro || []).forEach((f, idx) => {
     if (idx === options.excludeFinanceiroIdx) return;
     if (!lancamentoVinculadoSaldoDiarista(f, t)) return;
     if (obra && f.obra && String(f.obra) !== obra) return;
     if (data && f.data && String(f.data) > data) return;
-    pagoManual += valorPagoLancamentoSaldo(f);
+    const pago = valorPagoLancamentoSaldo(f);
+    pagoManual += pago;
+    if (ehPagamentoDiarista(safeDb, f)) {
+      reservadoManual += Math.max(0, valorFaceLancamentoSaldo(f) - pago);
+    }
   });
 
   gerado = centavosSaldoDiarista(gerado);
   pagoPresenca = centavosSaldoDiarista(pagoPresenca);
   pagoManual = centavosSaldoDiarista(pagoManual);
+  reservadoManual = centavosSaldoDiarista(reservadoManual);
   const jaPago = centavosSaldoDiarista(pagoPresenca + pagoManual);
   const saldo = centavosSaldoDiarista(gerado - jaPago);
 
@@ -1018,10 +1032,14 @@ const saldoDiarista = (db, trabalhador, options = {}) => {
     });
   }
   folhaAbertaBruta = centavosSaldoDiarista(folhaAbertaBruta);
-  const folhaAbertaLiquida = centavosSaldoDiarista(folhaAbertaBruta - pagoManual);
+  if (reservadoManual > 0) {
+    addDivergencia('reservado_lancamento_pendente', -reservadoManual);
+  }
+  const folhaAbertaLiquida = centavosSaldoDiarista(
+    folhaAbertaBruta - pagoManual - reservadoManual);
   const diferencaFolhaHistorico = centavosSaldoDiarista(folhaAbertaLiquida - saldo);
   return {
-    ehCLT, gerado, pagoPresenca, pagoManual, jaPago, saldo,
+    ehCLT, gerado, pagoPresenca, pagoManual, reservadoManual, jaPago, saldo,
     saldoPositivo: Math.max(0, saldo), presencas,
     folhaAbertaBruta, folhaAbertaDias, folhaAbertaLiquida,
     folhaAbertaPositiva: Math.max(0, folhaAbertaLiquida),

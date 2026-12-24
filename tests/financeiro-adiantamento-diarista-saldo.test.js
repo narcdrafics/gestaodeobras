@@ -156,7 +156,7 @@ describe('modal financeiro — saldo automático e parcial coerente', () => {
   it('modal tem composição do saldo e recalcula por data/tipo/destino/obra', () => {
     expect(modal).toContain('id="fn-saldo-diarista"');
     expect(modal).toContain('id="fn-data" onchange="atualizarSaldoFinanceiroDiarista()"');
-    expect(modal).toContain('id="fn-tipo" onchange="atualizarSaldoFinanceiroDiarista()"');
+    expect(modal).toContain("id=\"fn-tipo\" onchange=\"this.dataset.editado='1'; atualizarSaldoFinanceiroDiarista()\"");
     expect(appSrc).toContain('atualizarSaldoFinanceiroDiarista();\n}\nwindow.onFinObraChange');
     expect(appSrc).toContain('data.pagamentoDiarista = true;');
     expect(appSrc).toContain('atualizarSaldoFinanceiroDiarista({ preservarPrev: true })');
