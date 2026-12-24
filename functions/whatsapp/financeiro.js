@@ -609,6 +609,13 @@ function montarLancamentoFinanceiro(draft = {}) {
   };
   if (draft.trabCod) lancamento.trab = draft.trabCod;
   if (draft.destino) lancamento.destino = draft.destino;
+  // Trabalhador escolhido explicitamente (não empreiteiro do orçamento):
+  // o pagamento abate o saldo de diárias, sem entrar no pool que compensa
+  // medição de empreiteiro.
+  if (draft.destinoKind === 'trabalhador'
+    && ['Adiantamento', 'Diarista'].includes(lancamento.tipo)) {
+    lancamento.pagamentoDiarista = true;
+  }
   return lancamento;
 }
 

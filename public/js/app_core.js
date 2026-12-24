@@ -2030,6 +2030,7 @@ window.popularDestinoFinanceiro = popularDestinoFinanceiro;
 function onFinObraChange() {
   popularDestinoFinanceiro();
   popularEtapasFinanceiro();
+  atualizarSaldoFinanceiroDiarista();
 }
 window.onFinObraChange = onFinObraChange;
 
@@ -2056,8 +2057,76 @@ function onFinDestinoChange() {
   } else if (v.startsWith('emp:')) {
     forn.value = v.slice(4);
   }
+  atualizarSaldoFinanceiroDiarista();
 }
 window.onFinDestinoChange = onFinDestinoChange;
+
+// Ao selecionar um diarista num lançamento Diarista/Adiantamento, o
+// Vl. Previsto nasce com o saldo dele na obra até a data do lançamento
+// (diárias geradas − já pago), sem precisar conferir a aba Financeiro.
+// O Vl. Realizado continua sendo quanto será pago agora; salvar grava o
+// marcador pagamentoDiarista e o Financeiro abate das presenças.
+// `preservarPrev` (abrir edição) só mostra a composição, sem reescrever
+// o previsto histórico; trocar trabalhador/obra/data/tipo recalcula.
+function atualizarSaldoFinanceiroDiarista(opcoes = {}) {
+  const sel = document.getElementById('fn-destino');
+  const tipo = document.getElementById('fn-tipo')?.value || '';
+  const hint = document.getElementById('fn-saldo-diarista');
+  const limpar = () => {
+    if (sel && sel.dataset) delete sel.dataset.saldoDiarista;
+    if (hint) { hint.style.display = 'none'; hint.textContent = ''; }
+    return null;
+  };
+  if (!sel || !String(sel.value || '').startsWith('trab:')) return limpar();
+  if (!['Diarista', 'Adiantamento'].includes(tipo)) return limpar();
+  const t = (DB.trabalhadores || []).find(x => String(x.cod) === sel.value.slice(5));
+  if (!t || typeof window.saldoDiarista !== 'function') return limpar();
+
+  const obra = document.getElementById('fn-obra')?.value || '';
+  const data = document.getElementById('fn-data')?.value || '';
+  const editIdx = parseEditIdx(document.getElementById('fn-edit-idx')?.value);
+  const saldo = window.saldoDiarista(DB, t, {
+    obra, data, excludeFinanceiroIdx: editIdx
+  });
+  if (saldo.ehCLT) {
+    if (sel.dataset) delete sel.dataset.saldoDiarista;
+    if (hint) {
+      hint.style.display = '';
+      hint.textContent = `${t.nome} é CLT: fecha mensal no Financeiro, sem saldo de diária para adiantar por aqui.`;
+    }
+    return saldo;
+  }
+
+  if (sel.dataset) sel.dataset.saldoDiarista = '1';
+  if (!opcoes.preservarPrev) {
+    setMoneyInput('fn-prev', saldo.saldoPositivo);
+    const desc = document.getElementById('fn-desc');
+    if (desc && editIdx < 0 && !desc.value.trim()) {
+      desc.value = `Adiantamento — ${t.nome || ''}`.trim();
+    }
+  }
+  if (hint) {
+    hint.style.display = '';
+    const composicao = `diárias geradas ${fmt(saldo.gerado)} − já pago ${fmt(saldo.jaPago)}`
+      + ` (presença ${fmt(saldo.pagoPresenca)} + lançamentos ${fmt(saldo.pagoManual)})`;
+    hint.textContent = saldo.saldo > 0
+      ? `Saldo de ${t.nome} nesta obra até a data: ${composicao} = ${fmt(saldo.saldo)}. `
+        + 'Vl. Previsto preenchido com o saldo; informe no Vl. Realizado quanto vai pagar agora e o valor abate direto do Financeiro.'
+      : saldo.saldo < 0
+        ? `Saldo de ${t.nome} nesta obra até a data: ${composicao} = ${fmt(saldo.saldo)} `
+          + `(já adiantado ${fmt(Math.abs(saldo.saldo))} além do gerado). Vl. Previsto fica zerado; um novo pagamento abate das próximas diárias.`
+        : `Saldo de ${t.nome} nesta obra até a data: ${composicao} = ${fmt(0)}. `
+          + 'Um pagamento agora vira adiantamento e abate das próximas diárias.';
+    if (editIdx >= 0 && opcoes.preservarPrev) {
+      hint.textContent += ' Este lançamento ficou fora da conta e o Vl. Previsto gravado não foi alterado.';
+    }
+  }
+  if (typeof calcFinDiff === 'function') calcFinDiff();
+  if (document.getElementById('fn-status')?.value === 'Parcial'
+    && typeof window.calcParcial === 'function') window.calcParcial('fn');
+  return saldo;
+}
+window.atualizarSaldoFinanceiroDiarista = atualizarSaldoFinanceiroDiarista;
 
 // Sugestões de etapa do orçamento: só etapas já usadas na obra selecionada.
 function popularEtapasOrcamento() {
@@ -2148,14 +2217,12 @@ function renderTrabalhadores() {
       const assid = totalAtend > 0 ? ((presentCnt / totalAtend) * 100).toFixed(0) : 0;
       const faltasMes = pres.filter(p => p.presenca === 'Falta' && (p.data || '').startsWith(currentMonth)).length;
 
-      // Cálculo de Saldo Acumulado (Simplificado: Total Gerado - Saldo Pago no Financeiro)
-      // Inclui adiantamentos/pagamentos manuais vinculados ao trabalhador.
+      // Saldo acumulado pela fonte única (saldoDiarista): diárias geradas
+      // − baixa na própria presença − pagamentos/adiantamentos manuais.
       const ehCLT = typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(t);
-      const earned = ehCLT ? 0 : pres.reduce((acc, p) => acc + (Number(p.total) || 0), 0);
-      const paid = (DB.financeiro || []).filter(f =>
-        finVinculadoAoTrabalhador(f, t) && finEntradaPaga(f) && aposAdmissao(f.data))
-        .reduce((acc, f) => acc + finValorEntrada(f), 0);
-      const saldo = earned - paid;
+      const saldo = typeof window.saldoDiarista === 'function'
+        ? window.saldoDiarista(DB, t).saldo
+        : 0;
 
       return `<tr>
           <td data-label="Cód."><span class="cod">${t.cod || '—'}</span></td>
@@ -4167,9 +4234,20 @@ function finMedicaoQuitada(entry) {
   return coberto >= (Number(entry.valor) || 0) - 0.005;
 }
 
+function finPresencaQuitadaDiarista(entry) {
+  return entry && entry.source === 'pre'
+    && !(Number(entry.pendente) > 0.005)
+    && (Number(entry.jaPago) || 0) + (Number(entry.abatidoDiaristaPago) || 0)
+      >= (Number(entry.valor) || 0) - 0.005;
+}
+
 function finStatusExibicao(entry) {
   if (finMedicaoQuitada(entry) && Number(entry.compensavel) > 0) return 'Quitado';
   if (finMedicaoQuitada(entry)) return 'Pago';
+  if (finPresencaQuitadaDiarista(entry)) return 'Pago';
+  // Presença coberta por lançamento ainda pendente: a obrigação mudou de
+  // linha, não foi paga — Parcial, nunca Pago.
+  if (entry && entry.source === 'pre' && Number(entry.abatidoDiarista) > 0) return 'Parcial';
   return entry.status;
 }
 
@@ -4185,17 +4263,19 @@ function finDerivedStatus(entries) {
   if (!entries.length) return 'Pendente';
   if (entries.every(e => e.status === 'Pago')) return 'Pago';
   if (entries.every(e => !(Number(e.pendente) > 0.005))
-    && entries.some(e => e.jaPago > 0)) return 'Pago';
-  if (entries.some(e => e.jaPago > 0)) return 'Parcial';
+    && entries.some(e => e.jaPago > 0 || Number(e.abatidoDiaristaPago) > 0)
+    && !entries.some(e => Number(e.abatidoDiaristaPendente) > 0.005)) return 'Pago';
+  if (entries.some(e => e.jaPago > 0 || Number(e.abatidoDiarista) > 0)) return 'Parcial';
   if (entries.some(e => e.status === 'Atrasado')) return 'Atrasado';
   return 'Pendente';
 }
 
 function finStatusMatches(entry, status) {
   if (!status) return true;
-  if (status === 'pago') return entry.status === 'Pago' || finMedicaoQuitada(entry);
+  if (status === 'pago') return entry.status === 'Pago' || finMedicaoQuitada(entry) || finPresencaQuitadaDiarista(entry);
   if (status === 'a-pagar') return entry.status !== 'Pago' && entry.pendente > 0;
-  if (status === 'parcial') return entry.status === 'Parcial' && !finMedicaoQuitada(entry);
+  if (status === 'parcial') return (entry.status === 'Parcial' || Number(entry.abatidoDiarista) > 0)
+    && !finMedicaoQuitada(entry) && !finPresencaQuitadaDiarista(entry);
   if (status === 'atrasado') return entry.status === 'Atrasado';
   return true;
 }
@@ -4223,6 +4303,12 @@ function finValueHtml(entry) {
     sub = '<span style="color:var(--green)">Pago</span>';
   } else if (entry.jaPago > 0) {
     sub = `<span style="color:var(--orange)">Pago ${fmt(entry.jaPago)} · falta ${fmt(entry.pendente)}</span>`;
+  }
+  if (entry.source === 'pre' && Number(entry.abatidoDiarista) > 0) {
+    const pago = Number(entry.jaPago) + Number(entry.abatidoDiaristaPago || 0);
+    sub = finPresencaQuitadaDiarista(entry)
+      ? `<span style="color:var(--green)">Pago ${fmt(pago)} · abatido do saldo ${fmt(entry.abatidoDiarista)}</span>`
+      : `<span style="color:var(--orange)">Pago ${fmt(pago)} · abatido ${fmt(entry.abatidoDiarista)} · falta ${fmt(entry.pendente)}</span>`;
   }
   // CLT: o destaque é o custo do mês da empresa (o que soma no KPI);
   // líquido é a parte do funcionário e provisão fica fora do caixa —
@@ -4253,6 +4339,17 @@ function finValueHtml(entry) {
 // empreiteiro — caixa antecipado a recuperar, não custo nem receita;
 // se uma medição nova surgir, ela compensa este saldo na baixa.
 function finAdiantamentoSeloHtml(entry) {
+  if (entry.pagamentoDiarista) {
+    const abatido = Number(entry.abatidoDiarista) || 0;
+    const excedente = Number(entry.excedenteDiarista) || 0;
+    if (abatido > 0 && excedente > 0.005) {
+      return `<span class="badge badge-yellow fin-tag fin-selo-compensacao" title="Parte abateu diárias já geradas; o excedente abate as próximas">Abatido do saldo ${fmt(abatido)} · excedente ${fmt(excedente)}</span>`;
+    }
+    if (abatido > 0) {
+      return `<span class="badge badge-green fin-tag fin-selo-compensacao" title="Valor abatido das diárias em aberto do trabalhador">Abatido do saldo ${fmt(abatido)}</span>`;
+    }
+    return `<span class="badge badge-orange fin-tag fin-selo-compensacao" title="Ainda sem diária gerada para abater; abate as próximas">A abater das próximas diárias ${fmt(excedente)}</span>`;
+  }
   if (entry.categoria !== 'adiantamento' || !entry.adiantamentoEstado) return '';
   const saldoReceber = Number(entry.adiantamentoSaldoReceber) || 0;
   if (entry.adiantamentoEstado === 'compensado') {
@@ -4512,7 +4609,12 @@ function finLaborGroupHtml(unit, unitIndex) {
   const allSelected = unit.entries.every(e => finState.selected.has(finKey(e)));
   const obras = [...new Set(unit.entries.map(e => finObraName(e.obra)))].join(', ');
   const pseudoEntry = {
-    valor: unit.valor, jaPago: unit.jaPago, pendente: unit.pendente, status: finDerivedStatus(unit.entries)
+    source: 'pre',
+    valor: unit.valor, jaPago: unit.jaPago, pendente: unit.pendente,
+    abatidoDiarista: unit.abatidoDiarista || 0,
+    abatidoDiaristaPago: unit.abatidoDiaristaPago || 0,
+    abatidoDiaristaPendente: unit.abatidoDiaristaPendente || 0,
+    status: finDerivedStatus(unit.entries)
   };
 
   let html = `<tr class="fin-row fin-labor-row">
@@ -4623,7 +4725,10 @@ function finBuildUnits(entries) {
             entries: [],
             valor: 0,
             jaPago: 0,
-            pendente: 0
+            pendente: 0,
+            abatidoDiarista: 0,
+            abatidoDiaristaPago: 0,
+            abatidoDiaristaPendente: 0
           };
           laborGroups.set(k, unit);
           units.push(unit);
@@ -4633,6 +4738,9 @@ function finBuildUnits(entries) {
         unit.valor += Number(e.valor) || 0;
         unit.jaPago += Number(e.jaPago) || 0;
         unit.pendente += Number(e.pendente) || 0;
+        unit.abatidoDiarista += Number(e.abatidoDiarista) || 0;
+        unit.abatidoDiaristaPago += Number(e.abatidoDiaristaPago) || 0;
+        unit.abatidoDiaristaPendente += Number(e.abatidoDiaristaPendente) || 0;
       } else {
         units.push({ kind: 'row', key: finKey(e), entry: e });
       }
@@ -9413,8 +9521,14 @@ function syncValpagoPorStatus(prefix) {
     valEl.value = formatMoneyBR(valpagoTotalPorPrefixo(prefix));
   } else if (status === 'Pendente' || status === 'Atrasado') {
     valEl.value = formatMoneyBR(0);
+  } else if (prefix === 'fn'
+    && document.getElementById('fn-destino')?.dataset?.saldoDiarista === '1'
+    && valEl.dataset?.editado !== '1') {
+    // Pagamento parcial do saldo: o Vl. Realizado é quanto sai agora,
+    // então ele é o Vl. Pago até a pessoa editar o campo na mão.
+    valEl.value = formatMoneyBR(parseMoney(document.getElementById('fn-real')?.value));
   }
-  // Parcial: mantém o valor digitado.
+  // Parcial fora do saldo do diarista: mantém o valor digitado.
 }
 window.syncValpagoPorStatus = syncValpagoPorStatus;
 
@@ -9432,7 +9546,13 @@ window.toggleParcial = function (prefix) {
 window.calcParcial = function (prefix) {
   let total = 0;
   let valPago = parseMoney(document.getElementById(prefix + '-valpago')?.value);
-  if (prefix === 'fn') total = parseMoney(document.getElementById('fn-real').value) || parseMoney(document.getElementById('fn-prev').value);
+  if (prefix === 'fn') {
+    // No saldo do diarista, falta é saldo (previsto) − pago, não
+    // realizado − pago: pagar 1.000 de um saldo de 1.500 deixa 500.
+    total = document.getElementById('fn-destino')?.dataset?.saldoDiarista === '1'
+      ? parseMoney(document.getElementById('fn-prev').value)
+      : (parseMoney(document.getElementById('fn-real').value) || parseMoney(document.getElementById('fn-prev').value));
+  }
   if (prefix === 'md') {
     // O total da medição é quantidade do dia × valor unitário — a mesma fonte
     // de recalcMedicao() e de saveMedicao() (vtotal: qreal * vunit). Lê o campo
@@ -9478,6 +9598,8 @@ function calcFinDiff() {
   const r = parseMoney(document.getElementById('fn-real').value);
   document.getElementById('fn-diff').value = formatMoneyBR(r - p);
   if (typeof window.syncValpagoPorStatus === 'function') window.syncValpagoPorStatus('fn');
+  if (document.getElementById('fn-status')?.value === 'Parcial'
+    && typeof window.calcParcial === 'function') window.calcParcial('fn');
 }
 function calcAvanco() {
   // Mantido por compatibilidade: o cálculo agora é acumulado.
@@ -10198,6 +10320,20 @@ async function saveFinanceiro() {
   // Guarda a escolha exata ("trab:TR001" / "emp:Edmilson") para reabrir o
   // formulário com o mesmo destino mesmo sem cadastro de trabalhador.
   if (destinoSalvo) data.destino = destinoSalvo;
+  // Pagamento contra o saldo do diarista: marcador explícito para o
+  // Financeiro abater das presenças sem virar custo de novo nem entrar
+  // no pool de adiantamento de empreiteiro.
+  const ehPagamentoSaldoDiarista = Boolean(trabCod)
+    && destinoSalvo.startsWith('trab:')
+    && ['Diarista', 'Adiantamento'].includes(data.tipo)
+    && document.getElementById('fn-destino')?.dataset?.saldoDiarista === '1';
+  if (ehPagamentoSaldoDiarista) {
+    data.pagamentoDiarista = true;
+    data.saldoDiaristaPrevisto = prev;
+  }
+  const faltaParcial = ehPagamentoSaldoDiarista
+    ? prev - valpago
+    : (Number(real) > 0 ? real : prev) - valpago;
 
   const editIdx = parseEditIdx(document.getElementById('fn-edit-idx').value);
 
@@ -10245,7 +10381,7 @@ async function saveFinanceiro() {
     DB.financeiro[editIdx] = data;
     let tmsg = 'Lançamento financeiro atualizado!';
     if (status === 'Parcial') {
-      const falta = (Number(real) > 0 ? real : prev) - valpago;
+      const falta = faltaParcial;
       tmsg = falta > 0
         ? `Status Parcial: Falta Pagar R$ ${formatMoneyBR(falta)}`
         : 'Status Parcial: Totalmente quitado.';
@@ -10259,7 +10395,7 @@ async function saveFinanceiro() {
     }
     let tmsg = 'Lançamento financeiro salvo!';
     if (status === 'Parcial') {
-      const falta = (Number(real) > 0 ? real : prev) - valpago;
+      const falta = faltaParcial;
       tmsg = falta > 0
         ? `Status Parcial: Falta Pagar R$ ${formatMoneyBR(falta)}`
         : 'Status Parcial: Totalmente quitado.';
@@ -10293,6 +10429,9 @@ async function editFinanceiro(idx) {
   document.getElementById('fn-pgto').value = f.pgto || 'PIX';
   document.getElementById('fn-status').value = f.status;
   setMoneyInput('fn-valpago', f.valpago);
+  // Valor pago histórico não é sobrescrito pelo realizado ao abrir.
+  const fnValpagoEl = document.getElementById('fn-valpago');
+  if (fnValpagoEl && fnValpagoEl.dataset) fnValpagoEl.dataset.editado = '1';
   document.getElementById('fn-nf').value = f.nf || '';
   document.getElementById('fn-obs').value = f.obs || '';
   // Destino do valor: escolha gravada, código do trabalhador ou casamento
@@ -10309,6 +10448,8 @@ async function editFinanceiro(idx) {
     popularDestinoFinanceiro(desejado);
     destinoSel.value = [...destinoSel.options].some(o => o.value === desejado) ? desejado : '';
   }
+  // Mostra a composição do saldo sem reescrever o previsto histórico.
+  atualizarSaldoFinanceiroDiarista({ preservarPrev: true });
   calcFinDiff(); // Atualiza o campo Diferença ao abrir
   toggleParcial('fn'); // Mostra/oculta campo de valpago
   if (f.status === 'Parcial') window.calcParcial('fn'); // Exibe "Falta Pagar" imediatamente

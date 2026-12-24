@@ -302,7 +302,8 @@ describe('WhatsApp financeiro — fluxo completo (admin direto)', () => {
     // finEntradaPaga + finValorEntrada): trab, status Pago, valpago.
     expect(lancamento).toMatchObject({
       trab: 'TR001', destino: 'trab:TR001', forn: 'Edmilson Sousa',
-      tipo: 'Adiantamento', status: 'Pago', valpago: 600, real: 600
+      tipo: 'Adiantamento', status: 'Pago', valpago: 600, real: 600,
+      pagamentoDiarista: true
     });
   });
 
