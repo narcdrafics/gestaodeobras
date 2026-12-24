@@ -67,13 +67,13 @@ describe('aprovacoes — contrato do cliente', () => {
 
   it('toda solicitação nasce pendente, com solicitante e expiração de 15 dias', () => {
     expect(uiSrc).toContain('const PRAZO_MS = 15 * 24 * 60 * 60 * 1000;');
-    const criacao = trecho(uiSrc, 'async function solicitarAprovacao(', 'window.solicitarAprovacao');
+    const criacao = trecho(uiSrc, 'function chaveAlvoSolicitacao(', 'window.solicitarAprovacao');
     expect(criacao).toContain("status: 'pendente'");
     expect(criacao).toContain('solicitadoPor: userId');
     expect(criacao).toContain('expiraEm: agora + PRAZO_MS');
     expect(criacao).toContain('payload: payloadFinal');
-    expect(criacao).toContain("ap.status === 'pendente'");
-    expect(criacao).toContain('Solicitação já enviada');
+    expect(criacao).toContain("ap.status !== 'pendente'");
+    expect(criacao).toContain('Já existe uma solicitação aguardando aprovação');
   });
 
   it('engenheiro decide apenas movimentação; decisão vai por API server-side', () => {

@@ -1139,6 +1139,22 @@ async function aplicarAprovacaoPorId(db, tenantId, aprovacaoId, agora = Date.now
 /** Trigger: só age na transição para 'aprovado' feita pelo cliente. */
 async function aoEscreverAprovacao(db, tenantId, aprovacaoId, depois, antes, agora = Date.now()) {
   if (!depois) return { ignorado: true };
+  // Recusada: nada é aplicado, mas quem enviou recebe o resultado no sino
+  // (antes só a aprovada notificava; a recusa era silêncio para o solicitante).
+  if (depois.status === 'rejeitado' && antes && antes.status === 'pendente') {
+    const admins = await carregarAdminsPorTenant(db, tenantId);
+    await db.ref().update(chaveNotificacao(db, tenantId, {
+      tipo: 'aprovacao_decidida',
+      titulo: 'Solicitação recusada',
+      mensagem: `${depois.descricao || 'Solicitação'} foi recusada pelo administrador.`
+        + (depois.motivo ? ` Motivo: ${depois.motivo}` : ''),
+      aprovacaoId,
+      destinatarios: destinatariosDecisao(depois, admins, true),
+      paraAdmin: false,
+      criadoEm: agora
+    }));
+    return { ignorado: true, notificado: true };
+  }
   if (depois.status !== 'aprovado') return { ignorado: true };
   if (antes && antes.status === 'aprovado') return { ignorado: true }; // update de aplicação
   return aplicarAprovacaoPorId(db, tenantId, aprovacaoId, agora);
