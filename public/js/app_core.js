@@ -683,7 +683,7 @@ const cachePaginas = {};
 const MAX_CACHE_SIZE = 10;
 
 // Use a mesma versão dos scripts base para renovar o cache do HTML
-const HTML_CACHE_VERSION = '20261224001';
+const HTML_CACHE_VERSION = '20261224002';
 
 function clearPageCache() {
   const keys = Object.keys(cachePaginas);
@@ -4156,6 +4156,8 @@ const finState = {
   periodLabel: '',
   selected: new Set(),
   expanded: new Set(),
+  expandedPeople: new Set(),
+  collapsedPeople: new Set(),
   collapsedGroups: new Set()
 };
 window.finState = finState;
@@ -4222,9 +4224,14 @@ function finDescFallback(entry) {
 // Mobile: descricao completa, pois ela e a linha principal do card.
 // As duas versoes vao no DOM e o CSS alterna por breakpoint; na
 // impressao vale a versao desktop (tabela com coluna Beneficiario).
-function finDescricaoHtml(entry) {
+function finDescricaoHtml(entry, hideBenef = false) {
   const completa = String(entry.desc || '').trim();
-  const resumida = finDescSemBeneficiario(completa, entry.benef);
+  let resumida = finDescSemBeneficiario(completa, entry.benef);
+  if (hideBenef && entry.benef) {
+    const nome = String(entry.benef).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    resumida = resumida.replace(new RegExp(`\\s*[·\-—–:;,/|]+\\s*${nome}\\s*$`, 'i'), '').trim();
+    return `<b>${finText(resumida || finDescFallback(entry))}</b>`;
+  }
   if (resumida === completa) return `<b>${finText(completa)}</b>`;
   const desktop = resumida || finDescFallback(entry);
   return `<b><span class="fin-desc-desktop">${finText(desktop)}</span>`
@@ -4240,6 +4247,74 @@ function finEntriesMap() {
 function finWeekLabel(dateStr) {
   if (window.getPeriodLabel) return window.getPeriodLabel(dateStr, 'semanal');
   return 'Semana';
+}
+
+const FIN_PERSON_CATEGORIES = ['diaristas', 'clt', 'empreiteiro', 'adiantamento'];
+const finNormPerson = (v) => String(v || '').normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+function finPersonCode(entry) {
+  if (entry.trab) return String(entry.trab);
+  const destino = String(entry.destino || '');
+  return destino.startsWith('trab:') ? destino.slice(5) : '';
+}
+
+function finPersonNameCodes(entries) {
+  const map = new Map();
+  (entries || []).forEach(e => {
+    if (!FIN_PERSON_CATEGORIES.includes(e.categoria)) return;
+    const code = finPersonCode(e);
+    const name = finNormPerson(e.benef);
+    if (!code || !name) return;
+    if (!map.has(name)) map.set(name, new Set());
+    map.get(name).add(code);
+  });
+  return map;
+}
+
+function finPersonIdentity(entry, nameCodes) {
+  const code = finPersonCode(entry);
+  const trabalhadores = (typeof DB !== 'undefined' && DB.trabalhadores) || [];
+  const worker = trabalhadores.find(t => t && (
+    (code && String(t.cod || '') === code)
+    || (!code && entry.benef && finNormPerson(t.nome) === finNormPerson(entry.benef))
+  ));
+  const destino = String(entry.destino || '');
+  const name = (worker && worker.nome)
+    || entry.benef
+    || (destino.startsWith('emp:') ? destino.slice(4) : '')
+    || 'Funcionário';
+  const normName = finNormPerson(name);
+  const codes = nameCodes && nameCodes.get(normName);
+  // Código só separa homônimos quando o mesmo nome aparece com mais de
+  // um código; fora isso, nome casa presença sem código com adiantamento
+  // vinculado pelo código, sem partir a mesma pessoa em dois dropdowns.
+  const identity = codes && codes.size > 1 && code ? `cod:${code}` : `nome:${normName}`;
+  return {
+    key: `${entry.categoria}:${identity}`,
+    name,
+    funcao: entry.funcao || (worker && (worker.funcao || worker.cargo)) || '',
+    code: code || (worker && worker.cod) || ''
+  };
+}
+
+function finPeopleCount(entries) {
+  const nameCodes = finPersonNameCodes(entries);
+  return new Set((entries || [])
+    .filter(e => FIN_PERSON_CATEGORIES.includes(e.categoria))
+    .map(e => finPersonIdentity(e, nameCodes).key)).size;
+}
+
+function finGroupCountLabel(unit) {
+  const lancamentos = `${unit.entries.length} lançamento(s)`;
+  if (finState.groupBy !== 'tipo') return lancamentos;
+  const people = unit.peopleCount || 0;
+  if (unit.rawKey === 'diaristas' || unit.rawKey === 'clt') {
+    return `${people} funcionário(s) · ${lancamentos}`;
+  }
+  if (unit.rawKey === 'empreiteiro') return `${people} empreiteiro(s) · ${lancamentos}`;
+  if (unit.rawKey === 'adiantamento') return `${people} beneficiário(s) · ${lancamentos}`;
+  return lancamentos;
 }
 
 // Medição quitada com compensação: líquido pago + compensado cobre o
@@ -4474,7 +4549,7 @@ function renderFinTabs(summary) {
   }
 
   el.innerHTML = tabs.map(t => `
-    <button type="button" class="fin-tab ${finState.categoria === t.key ? 'active' : ''}" onclick="setFinCategory('${t.key}')">
+    <button type="button" class="fin-tab ${finState.categoria === t.key ? 'active' : ''}" onclick="setFinCategory('${t.key}')" title="${t.count} lançamento(s)" aria-label="${t.label}: ${t.count} lançamento(s)">
       <span class="material-symbols-outlined md-18" style="vertical-align:middle;">${t.icon}</span>${t.label}<span class="count">${t.count}</span>
     </button>`).join('');
 }
@@ -4613,9 +4688,9 @@ function finEntryRow(entry, options = {}) {
     <td data-label="Obra">${finText(finObraName(entry.obra))}</td>
     <td data-label="Descrição">
       <span class="badge ${catBadge} fin-tag">${finText(entry.tipo)}</span>
-      ${finDescricaoHtml(entry)}${autoTag}${finAdiantamentoSeloHtml(entry)}
+      ${finDescricaoHtml(entry, options.hideBenef)}${autoTag}${finAdiantamentoSeloHtml(entry)}
     </td>
-    <td data-label="Beneficiário">${finText(entry.benef)}</td>
+    <td data-label="Beneficiário">${options.hideBenef ? '—' : finText(entry.benef)}</td>
     <td data-label="Valor" style="text-align:right">${finValueHtml(entry)}</td>
     <td data-label="Status">${statusBadge(finStatusExibicao(entry))}</td>
     <td data-label="Ações" style="text-align:center">${finEntryActions(entry)}</td>
@@ -4625,7 +4700,7 @@ function finEntryRow(entry, options = {}) {
   return html;
 }
 
-function finLaborGroupHtml(unit, unitIndex) {
+function finLaborGroupHtml(unit, unitIndex, options = {}) {
   const expanded = finState.expanded.has(unit.key);
   const allSelected = unit.entries.every(e => finState.selected.has(finKey(e)));
   const obras = [...new Set(unit.entries.map(e => finObraName(e.obra)))].join(', ');
@@ -4647,10 +4722,12 @@ function finLaborGroupHtml(unit, unitIndex) {
     <td data-label="Obra">${finText(obras)}</td>
     <td data-label="Descrição">
       <span class="badge badge-blue fin-tag">Diária</span>
-      <b><span class="fin-desc-desktop">${finText(unit.week)}</span><span class="fin-desc-mobile">${finText(unit.benef)}</span></b>
-      <small style="color:var(--text3)"><span class="fin-desc-mobile"> · ${finText(unit.week)}</span> · ${unit.entries.length} diária(s)</small>
+      ${options.hideBenef
+        ? `<b>${finText(unit.week)}</b>`
+        : `<b><span class="fin-desc-desktop">${finText(unit.week)}</span><span class="fin-desc-mobile">${finText(unit.benef)}</span></b>`}
+      <small style="color:var(--text3)">${options.hideBenef ? '' : `<span class="fin-desc-mobile"> · ${finText(unit.week)}</span>`} · ${unit.entries.length} diária(s)</small>
     </td>
-    <td data-label="Beneficiário">${finText(unit.benef)}</td>
+    <td data-label="Beneficiário">${options.hideBenef ? '—' : finText(unit.benef)}</td>
     <td data-label="Valor" style="text-align:right">${finValueHtml(pseudoEntry)}</td>
     <td data-label="Status">${statusBadge(pseudoEntry.status)}</td>
     <td data-label="Ações" style="text-align:center">
@@ -4665,9 +4742,48 @@ function finLaborGroupHtml(unit, unitIndex) {
   </tr>`;
 
   if (expanded) {
-    html += unit.entries.map(e => finEntryRow(e, { child: true })).join('');
+    html += unit.entries.map(e => finEntryRow(e, { child: true, hideBenef: options.hideBenef })).join('');
   }
   return html;
+}
+
+function finPersonHeaderHtml(unit, unitIndex) {
+  const allSelected = unit.entries.every(e => finState.selected.has(finKey(e)));
+  const obras = [...new Set(unit.entries.map(e => finObraName(e.obra)))].join(', ');
+  const diarias = unit.entries.filter(e => e.source === 'pre').length;
+  const detalhe = [
+    unit.funcao,
+    finState.groupBy === 'obra' ? finCategoryMeta(unit.category).label : '',
+    `${unit.entries.length} lançamento(s)`,
+    diarias ? `${diarias} diária(s)` : ''
+  ].filter(Boolean).join(' · ');
+  const valor = unit.category === 'adiantamento'
+    ? `Adiantado ${fmt(unit.adiantado)}<br><small>A compensar ${fmt(unit.aCompensar)}${unit.saldoReceber > 0 ? ` · Saldo a receber ${fmt(unit.saldoReceber)}` : ''}</small>`
+    : `Total ${fmt(unit.total)}<br><small>A pagar ${fmt(unit.aPagar)}</small>`;
+  return `<tr class="fin-row fin-person-row">
+    <td data-label="Data">
+      <input type="checkbox" class="fin-check" ${allSelected ? 'checked' : ''} onchange="toggleFinGroupSelection(${unitIndex}, this.checked)" aria-label="Selecionar lançamentos de ${finText(unit.name)}">
+      <button class="fin-group-toggle" onclick="toggleFinPerson(${unitIndex})" title="${unit.expanded ? 'Recolher' : 'Expandir'} lançamentos de ${finText(unit.name)}" aria-expanded="${unit.expanded}">${unit.expanded ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span>' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">chevron_right</span>'}</button>
+      ${fmtDate(unit.latestDate)}
+    </td>
+    <td data-label="Obra">${finText(obras)}</td>
+    <td data-label="Descrição">
+      <b>${finText(unit.name)}</b>
+      <small class="fin-person-detail">${finText(detalhe)}</small>
+    </td>
+    <td data-label="Beneficiário">${finText(unit.funcao || '—')}</td>
+    <td data-label="Valor" style="text-align:right"><b>${valor}</b></td>
+    <td data-label="Status">${statusBadge(finDerivedStatus(unit.entries))}</td>
+    <td data-label="Ações" style="text-align:center">
+      <details class="fin-actions" onclick="event.stopPropagation()">
+        <summary title="Ações" aria-label="Ações">⋯</summary>
+        <div class="fin-actions-menu">
+          <button onclick="toggleFinPerson(${unitIndex})">${unit.expanded ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_less</span> Recolher' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span> Ver'} lançamentos</button>
+          ${unit.aPagar > 0 ? `<button onclick="markFinUnitPaid(${unitIndex})"><span class="material-symbols-outlined md-16" style="vertical-align:middle;">check_circle</span> Marcar funcionário como pago</button>` : ''}
+        </div>
+      </details>
+    </td>
+  </tr>`;
 }
 
 function finGroupHeaderHtml(unit, unitIndex) {
@@ -4679,7 +4795,7 @@ function finGroupHeaderHtml(unit, unitIndex) {
         <input type="checkbox" class="fin-check" ${allSelected ? 'checked' : ''} onchange="toggleFinGroupSelection(${unitIndex}, this.checked)">
         <button class="fin-group-toggle" onclick="toggleFinGroupCollapse(${unitIndex})" title="Recolher/expandir grupo">${collapsed ? '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">chevron_right</span>' : '<span class="material-symbols-outlined md-16" style="vertical-align:middle;">expand_more</span>'}</button>
         <span>${unit.label}</span>
-        <span class="badge badge-gray">${unit.entries.length}</span>
+        <span class="badge badge-gray fin-group-count">${finGroupCountLabel(unit)}</span>
         <span class="fin-group-total">${unit.groupKey === 'tipo:adiantamento'
           ? `Adiantado ${fmt(unit.adiantado)} · A compensar ${fmt(unit.aCompensar)}${unit.saldoReceber > 0 ? ` · Saldo a receber ${fmt(unit.saldoReceber)}` : ''}`
           : `Total ${fmt(unit.total)} · A pagar ${fmt(unit.aPagar)}`}</span>
@@ -4713,10 +4829,12 @@ function finBuildUnits(entries) {
     units.push({
       kind: 'group',
       groupKey,
+      rawKey,
       label: finState.groupBy === 'obra'
         ? `<span class="material-symbols-outlined md-16" style="vertical-align:middle;">construction</span> ${finText(finObraName(rawKey))}`
         : `<span class="material-symbols-outlined md-16" style="vertical-align:middle;">${finCategoryMeta(rawKey).icon}</span> ${finCategoryMeta(rawKey).label}`,
       entries: groupEntries,
+      peopleCount: finPeopleCount(groupEntries),
       // Total do grupo é custo; o grupo Adiantamentos (custo zero por
       // desenho) mostra no cabeçalho o adiantado e o que resta a compensar.
       total: groupEntries.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0),
@@ -4732,39 +4850,103 @@ function finBuildUnits(entries) {
 
     if (finState.collapsedGroups.has(groupKey)) return;
 
-    const laborGroups = new Map();
+    // Pessoa é o dropdown dentro da categoria: diárias, adiantamentos e
+    // demais lançamentos do mesmo funcionário ficam juntos, sem repetir
+    // o nome em cada linha. Categorias sem pessoa seguem linha a linha.
+    const nameCodes = finPersonNameCodes(groupEntries);
+    const sequence = [];
+    const people = new Map();
     groupEntries.forEach(e => {
-      if (e.categoria === 'diaristas' && e.source === 'pre') {
-        const wk = finWeekLabel(e.data);
-        const k = `${e.benef}|${wk}`;
-        if (!laborGroups.has(k)) {
-          const unit = {
-            kind: 'labor',
-            key: `labor:${k}`,
-            benef: e.benef || 'Trabalhador',
-            week: wk,
-            entries: [],
-            valor: 0,
-            jaPago: 0,
-            pendente: 0,
-            abatidoDiarista: 0,
-            abatidoDiaristaPago: 0,
-            abatidoDiaristaPendente: 0
-          };
-          laborGroups.set(k, unit);
-          units.push(unit);
-        }
-        const unit = laborGroups.get(k);
-        unit.entries.push(e);
-        unit.valor += Number(e.valor) || 0;
-        unit.jaPago += Number(e.jaPago) || 0;
-        unit.pendente += Number(e.pendente) || 0;
-        unit.abatidoDiarista += Number(e.abatidoDiarista) || 0;
-        unit.abatidoDiaristaPago += Number(e.abatidoDiaristaPago) || 0;
-        unit.abatidoDiaristaPendente += Number(e.abatidoDiaristaPendente) || 0;
-      } else {
-        units.push({ kind: 'row', key: finKey(e), entry: e });
+      if (!FIN_PERSON_CATEGORIES.includes(e.categoria)) {
+        sequence.push({ kind: 'row', key: finKey(e), entry: e });
+        return;
       }
+      const identity = finPersonIdentity(e, nameCodes);
+      const personKey = `person:${groupKey}:${identity.key}`;
+      if (!people.has(personKey)) {
+        const person = {
+          kind: 'person',
+          key: personKey,
+          category: e.categoria,
+          name: identity.name,
+          funcao: identity.funcao,
+          entries: [],
+          latestDate: e.data || ''
+        };
+        people.set(personKey, person);
+        sequence.push(person);
+      }
+      const person = people.get(personKey);
+      person.entries.push(e);
+      if (!person.funcao && identity.funcao) person.funcao = identity.funcao;
+      if (String(e.data || '') > String(person.latestDate || '')) person.latestDate = e.data;
+    });
+
+    const personCount = people.size;
+    sequence.forEach(unit => {
+      if (unit.kind !== 'person') {
+        units.push(unit);
+        return;
+      }
+      unit.total = unit.entries.reduce((a, e) => a + (Number(e.custo != null ? e.custo : e.valor) || 0), 0);
+      unit.aPagar = unit.entries.reduce((a, e) => a + (Number(e.pendente) || 0), 0);
+      unit.adiantado = unit.entries.reduce((a, e) => a + (e.categoria === 'adiantamento' ? (Number(e.valor) || 0) : 0), 0);
+      unit.aCompensar = unit.entries.reduce((a, e) => a
+        + Math.max(0, (Number(e.adiantamentoACompensar) || 0)
+          - (Number(e.adiantamentoSaldoReceber) || 0)), 0);
+      unit.saldoReceber = unit.entries.reduce((a, e) => a + (Number(e.adiantamentoSaldoReceber) || 0), 0);
+      // Com vários funcionários, a lista abre como índice de pessoas;
+      // busca/status abrem quem casou, e funcionário único não exige
+      // um clique extra para ver o único lançamento do grupo.
+      unit.expanded = finState.expandedPeople.has(unit.key)
+        || (!finState.collapsedPeople.has(unit.key)
+          && (personCount === 1 || Boolean(finState.busca) || Boolean(finState.status)));
+      units.push(unit);
+      if (!unit.expanded) return;
+
+      const childUnits = [];
+      const laborGroups = new Map();
+      unit.entries.forEach(e => {
+        if (e.categoria === 'diaristas' && e.source === 'pre') {
+          const wk = finWeekLabel(e.data);
+          const k = `${unit.key}|${wk}`;
+          if (!laborGroups.has(k)) {
+            const labor = {
+              kind: 'labor',
+              key: `labor:${k}`,
+              benef: unit.name,
+              week: wk,
+              entries: [],
+              valor: 0,
+              jaPago: 0,
+              pendente: 0,
+              abatidoDiarista: 0,
+              abatidoDiaristaPago: 0,
+              abatidoDiaristaPendente: 0,
+              latestDate: e.data || ''
+            };
+            laborGroups.set(k, labor);
+            childUnits.push(labor);
+          }
+          const labor = laborGroups.get(k);
+          labor.entries.push(e);
+          labor.valor += Number(e.valor) || 0;
+          labor.jaPago += Number(e.jaPago) || 0;
+          labor.pendente += Number(e.pendente) || 0;
+          labor.abatidoDiarista += Number(e.abatidoDiarista) || 0;
+          labor.abatidoDiaristaPago += Number(e.abatidoDiaristaPago) || 0;
+          labor.abatidoDiaristaPendente += Number(e.abatidoDiaristaPendente) || 0;
+          if (String(e.data || '') > String(labor.latestDate || '')) labor.latestDate = e.data;
+        } else {
+          childUnits.push({
+            kind: 'row', key: finKey(e), entry: e,
+            hideBenef: true, child: true, latestDate: e.data || ''
+          });
+        }
+      });
+      childUnits
+        .sort((a, b) => String(b.latestDate || '').localeCompare(String(a.latestDate || '')))
+        .forEach(child => units.push(child));
     });
   });
   return units;
@@ -4817,7 +4999,7 @@ function renderFinTable(summary) {
   if (tfoot) {
     tfoot.innerHTML = filtered.length
       ? `<tr style="font-weight:700;background:var(--bg1);border-top:2px solid var(--accent)">
-          <td colspan="4" style="text-align:right">Total do filtro (${filtered.length})</td>
+          <td colspan="4" style="text-align:right">Total do filtro (${filtered.length} lançamento(s))</td>
           <td style="text-align:right">${fmt(total)}<br><small style="color:var(--orange)">A pagar ${fmt(totalAPagar)}</small>${adiantadoACompensar > 0.005 ? `<br><small class="fin-adiantado-compensar">Já adiantado, a compensar na próxima medição: ${fmt(adiantadoACompensar)}</small>` : ''}</td>
           <td colspan="2"></td>
         </tr>`
@@ -4840,8 +5022,9 @@ function renderFinTable(summary) {
   const indexed = units.map((u, i) => ({ u, i })).slice(start, end);
   tbody.innerHTML = indexed.map(({ u, i }) => {
     if (u.kind === 'group') return finGroupHeaderHtml(u, i);
-    if (u.kind === 'labor') return finLaborGroupHtml(u, i);
-    return finEntryRow(u.entry);
+    if (u.kind === 'person') return finPersonHeaderHtml(u, i);
+    if (u.kind === 'labor') return finLaborGroupHtml(u, i, { hideBenef: true });
+    return finEntryRow(u.entry, { child: u.child, hideBenef: u.hideBenef });
   }).join('');
 
   renderFinPagination(units.length, finState.page, totalPages, start, end);
@@ -5018,6 +5201,19 @@ window.toggleFinLabor = function (unitIndex) {
   if (!unit) return;
   if (finState.expanded.has(unit.key)) finState.expanded.delete(unit.key);
   else finState.expanded.add(unit.key);
+  renderFinanceiro();
+};
+
+window.toggleFinPerson = function (unitIndex) {
+  const unit = (window._finUnits || [])[unitIndex];
+  if (!unit || unit.kind !== 'person') return;
+  if (unit.expanded) {
+    finState.expandedPeople.delete(unit.key);
+    finState.collapsedPeople.add(unit.key);
+  } else {
+    finState.collapsedPeople.delete(unit.key);
+    finState.expandedPeople.add(unit.key);
+  }
   renderFinanceiro();
 };
 
