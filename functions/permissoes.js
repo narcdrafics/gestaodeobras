@@ -155,6 +155,15 @@ const MODULO_POR_TIPO_APROVACAO = {
   medicao_fechamento: 'medicoes'
 };
 
+// Tipo de solicitação -> módulo, para CRIAR a solicitação (inclui a
+// correção de medição). Separado
+// do mapa de decisão de propósito: decidir medição é admin-only e a
+// correção nunca pode entrar nos ramos editáveis de decisão das rules.
+const MODULO_POR_TIPO_SOLICITACAO = {
+  ...MODULO_POR_TIPO_APROVACAO,
+  medicao_correcao: 'medicoes'
+};
+
 function normalizarRolePermissao(role) {
   const bruto = String(role || '').trim().toLowerCase();
   return bruto === 'mestre' ? 'encarregado' : bruto;
@@ -255,6 +264,32 @@ function podeDecidirAprovacao(roleBruto, aprovacao, opcoes = {}) {
 }
 
 /**
+ * Quem pode CRIAR uma solicitação de aprovação de cada tipo — espelha o
+ * desvio do cliente (requerAprovacao em aprovacoes_ui.js):
+ * - encarregado/engenheiro preparam qualquer tipo e o admin decide,
+ *   salvo módulo explicitamente revogado na matriz (boolean false);
+ * - comprador escreve direto nos módulos dele; só a medição com valor
+ *   desvia para o admin (requerAprovacao('medicoes') vale para todo
+ *   não-admin), salvo medicoes revogado;
+ * - RH solicita nos módulos que ele enxerga (menuVisivel: override por
+ *   usuário vence; sem override, matriz/menu padrão);
+ * - admin/super escrevem direto e pendente/desativado não solicitam.
+ * As rules de criação são geradas desta mesma regra
+ * (scripts/gerar-permissoes.js); sem isso, o cliente desvia e o RTDB
+ * nega com PERMISSION_DENIED (encarregado + medicao_fechamento).
+ */
+function podeSolicitarAprovacao(roleBruto, tipo, opcoes = {}) {
+  const role = normalizarRolePermissao(roleBruto);
+  const moduloId = MODULO_POR_TIPO_SOLICITACAO[tipo];
+  if (!moduloId || !ROLES_EDITAVEIS.includes(role)) return false;
+  if (role === 'comprador' && tipo !== 'medicao_fechamento') return false;
+  // Correção de medição só encarregado/engenheiro submetem (fluxo do cliente).
+  if (tipo === 'medicao_correcao' && role !== 'encarregado' && role !== 'engenheiro') return false;
+  if (role === 'rh') return menuVisivel(role, moduloId, opcoes);
+  return valorConfig(opcoes.config, role, moduloId) !== false;
+}
+
+/**
  * Valida a entrada do endpoint: role editável, módulos conhecidos e
  * valores booleanos. Qualquer chave fora da whitelist é erro (não é
  * ignorada em silêncio). Devolve { role, modulos } normalizado ou lança
@@ -318,6 +353,7 @@ module.exports = {
   MODULOS,
   MODULO_POR_ID,
   MODULO_POR_TIPO_APROVACAO,
+  MODULO_POR_TIPO_SOLICITACAO,
   normalizarRolePermissao,
   ehRoleEditavel,
   valorConfig,
@@ -326,6 +362,7 @@ module.exports = {
   nosPermitidos,
   matrizEfetiva,
   podeDecidirAprovacao,
+  podeSolicitarAprovacao,
   validarEntradaPermissoes,
   aplicarEntradaPermissoes
 };
