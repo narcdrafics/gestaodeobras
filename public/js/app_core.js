@@ -2099,7 +2099,9 @@ function atualizarSaldoFinanceiroDiarista(opcoes = {}) {
 
   if (sel.dataset) sel.dataset.saldoDiarista = '1';
   if (!opcoes.preservarPrev) {
-    setMoneyInput('fn-prev', saldo.saldoPositivo);
+    // Vl. Previsto e a folha aberta liquida (o numero do Fechamento de
+    // Folha), nao o saldo historico integral de todos os meses.
+    setMoneyInput('fn-prev', saldo.folhaAbertaPositiva ?? saldo.saldoPositivo);
     const desc = document.getElementById('fn-desc');
     if (desc && editIdx < 0 && !desc.value.trim()) {
       desc.value = `Adiantamento — ${t.nome || ''}`.trim();
@@ -2107,16 +2109,31 @@ function atualizarSaldoFinanceiroDiarista(opcoes = {}) {
   }
   if (hint) {
     hint.style.display = '';
-    const composicao = `diárias geradas ${fmt(saldo.gerado)} − já pago ${fmt(saldo.jaPago)}`
-      + ` (presença ${fmt(saldo.pagoPresenca)} + lançamentos ${fmt(saldo.pagoManual)})`;
-    hint.textContent = saldo.saldo > 0
-      ? `Saldo de ${t.nome} nesta obra até a data: ${composicao} = ${fmt(saldo.saldo)}. `
-        + 'Vl. Previsto preenchido com o saldo; informe no Vl. Realizado quanto vai pagar agora e o valor abate direto do Financeiro.'
-      : saldo.saldo < 0
-        ? `Saldo de ${t.nome} nesta obra até a data: ${composicao} = ${fmt(saldo.saldo)} `
-          + `(já adiantado ${fmt(Math.abs(saldo.saldo))} além do gerado). Vl. Previsto fica zerado; um novo pagamento abate das próximas diárias.`
-        : `Saldo de ${t.nome} nesta obra até a data: ${composicao} = ${fmt(0)}. `
-          + 'Um pagamento agora vira adiantamento e abate das próximas diárias.';
+    const rotulosDivergencia = {
+      antes_da_admissao: 'pendente(s) antes da admissão cadastrada, fora do histórico',
+      apos_a_data: 'pendente(s) depois da data do lançamento, fora do histórico até a data',
+      falta_com_total: 'falta(s) com total gravado, que a folha conta e o histórico não',
+      status_pago_nao_exato: 'já paga(s) no histórico, ainda pendente(s) na folha',
+      sem_codigo_fora_da_folha: 'sem código de trabalhador, fora da linha da folha',
+      codigo_reaproveitado_outro_nome: 'de outro nome com o mesmo código, fora da linha da folha',
+      valor_divergente: 'com valor divergente entre folha e histórico'
+    };
+    const divergencias = (saldo.divergenciasFolhaHistorico || [])
+      .map(d => `${d.dias} dia(s) ${rotulosDivergencia[d.motivo] || d.motivo} (${fmt(d.valor)})`)
+      .join('; ');
+    const historico = `Saldo histórico integral nesta obra até a data: diárias geradas ${fmt(saldo.gerado)} − já pago ${fmt(saldo.jaPago)}`
+      + ` (presença ${fmt(saldo.pagoPresenca)} + lançamentos ${fmt(saldo.pagoManual)}) = ${fmt(saldo.saldo)}.`;
+    const folha = `Folha aberta de ${t.nome} nesta obra: ${saldo.folhaAbertaDias} dia(s) pendente(s) ${fmt(saldo.folhaAbertaBruta)}`
+      + ` − adiantamentos já pagos ${fmt(saldo.pagoManual)} = ${fmt(saldo.folhaAbertaLiquida)}`;
+    hint.textContent = saldo.folhaAbertaLiquida > 0
+      ? `${folha}. Vl. Previsto preenchido com a folha aberta; informe no Vl. Realizado quanto vai pagar agora e o valor abate direto do Financeiro. ${historico}`
+      : saldo.folhaAbertaLiquida < 0
+        ? `${folha} (já adiantado ${fmt(Math.abs(saldo.folhaAbertaLiquida))} além da folha aberta). Vl. Previsto fica zerado; um novo pagamento abate das próximas diárias. ${historico}`
+        : `${folha}. Um pagamento agora vira adiantamento e abate das próximas diárias. ${historico}`;
+    if (Math.abs(saldo.diferencaFolhaHistorico || 0) >= 0.005) {
+      hint.textContent += ` Diferença folha × histórico: ${fmt(saldo.diferencaFolhaHistorico)}`
+        + (divergencias ? ` — ${divergencias}.` : '.');
+    }
     if (editIdx >= 0 && opcoes.preservarPrev) {
       hint.textContent += ' Este lançamento ficou fora da conta e o Vl. Previsto gravado não foi alterado.';
     }
@@ -2220,9 +2237,13 @@ function renderTrabalhadores() {
       // Saldo acumulado pela fonte única (saldoDiarista): diárias geradas
       // − baixa na própria presença − pagamentos/adiantamentos manuais.
       const ehCLT = typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(t);
-      const saldo = typeof window.saldoDiarista === 'function'
-        ? window.saldoDiarista(DB, t).saldo
+      const saldoObj = typeof window.saldoDiarista === 'function'
+        ? window.saldoDiarista(DB, t)
+        : null;
+      const saldo = saldoObj
+        ? (saldoObj.folhaAbertaLiquida ?? saldoObj.saldo)
         : 0;
+      const saldoHistorico = saldoObj ? saldoObj.saldo : 0;
 
       return `<tr>
           <td data-label="Cód."><span class="cod">${t.cod || '—'}</span></td>
@@ -2234,7 +2255,7 @@ function renderTrabalhadores() {
             </div>
           </td>
           <td data-label="Faltas (Mês)" style="font-weight:600;color:${faltasMes > 0 ? 'var(--red)' : 'var(--text3)'}">${faltasMes}</td>
-          <td data-label="Saldo Acum.">${ehCLT ? '<span style="color:var(--text3)" title="CLT fecha mensal no Financeiro, sem saldo de diária">CLT mensal</span>' : `<b style="color:${saldo > 0 ? 'var(--orange)' : 'var(--text3)'}">${fmt(saldo)}</b>`}</td>
+          <td data-label="Saldo folha aberta">${ehCLT ? '<span style="color:var(--text3)" title="CLT fecha mensal no Financeiro, sem saldo de diária">CLT mensal</span>' : `<b style="color:${saldo > 0 ? 'var(--orange)' : 'var(--text3)'}" title="Folha aberta (pendências − adiantamentos pagos); saldo histórico integral: ${fmt(saldoHistorico)}">${fmt(saldo)}</b>`}</td>
           <td data-label="Diária/Salário">${ehCLT ? `${fmt(t.salarioBase)}<br><small style="color:var(--text3)">salário CLT</small>` : fmt(t.diaria)}</td>
           <td data-label="Status">${statusBadge(t.status)}</td>
           <td>
@@ -9719,7 +9740,8 @@ window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) 
   // misturar pendências de obras diferentes só porque o código do trabalhador
   // coincide (importações antigas reaproveitaram TR001..TR004 em OB004).
   let pendentesRaw = (DB.presenca || []).filter(p => {
-    if (!p || p.pgtoStatus === 'Pago' || !p.data) return false;
+    const statusNorm = typeof normNome === 'function' ? normNome(p && p.pgtoStatus) : '';
+    if (!p || statusNorm === 'pago' || statusNorm === 'quitado' || !p.data) return false;
     // CLT não fecha por diária/Pix em lote: o líquido dele sai no
     // fechamento mensal do Financeiro (categoria CLT).
     if (typeof window.trabalhadorCLT === 'function') {
@@ -9734,6 +9756,11 @@ window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) 
     return p.data >= dataIni && p.data <= dataFim;
   });
 
+  // Adiantamento de diarista ja lancado abate a folha: sem isso a folha
+  // cobraria de novo o que o modal ja adiantou.
+  const alocacaoDiarista = typeof window.alocacaoPagamentosDiarista === 'function'
+    ? window.alocacaoPagamentosDiarista(DB.financeiro || [], DB.presenca || [], DB.trabalhadores || [])
+    : null;
   const saldos = {};
   pendentesRaw.forEach(p => {
     // Chave por obra + código + nome do registro: nunca agrupe "Valdenir"
@@ -9744,7 +9771,17 @@ window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) 
     const codigo = String(p.trab || '').trim();
     const key = `${obra}::${codigo}::${nomeRegistro.toLowerCase()}`;
 
-    let devido = parseMoney(p.total) - (p.pgtoStatus === 'Parcial' ? parseMoney(p.valpago) : 0);
+    const ehFalta = typeof normNome === 'function' && normNome(p.presenca) === 'falta';
+    const statusParcial = typeof normNome === 'function'
+      ? ['parcial', 'pago parcial'].includes(normNome(p.pgtoStatus))
+      : p.pgtoStatus === 'Parcial';
+    const abatido = alocacaoDiarista
+      ? (alocacaoDiarista.porPresenca.get((DB.presenca || []).indexOf(p))?.abatido || 0)
+      : 0;
+    const custoPresenca = typeof window.getPresencaCusto === 'function'
+      ? window.getPresencaCusto(p) : parseMoney(p.total);
+    let devido = ehFalta ? 0
+      : custoPresenca - (statusParcial ? parseMoney(p.valpago) : 0) - abatido;
     if (devido > 0) {
       if (!saldos[key]) {
         saldos[key] = { chave: key, nome: nomeRegistro, cod: codigo, funcao: p.funcao, obra, diarias: 0, valor: 0, indices: [], datas: [], descontados: [] };
@@ -9879,7 +9916,8 @@ window.processLotePgto = async function () {
     if (item) {
       item.indices.forEach(p => {
         p.pgtoStatus = 'Pago';
-        p.valpago = p.total;
+        p.valpago = typeof window.getPresencaCusto === 'function'
+          ? window.getPresencaCusto(p) : p.total;
       });
     }
   });

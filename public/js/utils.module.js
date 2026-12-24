@@ -874,6 +874,9 @@ const presencaDoTrabalhador = (p, t) => {
 
 const lancamentoVinculadoSaldoDiarista = (f, t) => {
   if (!f || !t) return false;
+  // Destino explicito de empreiteiro nao abate saldo de diarista, mesmo
+  // com o mesmo nome cadastrado como trabalhador: sao pools separados.
+  if (String(f.destino || '').startsWith('emp:')) return false;
   if (t.admissao && f.data && String(f.data) < String(t.admissao)) return false;
   const cod = codigoTrabalhadorLancamento(f);
   if (cod) return cod === String(t.cod);
@@ -947,9 +950,83 @@ const saldoDiarista = (db, trabalhador, options = {}) => {
   pagoManual = centavosSaldoDiarista(pagoManual);
   const jaPago = centavosSaldoDiarista(pagoPresenca + pagoManual);
   const saldo = centavosSaldoDiarista(gerado - jaPago);
+
+  // Folha aberta: mesmo recorte do Fechamento de Folha em "Todas as
+  // Pendências" (obra + código + nome do registro, presença não paga,
+  // devido = total gravado − parcial já pago), sem corte de admissão nem
+  // de data. É o número que o Tony usa para pagar; o saldo histórico
+  // integral acima continua existindo, rotulado, e a diferença entre os
+  // dois sai decomposta por motivo — nunca divergência silenciosa.
+  // Print 24/12/2026 (Valdenir): folha 23 dias/R$ 1.610,00 × histórico
+  // R$ 14.455,00 − R$ 13.055,00 = R$ 1.400,00; os R$ 210,00 são 3 diárias
+  // pendentes que a folha conta e o histórico não (ex.: antes da
+  // admissão cadastrada).
+  let folhaAbertaBruta = 0;
+  let folhaAbertaDias = 0;
+  const divergenciasMap = new Map();
+  const addDivergencia = (motivo, valor) => {
+    const v = centavosSaldoDiarista(valor);
+    if (Math.abs(v) < 0.005) return;
+    const atual = divergenciasMap.get(motivo) || { motivo, valor: 0, dias: 0 };
+    atual.valor = centavosSaldoDiarista(atual.valor + v);
+    atual.dias += 1;
+    divergenciasMap.set(motivo, atual);
+  };
+  if (!ehCLT) {
+    (safeDb.presenca || []).forEach(p => {
+      if (!p) return;
+      if (obra && String(p.obra || "") !== obra) return;
+      const nomeMatch = normalizeText(p.nome) === normalizeText(t.nome);
+      const codMatch = Boolean(p.trab) && String(p.trab) === String(t.cod);
+      const status = normalizePgtoStatus(p.pgtoStatus);
+      const custo = getPresencaCusto(p);
+      const pagoPres = custo > 0
+        ? (status === "Pago" ? custo
+          : (status === "Parcial" ? Math.min(parseMoney(p.valpago), custo) : 0))
+        : 0;
+      const incluidoHistorico = aposAdmissao(p.data)
+        && (!data || (p.data && String(p.data) <= data));
+      const contribHistorico = incluidoHistorico && custo > 0
+        ? centavosSaldoDiarista(custo - pagoPres) : 0;
+      if (!nomeMatch || !codMatch) {
+        // Histórico conta por código mesmo com outro nome (código
+        // reaproveitado); a folha agrupa por nome e não mostra aqui.
+        if (codMatch && presencaDoTrabalhador(p, t)) {
+          addDivergencia("codigo_reaproveitado_outro_nome", -contribHistorico);
+        } else if (nomeMatch && !p.trab) {
+          addDivergencia("sem_codigo_fora_da_folha", -contribHistorico);
+        }
+        return;
+      }
+      const devidoFolha = status === "Pago" ? 0
+        : centavosSaldoDiarista(custo
+          - (status === "Parcial" ? parseMoney(p.valpago) : 0));
+      if (devidoFolha > 0) {
+        folhaAbertaBruta += devidoFolha;
+        folhaAbertaDias += 1;
+      }
+      const diff = centavosSaldoDiarista(
+        Math.max(0, devidoFolha) - contribHistorico);
+      if (diff !== 0) {
+        let motivo = "valor_divergente";
+        if (!aposAdmissao(p.data)) motivo = "antes_da_admissao";
+        else if (data && p.data && String(p.data) > data) motivo = "apos_a_data";
+        else if (normalizeText(p.presenca) === "falta") motivo = "falta_com_total";
+        else if (status === "Pago") motivo = "status_pago_nao_exato";
+        addDivergencia(motivo, diff);
+      }
+    });
+  }
+  folhaAbertaBruta = centavosSaldoDiarista(folhaAbertaBruta);
+  const folhaAbertaLiquida = centavosSaldoDiarista(folhaAbertaBruta - pagoManual);
+  const diferencaFolhaHistorico = centavosSaldoDiarista(folhaAbertaLiquida - saldo);
   return {
     ehCLT, gerado, pagoPresenca, pagoManual, jaPago, saldo,
-    saldoPositivo: Math.max(0, saldo), presencas
+    saldoPositivo: Math.max(0, saldo), presencas,
+    folhaAbertaBruta, folhaAbertaDias, folhaAbertaLiquida,
+    folhaAbertaPositiva: Math.max(0, folhaAbertaLiquida),
+    diferencaFolhaHistorico,
+    divergenciasFolhaHistorico: [...divergenciasMap.values()]
   };
 };
 window.saldoDiarista = saldoDiarista;
@@ -1021,7 +1098,8 @@ const alocacaoPagamentosDiarista = (fin, pres, trabalhadores) => {
       if (!mesmoTrabalhador(pagamento, aberta)) return;
       if (pagamento.f.obra && String(aberta.p.obra || '') !== String(pagamento.f.obra)) return;
       if (pagamento.trabalhador && pagamento.trabalhador.admissao
-        && aberta.p.data && String(aberta.p.data) < String(pagamento.trabalhador.admissao)) return;
+        && aberta.p.data && String(aberta.p.data) < String(pagamento.trabalhador.admissao)
+        && normalizeText(aberta.p.nome) !== normalizeText(pagamento.nome)) return;
 
       const usoPago = centavosSaldoDiarista(Math.min(aberta.restante, pagamento.restantePago));
       aberta.restante = centavosSaldoDiarista(aberta.restante - usoPago);
@@ -1057,6 +1135,8 @@ const alocacaoPagamentosDiarista = (fin, pres, trabalhadores) => {
   });
   return { porFinanceiro, porPresenca };
 };
+
+window.alocacaoPagamentosDiarista = alocacaoPagamentosDiarista;
 
 function buildFinancePeriodBounds(options = {}) {
   let dataInicio = options.dataInicio || '';

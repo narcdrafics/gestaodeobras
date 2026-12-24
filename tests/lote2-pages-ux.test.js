@@ -130,7 +130,7 @@ describe('LOTE 2 — shells escopados e contratos preservados', () => {
     const colunasTrab = paginas.trabalhadores.indexOf('<th>Cód.</th>');
     expect(colunasTrab).toBeLessThan(paginas.trabalhadores.indexOf('<th>Nome / Função</th>'));
     expect(paginas.trabalhadores.indexOf('<th>Faltas (Mês)</th>'))
-      .toBeLessThan(paginas.trabalhadores.indexOf('<th>Saldo Acum.</th>'));
+      .toBeLessThan(paginas.trabalhadores.indexOf('<th>Saldo folha aberta</th>'));
 
     const colunasMov = paginas.movEstoque.indexOf('<th>Data</th>');
     expect(colunasMov).toBeLessThan(paginas.movEstoque.indexOf('<th>Cód. Mat.</th>'));
