@@ -1681,7 +1681,8 @@ function renderObraDetalhe() {
       : '<div class="od-empty">Cadastre serviços no Orçamento para comparar previsto e medido.</div>'}
   `);
 
-  const resumoMed = window.buildMedicaoResumo ? window.buildMedicaoResumo(DB, cod) : { medicoes: [], totais: {} };
+  const resumoMed = window.buildMedicaoResumo ? window.buildMedicaoResumo(DB, cod) : { medicoes: [], servicos: [], totais: {} };
+  const servicoMedPorChave = new Map((resumoMed.servicos || []).map(sv => [sv.key, sv]));
   const medicoes = (resumoMed.medicoes || []).slice(0, 4);
   safeSetInner('od-medicoes', `
     <div class="od-card-head">
@@ -1689,7 +1690,10 @@ function renderObraDetalhe() {
       <button type="button" class="od-link" data-cod="${escObra(cod)}" onclick="irParaObraNaTela('medicao', 'med-filter-obra', this.dataset.cod, 'renderMedicao')">Ver todas <span class="material-symbols-outlined">arrow_forward</span></button>
     </div>
     ${medicoes.length ? `<ul class="od-lista-medicoes">${medicoes.map(m => {
-      const aprov = window.medicaoAprovacao ? window.medicaoAprovacao(m) : (m.aprovacao || 'Aprovada');
+      const aprovBase = window.medicaoAprovacao ? window.medicaoAprovacao(m) : (m.aprovacao || 'Aprovada');
+      const svMed = window.medicaoServiceKey ? servicoMedPorChave.get(window.medicaoServiceKey(m)) : null;
+      const aprov = aprovBase === 'Aprovada' && svMed && svMed.aprovacaoExibicao
+        ? svMed.aprovacaoExibicao.rotulo : aprovBase;
       const classe = aprov === 'Aprovada' ? 'is-ok' : aprov === 'Rejeitada' ? 'is-alert' : 'is-warn';
       return `<li><span><b>${escObra(m.cod || m.servico || 'Medição')}</b><small>${escObra(m.servico || m.etapa || '—')} · ${escObra(odFmtDate(m.semana || m.data))}</small></span>
         <span class="od-tag ${classe}">${escObra(aprov)}</span><b>${compactarBRL(m.vtotal)}</b></li>`;
@@ -5123,7 +5127,7 @@ function renderOrcamento() {
           <td data-label="Qtd. Prev." class="num">${o.qtd || 0}</td>
           <td data-label="Vl. Unit." class="num">${fmt(o.vunit)}</td>
           <td data-label="Previsto" class="num">${fmt(o.vtotal)}</td>
-          <td data-label="Medido" class="num">${fmt(o.medidoValor)}<small class="orc-med-qtd">${o.medidoQtd || 0} ${orcEsc(o.unid || '')}</small></td>
+          <td data-label="Medido" class="num">${fmt(o.medidoValor)}<small class="orc-med-qtd">${o.medidoQtd || 0} ${orcEsc(o.unid || '')}</small>${o.aprovacaoExibicao && o.aprovacaoExibicao.parcial ? `<small class="orc-med-qtd">Aprovada parcial · ${orcEsc(o.aprovacaoExibicao.detalhe)}</small>` : ''}</td>
           <td data-label="Pago" class="num">${fmt(o.pago)}${o.adiantamento ? `<small class="orc-med-qtd">adiant. ${fmt(o.adiantamento)}</small>` : ''}${o.excesso > 0 ? `<small class="orc-excesso">Excesso ${fmt(o.excesso)}</small>` : ''}</td>
           <td data-label="A pagar" class="num">${fmt(o.aPagar)}</td>
           <td data-label="% exec.">${orcPct(o.pct)}</td>
@@ -5371,8 +5375,9 @@ function generateAuditReport() {
   const medicoesHtml = report.medicoes.length
     ? report.medicoes.map(m => {
       const photos = fotosDeRegistro(m).map(auditSafeImage).filter(Boolean);
-      const aprov = m.aprovacao || 'Aprovada';
-      const aprovCls = aprov === 'Rejeitada' ? 'audit-value-negative' : (aprov === 'Pendente' ? '' : 'audit-value-positive');
+      const aprovEx = m.aprovacaoExibicao || { rotulo: m.aprovacao || 'Aprovada', detalhe: '' };
+      const aprov = aprovEx.rotulo;
+      const aprovCls = aprov === 'Rejeitada' ? 'audit-value-negative' : (aprov === 'Pendente' || aprov === 'Aprovada parcial' ? '' : 'audit-value-positive');
       const thumbs = photos.slice(0, 3).map(u =>
         `<img class="audit-thumb" src="${esc(u)}" alt="Evidência" data-photo="${esc(u)}" onclick="openLightbox(this.dataset.photo)">`
       ).join('');
@@ -5386,7 +5391,7 @@ function generateAuditReport() {
         <td class="num">${m.qacum == null ? (m.qreal || 0) : m.qacum}</td>
         <td class="num">${m.pctAcum == null ? '—' : `${m.pctAcum.toFixed(1)}%`}</td>
         <td class="num">${fmt(m.valor)}</td>
-        <td class="${aprovCls}">${esc(aprov)}</td>
+        <td class="${aprovCls}">${esc(aprov)}${aprovEx.detalhe ? `<br><span class="audit-muted">${esc(aprovEx.detalhe)}</span>` : ''}</td>
         <td>${esc(m.pgtoStatus || 'Pendente')}</td>
         <td>${thumbs || '<span class="audit-muted">—</span>'}${extra}</td>
       </tr>`;
@@ -6067,10 +6072,18 @@ function renderMedicao() {
           ? (quebraPgto.compensavel > 0 ? 'Quitado' : 'Pago')
           : 'Pendente';
       const aprovLista = medicoes.map(m => window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada');
-      const aprov = aprovLista.includes('Rejeitada') ? 'Rejeitada'
+      const aprovBase = aprovLista.includes('Rejeitada') ? 'Rejeitada'
         : aprovLista.includes('Pendente') ? 'Pendente'
           : medicoes.length ? 'Aprovada' : '—';
+      // Aprovar uma fracao nao aprova o servico: com saldo a executar o
+      // selo e "Aprovada parcial" com fracao/percentual/saldo (historico
+      // aprovado do servico, nao so o periodo filtrado).
+      const aprovEx = aprovBase === 'Aprovada' && s.aprovacaoExibicao
+        ? s.aprovacaoExibicao : { rotulo: aprovBase, detalhe: '', parcial: false };
+      const aprov = aprovEx.rotulo;
       const aprovClass = aprov === 'Aprovada' ? 'badge-green' : aprov === 'Rejeitada' ? 'badge-red' : 'badge-orange';
+      const aprovDetalheHtml = aprovEx.detalhe
+        ? `<br><span class="med-muted">${medicaoEsc(aprovEx.detalhe)}</span>` : '';
       const pct = s.pct == null ? null : s.pct;
       const fill = pct == null ? 0 : Math.max(0, Math.min(100, pct));
       const over = pct != null && pct > 100;
@@ -6093,7 +6106,7 @@ function renderMedicao() {
         return `<tr class="med-row" data-key="${medicaoEsc(s.key)}" title="Clique para adicionar medição neste serviço" onclick="medicaoServicoClick(event, this.dataset.key)">
           <td data-label="Serviço"><b>${medicaoEsc(s.desc || '—')}</b>${tagRevisar}<br><span class="med-muted">${medicaoEsc(s.etapa || '—')}${s.subEtapa ? ` · ${medicaoEsc(s.subEtapa)}` : ''}</span>${alertaPendente ? `<br>${alertaPendente}` : ''}</td>
           <td class="num" data-label="Valor medido">${fmt(aprovacao ? valorFiltrado : s.valorAcum)}${quebraHtml}</td>
-          <td class="num" data-label="Aprovado">${fmt(aprovado)}</td>
+          <td class="num" data-label="Aprovado">${fmt(aprovado)}${aprov === 'Aprovada parcial' ? `<br><span class="badge badge-orange">Aprovada parcial</span>${aprovDetalheHtml}` : ''}</td>
           <td class="num" data-label="Pago">${fmt(pago)}</td>
           <td class="num" data-label="A pagar">${fmt(aPagar)}</td>
           <td data-label="Pagamento"><span class="med-tag">${pgtoTxt}</span> <span class="med-muted">(somente leitura)</span></td>
@@ -6108,7 +6121,7 @@ function renderMedicao() {
         <td class="num" data-label="Previsto">${s.qprev || 0}</td>
         <td class="num ${s.saldo < 0 ? 'med-negative' : ''}" data-label="Acumulado">${s.qacum || 0}</td>
         <td data-label="% executado"><div class="med-progress"><div class="med-progress-bar${over ? ' is-over' : ''}"><i style="width:${fill}%"></i></div><span>${pctEx == null ? 'sem orçamento' : pctEx.texto}${pctEx && pctEx.over ? ' <span class="med-tag" title="Quantidade medida acima do previsto">acima do previsto</span>' : ''}</span></div></td>
-        <td data-label="Aprovação">${aprov === '—' ? '—' : `<span class="badge ${aprovClass}">${aprov}</span>`}</td>
+        <td data-label="Aprovação">${aprov === '—' ? '—' : `<span class="badge ${aprovClass}">${aprov}</span>${aprovDetalheHtml}`}</td>
         <td data-label="Ações">${acoes}</td>
       </tr>`;
     }).join('')
@@ -6211,7 +6224,7 @@ function openMedicaoHistorico(key) {
             <td class="num" data-label="Acum.">${m.qacum || ((parseFloat(m.qant) || 0) + (parseFloat(m.qreal) || 0))}</td>
             <td class="num" data-label="Valor">${fmt(m.vtotal || 0)}${medicaoQuebraHtml(medicaoQuebraCompensacao([m], compMap))}</td>
             <td data-label="Equipe">${medicaoEsc(m.equipe || '—')}</td>
-            <td data-label="Aprovação">${medicaoEsc(window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada')}${correcaoPendente ? '<br><span class="med-tag" title="Correção submetida, aguardando decisão do administrador">correção pendente</span>' : ''}</td>
+            <td data-label="Aprovação">${(() => { const ex = aprovMed === 'Aprovada' && servico && servico.aprovacaoExibicao ? servico.aprovacaoExibicao : { rotulo: aprovMed, detalhe: '' }; return medicaoEsc(ex.rotulo) + (ex.detalhe ? `<br><span class="med-muted">${medicaoEsc(ex.detalhe)}</span>` : ''); })()}${correcaoPendente ? '<br><span class="med-tag" title="Correção submetida, aguardando decisão do administrador">correção pendente</span>' : ''}</td>
             <td data-label="Pagamento">${medicaoEsc(medicaoPgtoExibicao(m, compMap.get(m._idx)))}</td>
             <td data-label="Evidências">${photos.length
         ? `<div class="med-history-photos">
@@ -6743,6 +6756,11 @@ function renderFotos() {
   });
 
   // 2. Coleta das Medições (suporta múltiplas fotos e o formato antigo)
+  const exibicaoFotoPorServico = new Map();
+  [...new Set((DB.medicao || []).map(m => m && m.obra).filter(Boolean))].forEach(codObra => {
+    const r = window.buildMedicaoResumo ? window.buildMedicaoResumo(DB, codObra) : { servicos: [] };
+    (r.servicos || []).forEach(sv => exibicaoFotoPorServico.set(`${codObra}|${sv.key}`, sv.aprovacaoExibicao));
+  });
   (DB.medicao || []).forEach(m => {
     const rawPhotos = medicaoPhotoList(m);
     rawPhotos.forEach((url, i) => {
@@ -6755,7 +6773,12 @@ function renderFotos() {
         desc: m.servico || m.etapa || 'Medição',
         etapa: m.etapa || '',
         frente: m.frente || '',
-        status: m.aprovacao || 'Aprovada',
+        status: (() => {
+          const base = window.medicaoAprovacao ? window.medicaoAprovacao(m) : (m.aprovacao || 'Aprovada');
+          const ex = window.medicaoServiceKey
+            ? exibicaoFotoPorServico.get(`${m.obra}|${window.medicaoServiceKey(m)}`) : null;
+          return base === 'Aprovada' && ex ? ex.rotulo : base;
+        })(),
         data: m.semana || m.data || ''
       });
     });
