@@ -46,9 +46,9 @@ describe('F2 — rules: decisão exige solicitante diferente do decisor', () => 
   });
 
   it('a guarda não vaza para a criação (o solicitante continua criando o próprio pedido)', () => {
-    // As 3 criações exigem solicitadoPor === auth.uid no newData.
+    // As 4 criações (roles editáveis) exigem solicitadoPor === auth.uid no newData.
     const criacoes = write.split("newData.child('solicitadoPor').val() === auth.uid").length - 1;
-    expect(criacoes).toBe(3);
+    expect(criacoes).toBe(4);
     // E a guarda F2 usa data (o pedido existente), não newData.
     expect(write).not.toContain("newData.child('solicitadoPor').val() !== auth.uid");
   });

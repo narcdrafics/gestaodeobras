@@ -304,6 +304,17 @@
     "orcamento_fechamento": "orcamento",
     "compra_criacao": "compras",
     "medicao_fechamento": "medicoes"
+  },
+  "MODULO_POR_TIPO_SOLICITACAO": {
+    "movimentacao_estoque": "estoque",
+    "trabalhador_add": "trabalhadores",
+    "trabalhador_remove": "trabalhadores",
+    "financeiro_lancamento": "financeiro",
+    "financeiro_status": "financeiro",
+    "orcamento_fechamento": "orcamento",
+    "compra_criacao": "compras",
+    "medicao_fechamento": "medicoes",
+    "medicao_correcao": "medicoes"
   }
 };
   var MODULO_POR_ID = {};
@@ -374,17 +385,29 @@
       && aprovacao.notificarAdmin === true;
   }
 
+  function podeSolicitarAprovacao(roleBruto, tipo, opcoes) {
+    opcoes = opcoes || {};
+    var role = normalizarRole(roleBruto);
+    var moduloId = DADOS.MODULO_POR_TIPO_SOLICITACAO[tipo];
+    if (!moduloId || DADOS.ROLES_EDITAVEIS.indexOf(role) < 0) return false;
+    if (role === 'comprador' && tipo !== 'medicao_fechamento') return false;
+    if (tipo === 'medicao_correcao' && role !== 'encarregado' && role !== 'engenheiro') return false;
+    if (role === 'rh') return menuVisivel(role, moduloId, opcoes);
+    return valorConfig(opcoes.config, role, moduloId) !== false;
+  }
   window.PERMISSOES_ROLES = {
     ROLES_EDITAVEIS: DADOS.ROLES_EDITAVEIS,
     ROTULOS_ROLES: DADOS.ROTULOS_ROLES,
     MODULOS: DADOS.MODULOS,
     MODULO_POR_ID: MODULO_POR_ID,
     MODULO_POR_TIPO_APROVACAO: DADOS.MODULO_POR_TIPO_APROVACAO,
+    MODULO_POR_TIPO_SOLICITACAO: DADOS.MODULO_POR_TIPO_SOLICITACAO,
     normalizarRole: normalizarRole,
     moduloEfetivo: moduloEfetivo,
     menuVisivel: menuVisivel,
     nosPermitidos: nosPermitidos,
     matrizEfetiva: matrizEfetiva,
-    podeDecidirAprovacao: podeDecidirAprovacao
+    podeDecidirAprovacao: podeDecidirAprovacao,
+    podeSolicitarAprovacao: podeSolicitarAprovacao
   };
 })();

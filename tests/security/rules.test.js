@@ -410,13 +410,11 @@ describe('database.rules.json — aprovacoes', () => {
     expect(write).toContain("newData.child('tipo').val() === 'financeiro_lancamento'");
     expect(write).toContain("newData.child('tipo').val() === 'compra_criacao'");
     expect(write).toContain("newData.child('tipo').val() === 'medicao_fechamento'");
-    // O bloco do encarregado vem antes do bloco do engenheiro. Isolando-o,
-    // ele só pode criar os 3 tipos de material/trabalhador.
-    const inicioEng = write.indexOf("(auth.token.role === 'engenheiro' ||");
-    expect(inicioEng).toBeGreaterThan(0);
-    const criacaoEnc = write.slice(0, inicioEng);
-    expect(criacaoEnc).toContain("newData.child('tipo').val() === 'trabalhador_remove'");
-    expect(criacaoEnc).not.toContain("newData.child('tipo').val() === 'financeiro_status'");
+    // Criação gerada do catálogo: encarregado/engenheiro solicitam todos
+    // os tipos que o cliente desvia (incl. medicao_fechamento do
+    // encarregado — regressão PERMISSION_DENIED de 23/12/2026).
+    expect(write).toContain("permissoesRoles/encarregado/medicoes");
+    expect(write).toContain("permissoesRoles/comprador/medicoes");
   });
 
   it('admin decide qualquer tipo; engenheiro só movimentacao_estoque e avisa o admin', () => {

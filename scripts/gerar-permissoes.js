@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const catalogo = require('../functions/permissoes');
 
-const { ROLES_EDITAVEIS, MODULOS, MODULO_POR_ID, MODULO_POR_TIPO_APROVACAO } = catalogo;
+const { ROLES_EDITAVEIS, MODULOS, MODULO_POR_ID, MODULO_POR_TIPO_APROVACAO, MODULO_POR_TIPO_SOLICITACAO } = catalogo;
 
 // ---------- fragmentos de expressão (mesmo molde das rules atuais) ----------
 const SUPER = "root.child('profiles/' + auth.uid + '/role').val() === 'super_admin' || auth.token.role === 'super_admin' || auth.token.email === 'expresiveuk@gmail.com'";
@@ -35,9 +35,9 @@ function matchRole(role) {
  * `!== false` e padrão false vira `=== true` — mesma semântica de
  * moduloEfetivo() em functions/permissoes.js.
  */
-function exprMatriz(role, moduloId) {
+function exprMatriz(role, moduloId, base = 'padrao') {
   const caminho = `root.child('tenants/' + $tenantId + '/config/permissoesRoles/${role}/${moduloId}').val()`;
-  return MODULO_POR_ID[moduloId].padrao[role] === true
+  return MODULO_POR_ID[moduloId][base][role] === true
     ? `${caminho} !== false`
     : `${caminho} === true`;
 }
@@ -132,12 +132,63 @@ function exprDecisaoAprovacoes() {
   return `(${[admin, ...ramos].join(' || ')})`;
 }
 
+/**
+ * Ramo de CRIAÇÃO da expressão de aprovações/$id — gerado da mesma regra
+ * de podeSolicitarAprovacao() do catálogo, que espelha o desvio do
+ * cliente (requerAprovacao). Antes este trecho era manual e ficou para
+ * trás: encarregado não tinha medicao_fechamento/financeiro/orçamento/
+ * compra, engenheiro não tinha trabalhador_*, RH não tinha
+ * medicao_correcao (e dependia só do override, sem a matriz) e
+ * comprador não tinha ramo nenhum — o cliente desviava e o RTDB negava
+ * com PERMISSION_DENIED. Integridade da solicitação (pendente, autor,
+ * prazo de 15 dias, payload, sem campos de decisão) vale para todos.
+ */
+function exprSolicitacaoAprovacoes() {
+  const integridade = "!data.exists() && newData.child('status').val() === 'pendente' && newData.child('solicitadoPor').val() === auth.uid && newData.child('solicitadoEm').isNumber() && newData.child('expiraEm').isNumber() && newData.child('expiraEm').val() === newData.child('solicitadoEm').val() + 1296000000 && newData.child('payload').exists() && !newData.child('alertas').exists() && !newData.child('expiradoEm').exists() && !newData.child('aplicadoEm').exists()";
+  const naoRevogado = (role, moduloId) =>
+    `root.child('tenants/' + $tenantId + '/config/permissoesRoles/${role}/${moduloId}').val() !== false`;
+  const tiposDe = (role) => Object.entries(MODULO_POR_TIPO_SOLICITACAO)
+    .filter(([tipo]) => (role !== 'comprador' || tipo === 'medicao_fechamento')
+      && (tipo !== 'medicao_correcao' || role === 'encarregado' || role === 'engenheiro'))
+    .map(([tipo, modulo]) => {
+      // RH solicita no módulo que enxerga: override vence; sem override,
+      // matriz com base no menu padrão (menuVisivel do catálogo).
+      const gate = role === 'rh'
+        ? `(root.child('profiles/' + auth.uid + '/modulosPermitidos').exists() ? root.child('profiles/' + auth.uid + '/modulosPermitidos/${MODULO_POR_ID[modulo].rh}').val() === true : ${exprMatriz(role, modulo, 'menuPadrao')})`
+        : naoRevogado(role, modulo);
+      return `(newData.child('tipo').val() === '${tipo}' && ${gate})`;
+    })
+    .join(' || ');
+  const ramos = ROLES_EDITAVEIS.map(role =>
+    `(${matchRole(role)} && ${integridade} && (${tiposDe(role)}))`);
+  return `(${ramos.join(' || ')})`;
+}
+
+const MARCADOR_CRIACAO = " && ((";
+const MARCADOR_DECISAO_TRECHO = " || data.exists() && data.child('status').val() === 'pendente'";
 const MARCADOR_DECISAO = " && (((auth.token.role === 'admin'";
 
 function aplicarDecisaoAprovacoes(expressaoAtual) {
   const corte = expressaoAtual.lastIndexOf(MARCADOR_DECISAO);
   if (corte < 0) throw new Error('Marcador do ramo de decisão não encontrado nas rules de aprovações.');
   return `${expressaoAtual.slice(0, corte)} && ${exprDecisaoAprovacoes()})`;
+}
+
+/**
+ * Reconstrói a .write de aprovações/$id: prefixo (auth + tenant +
+ * billing) + criação gerada + trecho de decisão (integridade da decisão
+ * preservada, ramos de quem decide gerados). Idempotente: reaplicar
+ * sobre a expressão já gerada devolve a mesma string.
+ */
+function aplicarAprovacoes(expressaoAtual) {
+  const inicioCriacao = expressaoAtual.indexOf(MARCADOR_CRIACAO);
+  const inicioDecisao = expressaoAtual.indexOf(MARCADOR_DECISAO_TRECHO);
+  if (inicioCriacao < 0 || inicioDecisao < 0 || inicioDecisao < inicioCriacao) {
+    throw new Error('Marcadores de criação/decisão não encontrados nas rules de aprovações.');
+  }
+  const prefixo = expressaoAtual.slice(0, inicioCriacao);
+  const decisao = aplicarDecisaoAprovacoes(expressaoAtual.slice(inicioDecisao));
+  return `${prefixo} && (${exprSolicitacaoAprovacoes()}${decisao}`;
 }
 
 /**
@@ -203,7 +254,7 @@ function aplicarRules(rulesOriginal) {
   tenant.config.permissoesRoles = regrasConfigPermissoes();
   tenant.config.permissoesRolesMeta = regrasMetaPermissoes();
   const aprovacoes = tenant.aprovacoes.$id;
-  aprovacoes['.write'] = aplicarDecisaoAprovacoes(aprovacoes['.write']);
+  aprovacoes['.write'] = aplicarAprovacoes(aprovacoes['.write']);
   rules.rules.comprasPrivadas.$tenantId['.read'] = exprComprasPrivadas(true);
   rules.rules.comprasPrivadas.$tenantId['.write'] = exprComprasPrivadas(false);
   return rules;
@@ -215,7 +266,8 @@ function gerarEspelhoCliente() {
     ROLES_EDITAVEIS: catalogo.ROLES_EDITAVEIS,
     ROTULOS_ROLES: catalogo.ROTULOS_ROLES,
     MODULOS: catalogo.MODULOS,
-    MODULO_POR_TIPO_APROVACAO: catalogo.MODULO_POR_TIPO_APROVACAO
+    MODULO_POR_TIPO_APROVACAO: catalogo.MODULO_POR_TIPO_APROVACAO,
+    MODULO_POR_TIPO_SOLICITACAO: catalogo.MODULO_POR_TIPO_SOLICITACAO
   };
   return `// GERADO por scripts/gerar-permissoes.js a partir de functions/permissoes.js.
 // Não editar na mão: altere o catálogo e rode o script.
@@ -290,18 +342,30 @@ function gerarEspelhoCliente() {
       && aprovacao.notificarAdmin === true;
   }
 
+  function podeSolicitarAprovacao(roleBruto, tipo, opcoes) {
+    opcoes = opcoes || {};
+    var role = normalizarRole(roleBruto);
+    var moduloId = DADOS.MODULO_POR_TIPO_SOLICITACAO[tipo];
+    if (!moduloId || DADOS.ROLES_EDITAVEIS.indexOf(role) < 0) return false;
+    if (role === 'comprador' && tipo !== 'medicao_fechamento') return false;
+    if (tipo === 'medicao_correcao' && role !== 'encarregado' && role !== 'engenheiro') return false;
+    if (role === 'rh') return menuVisivel(role, moduloId, opcoes);
+    return valorConfig(opcoes.config, role, moduloId) !== false;
+  }
   window.PERMISSOES_ROLES = {
     ROLES_EDITAVEIS: DADOS.ROLES_EDITAVEIS,
     ROTULOS_ROLES: DADOS.ROTULOS_ROLES,
     MODULOS: DADOS.MODULOS,
     MODULO_POR_ID: MODULO_POR_ID,
     MODULO_POR_TIPO_APROVACAO: DADOS.MODULO_POR_TIPO_APROVACAO,
+    MODULO_POR_TIPO_SOLICITACAO: DADOS.MODULO_POR_TIPO_SOLICITACAO,
     normalizarRole: normalizarRole,
     moduloEfetivo: moduloEfetivo,
     menuVisivel: menuVisivel,
     nosPermitidos: nosPermitidos,
     matrizEfetiva: matrizEfetiva,
-    podeDecidirAprovacao: podeDecidirAprovacao
+    podeDecidirAprovacao: podeDecidirAprovacao,
+    podeSolicitarAprovacao: podeSolicitarAprovacao
   };
 })();
 `;
@@ -326,6 +390,8 @@ module.exports = {
   exprEfetivo,
   exprComprasPrivadas,
   exprDecisaoAprovacoes,
+  exprSolicitacaoAprovacoes,
+  aplicarAprovacoes,
   regraValidacaoAprovacaoMedicao,
   NOS_REGRAS
 };

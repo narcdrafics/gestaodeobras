@@ -79,10 +79,12 @@ describe('decidir medição é admin-only, mesmo com a matriz toda ligada', () =
 describe('rules — medição fora dos ramos editáveis e campo aprovacao travado', () => {
   it('decisão de aprovações não oferece medicao_fechamento a role editável', () => {
     const write = tenant.aprovacoes.$id['.write'];
-    // O tipo continua existindo na criação; no ramo de decisão ele só
-    // pode aparecer uma vez por role na criação, nunca com a config.
-    expect(write).not.toContain("medicao_fechamento' && root.child('tenants/' + $tenantId + '/config/permissoesRoles/");
-    expect(write).not.toContain("medicao_correcao' && root.child('tenants/' + $tenantId + '/config/permissoesRoles/");
+    // Solicitar medição é permitido (criação usa newData.child); decidir
+    // não: no ramo de decisão (data.child) o tipo nunca aparece com a
+    // config de role editável.
+    expect(write).toContain("newData.child('tipo').val() === 'medicao_fechamento'");
+    expect(write).not.toContain("data.child('tipo').val() === 'medicao_fechamento'");
+    expect(write).not.toContain("data.child('tipo').val() === 'medicao_correcao'");
     // Auto-aprovação continua barrada na expressão.
     expect(write).toContain("data.child('solicitadoPor').val() !== auth.uid");
   });

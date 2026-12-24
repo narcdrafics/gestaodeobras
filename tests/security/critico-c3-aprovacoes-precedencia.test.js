@@ -142,9 +142,9 @@ const GUARDAS_DECISAO = [
 ];
 
 describe('C3 — aprovacoes/$id: prefixo de decisão vale para admin, RH e engenheiro', () => {
-  it('o grupo de alternativas tem exatamente 4: 3 criações + 1 decisão', () => {
+  it('o grupo de alternativas tem exatamente 5: 4 criações + 1 decisão', () => {
     expect(grupo.kind).toBe('or');
-    expect(alternativas).toHaveLength(4);
+    expect(alternativas).toHaveLength(5);
   });
 
   it('o prefixo externo (auth, tenant, billing) continua valendo para todas', () => {
@@ -154,8 +154,8 @@ describe('C3 — aprovacoes/$id: prefixo de decisão vale para admin, RH e engen
     expect(write).toContain("root.child('tenants/' + $tenantId + '/billingState').val() !== 'bloqueado'");
   });
 
-  it('alternativas 1-3 são criação (encarregado/mestre, engenheiro, RH)', () => {
-    for (const alt of alternativas.slice(0, 3)) {
+  it('alternativas 1-4 são criação (roles editáveis, incl. comprador medição)', () => {
+    for (const alt of alternativas.slice(0, 4)) {
       expect(alt.src).toContain('!data.exists()');
       expect(alt.src).toContain("newData.child('status').val() === 'pendente'");
       expect(alt.src).toContain("newData.child('expiraEm').val() === newData.child('solicitadoEm').val() + 1296000000");
@@ -164,7 +164,7 @@ describe('C3 — aprovacoes/$id: prefixo de decisão vale para admin, RH e engen
   });
 
   it('a alternativa de decisão carrega TODAS as guardas de segurança', () => {
-    const decisao = alternativas[3];
+    const decisao = alternativas[4];
     for (const guarda of GUARDAS_DECISAO) {
       expect(decisao.src).toContain(guarda);
     }
@@ -176,7 +176,7 @@ describe('C3 — aprovacoes/$id: prefixo de decisão vale para admin, RH e engen
     // Matriz editável: todo role editável pode decidir se a config liberar
     // aprovações + módulo do tipo; os ramos continuam DENTRO da
     // alternativa de decisão (guardas do C3), nunca soltos.
-    const decisao = alternativas[3];
+    const decisao = alternativas[4];
     const conjunctos = flatAnd(decisao);
     const ultimo = conjunctos[conjunctos.length - 1];
     expect(ultimo.kind).toBe('or');

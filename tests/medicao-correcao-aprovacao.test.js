@@ -112,11 +112,12 @@ describe('correção de medição — autoridade', () => {
   it('rules: encarregado e engenheiro submetem medicao_correcao; RH não', () => {
     const rules = read('database.rules.json');
     const aprov = rules.slice(rules.indexOf('"aprovacoes"'));
-    // trecho do encarregado e do engenheiro contêm o tipo; o do RH, não
-    const trechoEnc = aprov.slice(aprov.indexOf("'encarregado'"), aprov.indexOf("'engenheiro'"));
-    expect(trechoEnc).toContain("'medicao_correcao'");
-    const trechoEng = aprov.slice(aprov.indexOf("'engenheiro'"), aprov.indexOf("'rh'"));
-    expect(trechoEng).toContain("'medicao_correcao'");
+    // Criação gerada: encarregado/engenheiro submetem correção; RH não
+    // (o ramo do RH não cita o tipo na criação).
+    expect(aprov).toContain("permissoesRoles/encarregado/medicoes");
+    expect(aprov).toContain("permissoesRoles/engenheiro/medicoes");
+    const trechoRh = aprov.slice(aprov.indexOf("permissoesRoles/rh/estoque"));
+    expect(trechoRh.slice(0, trechoRh.indexOf("data.exists()"))).not.toContain("medicao_correcao");
     expect(rules).toContain("newData.val() === 'medicao_correcao'");
   });
 });
