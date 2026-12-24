@@ -62,13 +62,15 @@ function carregar(DB, { obraPresenca = '', modalAberto = false, escopo = null } 
 
   new Function(
     'window', 'document', 'DB', 'openModal', 'toast', 'fmt', 'getCurrentWeekDates',
-    'obraNoEscopoAtual', 'popularFiltroObra', 'obraFiltroTela', 'parseMoney',
+    'obraNoEscopoAtual', 'popularFiltroObra', 'obraFiltroTela', 'parseMoney', 'presencaDiasTrabalhados', 'formatarDiasPresenca',
     codigo
   )(win, document, DB, openModal, toast, (v) => `R$ ${v}`,
     () => ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'],
     (obra) => escopo === null || escopo.includes(String(obra || '').trim()),
     popularFiltroObra, obraFiltroTela,
-    (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; });
+    (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; },
+    (p) => String(p && p.presenca || 'Presente').toLowerCase().includes('meio') ? 0.5 : (String(p && p.presenca || 'Presente').toLowerCase().includes('falta') ? 0 : 1),
+    (d) => String(Number(d || 0)).replace('.', ','));
 
   return { win, els, openModal, toast };
 }

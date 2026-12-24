@@ -441,7 +441,7 @@ window.renderDashboard = window.renderDashboard || function () {
         <td data-label="Status">${statusBadge(o.status)}</td>
         <td data-label="Mestre">${mestreCell}</td>
         <td data-label="Orç. Prev.">${Number(o.orc) > 0 ? fmt(o.orc) : '<span class="db-pct-is-empty" title="Orçamento não definido">—</span>'}</td>
-        <td data-label="Diárias (Sem.)" class="db-diarias">${l.diariasSem}</td>
+        <td data-label="Diárias (Sem.)" class="db-diarias">${formatarDiasPresenca(l.diariasSem)}</td>
         <td data-label="Custo Sem.">${fmt(l.custoSem)}</td>
         <td data-label="Custo Mês">${fmt(l.custoMes)}</td>
         <td data-label="Total Real."><b>${fmt(l.totalReal)}</b></td>
@@ -1117,7 +1117,7 @@ function renderHoje(targetDate) {
   if (presencaResumo) {
     const linhasPresenca = obras.map(o => {
       const regs = allPresencaHoje.filter(p => p.obra === o.cod);
-      const pres = regs.filter(p => p.presenca === 'Presente').length;
+      const pres = regs.filter(p => p.presenca === 'Presente' || p.presenca === 'Meio período').length;
       const fal = regs.filter(p => p.presenca === 'Falta').length;
       return { nome: o.nome, pres, fal, total: pres + fal };
     }).filter(l => l.total > 0);
@@ -1139,7 +1139,7 @@ function renderHoje(targetDate) {
     obras.forEach(o => {
       // Busca TODOS os registros de presença do dia para esta obra
       const pObra = allPresencaHoje.filter(p => p.obra === o.cod);
-      const pres = pObra.filter(p => p.presenca === 'Presente').length;
+      const pres = pObra.filter(p => p.presenca === 'Presente' || p.presenca === 'Meio período').length;
       const fal = pObra.filter(p => p.presenca === 'Falta').length;
 
       rows += `<tr>
@@ -2126,11 +2126,11 @@ function atualizarSaldoFinanceiroDiarista(opcoes = {}) {
     const divergencias = (saldo.divergenciasFolhaHistorico || [])
       .map(d => d.motivo === 'reservado_lancamento_pendente'
         ? `reservado em lançamento pendente, fora do histórico até pagar (${fmt(d.valor)})`
-        : `${d.dias} dia(s) ${rotulosDivergencia[d.motivo] || d.motivo} (${fmt(d.valor)})`)
+        : `${formatarDiasPresenca(d.dias)} dia(s) ${rotulosDivergencia[d.motivo] || d.motivo} (${fmt(d.valor)})`)
       .join('; ');
     const historico = `Saldo histórico integral nesta obra até a data: diárias geradas ${fmt(saldo.gerado)} − já pago ${fmt(saldo.jaPago)}`
       + ` (presença ${fmt(saldo.pagoPresenca)} + lançamentos ${fmt(saldo.pagoManual)}) = ${fmt(saldo.saldo)}.`;
-    const folha = `Folha aberta de ${t.nome} nesta obra: ${saldo.folhaAbertaDias} dia(s) pendente(s) ${fmt(saldo.folhaAbertaBruta)}`
+    const folha = `Folha aberta de ${t.nome} nesta obra: ${formatarDiasPresenca(saldo.folhaAbertaDias)} dia(s) pendente(s) ${fmt(saldo.folhaAbertaBruta)}`
       + ` − adiantamentos já pagos ${fmt(saldo.pagoManual)}`
       + (saldo.reservadoManual > 0
         ? ` − reservado em lançamento pendente ${fmt(saldo.reservadoManual)}` : '')
@@ -2264,8 +2264,8 @@ function renderTrabalhadores() {
       const aposAdmissao = (data) => !t.admissao || !data || String(data) >= String(t.admissao);
       const pres = (DB.presenca || []).filter(p =>
         (p.trab === t.cod || p.nome === t.nome) && aposAdmissao(p.data));
-      const totalAtend = pres.filter(p => (p.presenca === 'Presente' || p.presenca === 'Falta')).length;
-      const presentCnt = pres.filter(p => p.presenca === 'Presente').length;
+      const totalAtend = pres.filter(p => (p.presenca === 'Presente' || p.presenca === 'Meio período' || p.presenca === 'Falta')).length;
+      const presentCnt = pres.reduce((a, p) => a + presencaDiasTrabalhados(p), 0);
       const assid = totalAtend > 0 ? ((presentCnt / totalAtend) * 100).toFixed(0) : 0;
       const faltasMes = pres.filter(p => p.presenca === 'Falta' && (p.data || '').startsWith(currentMonth)).length;
 
@@ -2867,11 +2867,12 @@ function renderQuadroSemanal() {
         </div>
       </td>`;
       if (p && (p.presenca === 'Presente' || p.presenca === 'Meio período')) {
-        workedDays += 1;
-        workedValue += Number(p.total) || 0;
+        workedDays += presencaDiasTrabalhados(p);
+        workedValue += (typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(w))
+          ? 0 : getPresencaCusto(p);
       }
     });
-    html += `<td class="worker-total"><span class="worker-total-days">${workedDays}d</span><span class="worker-total-value">${fmt(workedValue)}</span></td>`;
+    html += `<td class="worker-total"><span class="worker-total-days">${formatarDiasPresenca(workedDays)}d</span><span class="worker-total-value">${fmt(workedValue)}</span></td>`;
     html += `</tr>`;
   });
 
@@ -2918,8 +2919,16 @@ function normalizarTotalPresenca(p) {
   }
   const diaria = Number(p.diaria) || 0;
   const total = Number(p.total) || 0;
-  if (diaria > 0 && total <= 0 && p.presenca && p.presenca !== 'Falta') {
-    p.total = calcCustoPresenca({ diaria, presenca: p.presenca, hnorm: p.hnorm, hextra: p.hextra, isInformal: p.vinculo === 'Informal' });
+  if (p.presenca === 'Falta') { p.total = 0; return; }
+  if (diaria > 0 && p.presenca) {
+    const calculado = calcCustoPresenca({ diaria, presenca: p.presenca, hnorm: p.hnorm, hextra: p.hextra, isInformal: p.vinculo === 'Informal' });
+    if (total <= 0) {
+      p.total = calculado;
+    } else if (p.presenca === 'Meio período' || p.vinculo === 'Informal') {
+      // Teto da regra: total cheio gravado em meio período (formulário que
+      // não recalculou ao trocar o status) não sobrevive à leitura.
+      p.total = Math.min(total, calculado);
+    }
   }
 }
 
@@ -2949,7 +2958,7 @@ function calcFechamentoPorTrabalhador(lista) {
     const k = p.nome;
     if (!porTrab[k]) porTrab[k] = { total: 0, pendente: 0, diasTrabalhados: 0, diasFalta: 0, obra: p.obra };
 
-    const total = Number(p.total) || 0;
+    const total = getPresencaCusto(p);
     const pago = p.pgtoStatus === 'Parcial' ? (Number(p.valpago) || 0) : 0;
     porTrab[k].total += total;
     if (p.pgtoStatus !== 'Pago') {
@@ -2957,7 +2966,7 @@ function calcFechamentoPorTrabalhador(lista) {
     }
 
     if (p.presenca === 'Presente' || p.presenca === 'Meio período') {
-      porTrab[k].diasTrabalhados++;
+      porTrab[k].diasTrabalhados += presencaDiasTrabalhados(p);
     } else if (p.presenca === 'Falta') {
       porTrab[k].diasFalta++;
     }
@@ -2979,9 +2988,9 @@ function renderPresenca() {
 
   // KPIs de Hoje
   const hoje = validPres.filter(p => p.data === today);
-  const presentes = hoje.filter(p => p.presenca === 'Presente').length;
+  const presentes = hoje.filter(p => p.presenca === 'Presente' || p.presenca === 'Meio período').length;
   const faltas = hoje.filter(p => p.presenca === 'Falta').length;
-  const totalPagar = hoje.reduce((a, p) => a + (Number(p.total) || 0), 0);
+  const totalPagar = hoje.reduce((a, p) => a + getPresencaCusto(p), 0);
 
   safeSetInner('pres-kpi', `
     <div class="ux-kpi"><div class="ux-kpi-label">Presentes Hoje</div><div class="ux-kpi-val green">${presentes}</div></div>
@@ -3012,14 +3021,14 @@ function renderPresenca() {
     safeSetInner('pres-tbody', uiEmptyState('Folha em Branco', 'Ninguém bateu ponto hoje. Inicie o lançamento diário da obra.', 'check_circle', 'Nova Presença', 'openModal(\'modal-presenca\')'));
   } else if (!groupMode) {
     safeSetInner('pres-tbody', listForTable.map(p => {
-      const saldo = (Number(p.total) || 0) - (Number(p.valpago) || 0);
+      const saldo = getPresencaCusto(p) - (Number(p.valpago) || 0);
       return `<tr>
         <td data-label="Data / Local"><b>${fmtDate(p.data)}</b><br><small style="color:var(--text3)">${obName(p.obra)}${p.frente ? ' · ' + p.frente : ''}</small></td>
         <td data-label="Profissional"><b>${p.nome}</b><br><small style="color:var(--text3)">${p.funcao}</small></td>
         <td data-label="Horários">${p.entrada || '—'} - ${p.saida || '—'}</td>
         <td data-label="Horas (N+E)">${p.hnorm || 0}h + ${p.hextra || 0}h</td>
         <td data-label="Status">${statusBadge(p.presenca)}</td>
-        <td data-label="Valor Total"><b>${fmt(p.total)}</b></td>
+        <td data-label="Valor Total"><b>${fmt(getPresencaCusto(p))}</b></td>
         <td data-label="Pgto">${p.pgtoStatus || '—'}</td>
         <td data-label="Saldo" style="color:${saldo > 0 ? 'var(--red)' : 'var(--text3)'};font-weight:${saldo > 0 ? 'bold' : 'normal'}">${saldo > 0 ? fmt(saldo) : '—'}</td>
         <td>
@@ -3041,7 +3050,7 @@ function renderPresenca() {
 
     keys.forEach((k, idx) => {
       const rows = grouped[k];
-      const totalGroup = rows.reduce((a, b) => a + (Number(b.total) || 0), 0);
+      const totalGroup = rows.reduce((a, b) => a + getPresencaCusto(b), 0);
       const cls = `grp-pres-${idx}`;
       const icn = `ico-pres-${idx}`;
 
@@ -3054,14 +3063,14 @@ function renderPresenca() {
           </tr>`;
 
       rows.forEach(p => {
-        const saldo = (Number(p.total) || 0) - (Number(p.valpago) || 0);
+        const saldo = getPresencaCusto(p) - (Number(p.valpago) || 0);
         tbodyHtml += `<tr class="${cls}" style="display:none; transition: all 0.3s">
                 <td data-label="Data / Local" style="padding-left:16px"><span style="color:var(--text3); font-size:10px; margin-right:4px">└</span> <b>${fmtDate(p.data)}</b><br><small style="color:var(--text3)">${obName(p.obra)}${p.frente ? ' · ' + p.frente : ''}</small></td>
                 <td data-label="Profissional"><b>${p.nome}</b><br><small style="color:var(--text3)">${p.funcao}</small></td>
                 <td data-label="Horários">${p.entrada || '—'} - ${p.saida || '—'}</td>
                 <td data-label="Horas (N+E)">${p.hnorm || 0}h + ${p.hextra || 0}h</td>
                 <td data-label="Status">${statusBadge(p.presenca)}</td>
-                <td data-label="Valor Total"><b>${fmt(p.total)}</b></td>
+                <td data-label="Valor Total"><b>${fmt(getPresencaCusto(p))}</b></td>
                 <td data-label="Pgto">${p.pgtoStatus || '—'}</td>
                 <td data-label="Saldo" style="color:${saldo > 0 ? 'var(--red)' : 'var(--text3)'};font-weight:${saldo > 0 ? 'bold' : 'normal'}">${saldo > 0 ? fmt(saldo) : '—'}</td>
                 <td>
@@ -3116,7 +3125,7 @@ function renderPresenca() {
       const d = porTrab[nome];
       return `<div class="ux-kpi">
         <div class="ux-kpi-label" style="font-weight:600">${nome}</div>
-        <div style="font-size:13px;color:var(--text2);margin:4px 0">${obName(d.obra)} · ${d.diasTrabalhados} trab. · ${d.diasFalta} falta(s)</div>
+        <div style="font-size:13px;color:var(--text2);margin:4px 0">${obName(d.obra)} · ${formatarDiasPresenca(d.diasTrabalhados)} trab. · ${d.diasFalta} falta(s)</div>
         <div style="font-size:16px;font-weight:bold;color:var(--accent)">Total: ${fmt(d.total)}</div>
         <div style="font-size:14px;color:var(--red)">Pendente: ${fmt(d.pendente)}</div>
       </div>`;
@@ -9379,22 +9388,14 @@ async function saveTrabalhador() {
         if (p.trab !== oldCod && p.nome !== oldName) return;
         if (p.pgtoStatus === 'Pago') return;
         p.diaria = newDiaria;
-        if (p.presenca === 'Falta') {
-          p.total = 0;
-        } else if (p.presenca === 'Meio período') {
-          p.total = newDiaria / 2;
-        } else if (p.vinculo === 'Informal') {
-          p.total = newDiaria;
-        } else {
-          const hnorm = p.hnorm || 0;
-          if (hnorm > 0) {
-            const hextra = p.hextra || 0;
-            const valorHora = newDiaria / 8;
-            p.total = newDiaria + (hextra * valorHora * 1.5);
-          } else {
-            p.total = 0;
-          }
-        }
+        p.total = calcCustoPresenca({
+          diaria: newDiaria,
+          presenca: p.presenca,
+          // Informal presente sem hnorm gravado continua valendo a diária.
+          hnorm: p.vinculo === 'Informal' && p.presenca === 'Presente' ? (p.hnorm || 8) : p.hnorm,
+          hextra: p.hextra,
+          isInformal: p.vinculo === 'Informal'
+        });
       });
       console.log(`[Retroactive] Presenças não pagas de "${oldName}" recalculadas com diária R$ ${newDiaria}`);
     }
@@ -9580,13 +9581,20 @@ async function savePresenca(keepOpen = false) {
       if (typeof window.trabalhadorCLT === 'function' && window.trabalhadorCLT(t)) return 0;
       const presencaVal = document.getElementById('pr-presenca').value;
       const diariaBase = t ? t.diaria : parseMoney(document.getElementById('pr-diaria').value);
-      if (!modoMassa) {
-        const totalForm = parseMoney(document.getElementById('pr-total').value);
-        if (totalForm > 0) return totalForm;
-      }
       const hnormVal = parseFloat(document.getElementById('pr-hnorm').value) || 0;
       const hextraVal = isInformal ? 0 : (parseFloat(document.getElementById('pr-hextra').value) || 0);
-      return calcCustoPresenca({ diaria: diariaBase, presenca: presencaVal, hnorm: hnormVal, hextra: hextraVal, isInformal });
+      const calculado = calcCustoPresenca({ diaria: diariaBase, presenca: presencaVal, hnorm: hnormVal, hextra: hextraVal, isInformal });
+      if (!modoMassa) {
+        const totalForm = parseMoney(document.getElementById('pr-total').value);
+        if (totalForm > 0) {
+          // Meio período/informal: o total do formulário não passa do teto
+          // da regra (metade + extra) — trocar o status sem recalcular não
+          // grava diária cheia. Presente mantém o override manual.
+          return (presencaVal === 'Meio período' || isInformal)
+            ? Math.min(totalForm, calculado) : totalForm;
+        }
+      }
+      return calculado;
     })();
     const valpagoDigitado = parseMoney(document.getElementById('pr-valpago').value);
     let valpagoTrab;
@@ -9753,7 +9761,7 @@ async function editPresenca(idx) {
   // pr-almoco removido
   document.getElementById('pr-obs').value = p.justif || p.obs || '';
   setMoneyInput('pr-diaria', p.diaria);
-  setMoneyInput('pr-total', p.total);
+  setMoneyInput('pr-total', getPresencaCusto(p));
   document.getElementById('pr-pgto-status').value = p.pgtoStatus || 'Pendente';
   setMoneyInput('pr-valpago', p.valpago);
   document.getElementById('pr-lancador').value = p.lancador;
@@ -9761,13 +9769,21 @@ async function editPresenca(idx) {
   toggleParcial('pr');
 }
 
-function togglePresenca() {
+function togglePresenca(recalcular = false) {
   const v = document.getElementById('pr-presenca').value;
   const show = v !== 'Falta';
   const entGrp = document.getElementById('pr-entrada-grp');
   const saiGrp = document.getElementById('pr-saida-grp');
   if (entGrp) entGrp.style.display = show ? '' : 'none';
   if (saiGrp) saiGrp.style.display = show ? '' : 'none';
+  if (recalcular) {
+    // Trocar Presente <-> Meio período <-> Falta recalcula hnorm/total na
+    // hora; sem isso o total cheio do status anterior era gravado no meio
+    // período (print 24/12/2026, Raimundo). Na abertura da edição não
+    // recalcula: o override manual gravado é preservado.
+    calcPresenca();
+    return;
+  }
   if (!show) {
     const totalEl = document.getElementById('pr-total');
     if (totalEl) totalEl.value = formatMoneyBR(0);
@@ -10051,7 +10067,7 @@ window.prepareLotePgto = async function (periodo, dataIniCustom, dataFimCustom) 
       if (!(devido > 0)) saldos[key].datasReservadas.push(p.data);
     }
     if (devido > 0) {
-      saldos[key].diarias += 1;
+      saldos[key].diarias += presencaDiasTrabalhados(p);
       saldos[key].valor += devido;
       saldos[key].indices.push(p);
       saldos[key].datas.push(p.data);
@@ -10097,7 +10113,7 @@ window.renderLoteTbody = function () {
     // `funcao` pode vir com espaço no fim do cadastro ("Pedreiro "); o trim
     // evita o parêntese descolado na tela.
     const funcao = String(item.funcao || 'Sem função').trim();
-    const rotuloDiarias = `${item.diarias} ${item.diarias === 1 ? 'dia' : 'dias'}`;
+    const rotuloDiarias = `${formatarDiasPresenca(item.diarias)} ${item.diarias === 1 ? 'dia' : 'dias'}`;
     return `<tr class="lote-row">
     <td data-label="Selecionar" class="lote-col-check" style="text-align:center"><input type="checkbox" class="ck-lote-item form-check-input" value="${i}" onchange="updateLoteTotal()"></td>
     <td data-label="Trabalhador" class="lote-trabalhador">
