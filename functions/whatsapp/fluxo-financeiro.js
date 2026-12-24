@@ -320,6 +320,10 @@ async function confirmarLancamentoFinanceiro({ db, tenantId, draft, user, agora 
     tipo: 'financeiro_lancamento',
     status: 'pendente',
     solicitadoPor: validacao.uid,
+    // Carimbo legível para a tela de decisão (o uid segue autoritativo).
+    solicitadoPorNome: String(validacao.perfil?.nome || validacao.perfil?.name || ''),
+    solicitadoPorEmail: String(validacao.perfil?.email || ''),
+    solicitadoPorPapel: String(validacao.perfil?.role || ''),
     solicitadoEm: agora,
     expiraEm: agora + PRAZO_APROVACAO_MS,
     descricao: `${lancamento.desc} — ${draft?.obraNome || lancamento.obra}`,

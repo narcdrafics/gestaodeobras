@@ -45,7 +45,7 @@ describe('aprovacoes — fiação no app', () => {
     }
     for (const id of [
       'ap-id', 'ap-tipo', 'ap-desc', 'ap-solicitante', 'ap-criado', 'ap-prazo',
-      'ap-status', 'ap-motivo-decisao', 'ap-payload', 'ap-acoes', 'ap-acoes-leitura',
+      'ap-status', 'ap-motivo-decisao', 'ap-resumo', 'ap-acoes', 'ap-acoes-leitura',
       'ap-motivo-grp', 'ap-aviso-engenheiro', 'ap-notificar', 'ap-motivo'
     ]) {
       expect(modal).toContain(`id="${id}"`);
