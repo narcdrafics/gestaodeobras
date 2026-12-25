@@ -2,9 +2,9 @@
 // Financeiro desktop: a descricao nao repete o nome que ja esta na
 // coluna Beneficiario (print do Tony, 14/12/2026: "Valdenir · Semana 3
 // · 1 diaria(s)" na Descricao e "Valdenir" no Beneficiario). No card
-// mobile a descricao e a linha principal e mantem o nome. So exibicao:
-// entry.desc nao muda, entao busca pelo nome e relatorios (que usam a
-// descricao completa da fonte) seguem iguais.
+// mobile a descricao e a linha principal e mantem o nome. A descricao da
+// medicao resolve ao vivo do orcamento vinculado (snapshot gravado fica);
+// busca pelo beneficiario segue encontrando.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -155,10 +155,12 @@ describe('financeiro — descricao sem repetir o beneficiario', () => {
 
   it('busca continua encontrando pelo nome e a descricao da fonte nao muda', () => {
     const api = montar(baseDb());
-    // Fonte intacta: relatorio/extrato usa entry.desc completo.
+    // Medicao vinculada mostra a descricao atual do orcamento; o snapshot
+    // gravado na medicao nao e reescrito.
     const entradas = window._finSummary.all;
     expect(entradas.find(e => e.source === 'pre').desc).toBe('Valdenir');
-    expect(entradas.find(e => e.source === 'med').desc).toBe('Edmilson · Estrutura');
+    expect(entradas.find(e => e.source === 'med').desc).toBe('Estrutura');
+    expect(globalThis.DB.medicao[0].servico).toBe('Edmilson · Estrutura');
     expect(entradas.find(e => e.source === 'alm').desc).toBe('Restaurante Sabor');
 
     api.finState.busca = 'valdenir';
