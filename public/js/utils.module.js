@@ -617,6 +617,86 @@ const medicaoServiceKey = (m) => {
 };
 
 /**
+ * Linha atual do orçamento ligada a um registro automático.
+ *
+ * A medição grava snapshot (`servico`, `etapa`, `equipe`) ao nascer, mas o
+ * vínculo é o `serviceId` estável: renomear descrição/etapa/empreiteiro no
+ * Orçamento tem de refletir na leitura (Financeiro, relatório, busca), sem
+ * reescrever o histórico. Vínculo explícito para linha apagada retorna null
+ * de propósito — quem chama mantém o último texto conhecido (snapshot),
+ * nunca vazio e nunca casa com outra linha de mesmo texto. Sem vínculo
+ * explícito, a chave legada (obra|etapa|descrição) só resolve quando é
+ * inequívoca; empate continua no snapshot.
+ */
+const linhaOrcamentoVinculada = (orcamento, vinculo = {}) => {
+  const linhas = (orcamento || []).filter(Boolean);
+  if (!linhas.length || !vinculo) return null;
+  const serviceId = String(vinculo.serviceId || '').trim();
+  if (serviceId) {
+    return linhas.find(o => budgetServiceKey(o) === serviceId) || null;
+  }
+  const orcKey = String(vinculo.orcKey || '').trim();
+  if (orcKey && !orcKey.includes('|')) {
+    return linhas.find(o => budgetServiceKey(o) === orcKey) || null;
+  }
+  const legado = orcKey
+    ? normalizeText(orcKey)
+    : normalizeServiceKey({
+      obra: vinculo.obra, etapa: vinculo.etapa,
+      desc: vinculo.desc != null ? vinculo.desc : vinculo.servico
+    });
+  if (!legado || legado === '||') return null;
+  const candidatos = linhas.filter(o => normalizeServiceKey(o) === legado);
+  if (candidatos.length === 1) return candidatos[0];
+  if (candidatos.length < 2) return null;
+  const score = (o) => (
+    ((sameServiceHint(vinculo.subEtapa, o.subEtapa)
+      || sameServiceHint(vinculo.subEtapa, o.subetapa)) ? 4 : 0)
+    + (sameServiceHint(vinculo.frente, o.frente) ? 3 : 0)
+    + ((sameServiceHint(vinculo.equipe, o.equipe)
+      || sameServiceHint(vinculo.equipe, o.empreiteiro)
+      || sameServiceHint(vinculo.empreiteiro, o.empreiteiro)) ? 2 : 0)
+  );
+  const ranked = candidatos.map(o => ({ o, s: score(o) }))
+    .sort((a, b) => b.s - a.s);
+  return ranked[0].s > 0 && ranked[0].s > ranked[1].s ? ranked[0].o : null;
+};
+
+/** Trabalhador atual por código estável; por nome só quando inequívoco. */
+const trabalhadorVinculado = (trabalhadores, cod, nome) => {
+  const lista = (trabalhadores || []).filter(Boolean);
+  const codigo = String(cod || '').trim();
+  if (codigo) {
+    return lista.find(t => String(t.cod || '') === codigo) || null;
+  }
+  const alvo = normalizeText(nome);
+  if (!alvo) return null;
+  const candidatos = lista.filter(t => normalizeText(t.nome) === alvo);
+  return candidatos.length === 1 ? candidatos[0] : null;
+};
+
+/** Texto atual da origem; origem apagada/em branco mantém o snapshot. */
+const textoAoVivo = (atual, snapshot) => String(atual || '').trim()
+  || String(snapshot || '').trim();
+
+/**
+ * Descrição gerada de adiantamento ("Adiantamento — <nome>") acompanha o
+ * nome atual do beneficiário. Descrição editada à mão não casa com o padrão
+ * gerado (nome antigo/atual) e continua mandando, sem sobrescrita.
+ */
+const descricaoAdiantamentoAoVivo = (desc, nomeAtual, nomesConhecidos = []) => {
+  const texto = String(desc || '').trim();
+  const atual = String(nomeAtual || '').trim();
+  if (!texto || !atual) return texto;
+  const m = texto.match(/^(Adiantamento\s*[—–-]\s*)(.+?)\s*$/i);
+  if (!m) return texto;
+  const geradoPara = normalizeText(m[2]);
+  const conhecidos = [atual, ...nomesConhecidos]
+    .map(normalizeText).filter(Boolean);
+  return conhecidos.includes(geradoPara) ? `${m[1]}${atual}` : texto;
+};
+
+/**
  * Consolida a produção de uma obra por serviço do orçamento.
  * - `qacum` é o histórico completo do serviço (não só o período filtrado);
  * - medições rejeitadas não contam como produção nem como custo;
@@ -1373,18 +1453,56 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     // divergente (é o mesmo casamento da compensação); nos demais
     // manuais, `forn` manda e o destino só preenche o vazio. Sem isso a
     // busca por beneficiário não encontrava o adiantamento.
-    const benef = (isAdiantamento ? empreiteiroDoLancamento(contexto, f) : '')
+    const benefSnapshot = (isAdiantamento ? empreiteiroDoLancamento(contexto, f) : '')
       || f.forn || empreiteiroDoLancamento(contexto, f) || '';
+    // Nome ao vivo quando há vínculo estável: código do trabalhador
+    // (diarista/CLT/adiantamento) ou linha do orçamento (serviceId).
+    // Sem vínculo, o nome gravado é o último conhecido e fica.
+    const destinoCod = String(f.destino || '').startsWith('trab:')
+      ? String(f.destino).slice(5) : '';
+    const trabalhadorFin = trabalhadorVinculado(
+      contexto.trabalhadores, f.trab || destinoCod, '');
+    const linhaFin = f.serviceId
+      ? linhaOrcamentoVinculada(contexto.orcamento, f) : null;
+    // Adiantamento/pagamento de empreiteiro sem serviceId: se o nome
+    // gravado é alias (nome antigo) do contrato de uma medição da obra,
+    // agrupa sob o nome atual do orçamento, junto das medições.
+    let benefContrato = '';
+    if (!trabalhadorFin && !linhaFin
+      && (isAdiantamento || categoria === 'empreiteiro') && benefSnapshot) {
+      const medicaoContrato = (contexto.medicao || []).find(m => m
+        && String(m.obra || '') === String(f.obra || '')
+        && aliasesEmpreiteiroMedicao(contexto, m)
+          .some(n => normalizeText(n) === normalizeText(benefSnapshot)));
+      if (medicaoContrato) {
+        benefContrato = empreiteiroDaMedicao(contexto, medicaoContrato);
+      }
+    }
+    const benef = textoAoVivo(
+      (trabalhadorFin && trabalhadorFin.nome)
+        || (linhaFin && (linhaFin.empreiteiro || linhaFin.equipe))
+        || benefContrato,
+      benefSnapshot);
+    // Descrição manual editada manda. Só a gerada de adiantamento
+    // ("Adiantamento — <nome>") acompanha a renomeação do beneficiário.
+    const descFin = (isAdiantamento || isPagamentoDiarista)
+      ? descricaoAdiantamentoAoVivo(f.desc || 'Lançamento manual', benef, [
+        f.forn, benefSnapshot,
+        String(f.destino || '').startsWith('emp:')
+          ? String(f.destino).slice(4) : ''
+      ])
+      : (f.desc || 'Lançamento manual');
 
     entries.push({
       source: 'fin', idx: i, manual: true, auto: false,
       data: f.data || '', obra: f.obra || 'Geral',
       tipo: f.tipo || 'Geral',
       categoria,
-      desc: f.desc || 'Lançamento manual',
-      forn: f.forn || '', benef,
+      desc: descFin,
+      forn: benef || f.forn || '', benef,
       destino: f.destino || '', trab: f.trab || '',
-      etapa: f.etapa || '', nf: f.nf || '', pgto: f.pgto || '',
+      etapa: textoAoVivo(linhaFin && linhaFin.etapa, f.etapa),
+      nf: f.nf || '', pgto: f.pgto || '',
       serviceId: f.serviceId ? String(f.serviceId) : '',
       obs: f.obs || '',
       real: valor, prev, valor, hasPrev: prevRaw !== 0,
@@ -1443,7 +1561,14 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     const pendente = status === 'Pago'
       ? 0
       : Math.max(0, centavosSaldoDiarista(total - jaPago - abatidoDiarista));
-    const nome = p.nome || p.trab || 'Trabalhador';
+    const trabalhadorPresenca = trabalhadorVinculado(
+      contexto.trabalhadores, p.trab, '');
+    const nome = textoAoVivo(
+      trabalhadorPresenca && trabalhadorPresenca.nome,
+      p.nome || p.trab || 'Trabalhador');
+    const funcaoPresenca = textoAoVivo(
+      trabalhadorPresenca && (trabalhadorPresenca.funcao || trabalhadorPresenca.cargo),
+      p.funcao);
 
     entries.push({
       source: 'pre', idx: i, manual: false, auto: true,
@@ -1463,7 +1588,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       abatidoDiaristaPendente: abatimento ? abatimento.abatidoPendente : 0,
       valpago: valpagoRaw,
       totalBruto: total,
-      trab: p.trab || '', funcao: p.funcao || '',
+      trab: p.trab || '', funcao: funcaoPresenca,
       diasPresenca: presencaDiasTrabalhados(p),
       origem: 'Presença'
     });
@@ -1496,15 +1621,21 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       ? (temCompensacao ? Math.min(Math.max(0, valpagoRaw), liquido) : total)
       : (status === 'Parcial' ? Math.min(Math.max(0, valpagoRaw), liquido) : 0);
     const pendente = status === 'Pago' ? 0 : Math.max(0, Math.round((liquido - jaPago) * 100) / 100);
-    const equipe = m.equipe || 'Equipe';
+    const linhaMedicao = linhaOrcamentoVinculada(contexto.orcamento, m);
+    const equipe = textoAoVivo(
+      linhaMedicao && (linhaMedicao.empreiteiro || linhaMedicao.equipe),
+      m.equipe || m.empreiteiro || 'Equipe');
+    const descMedicao = textoAoVivo(
+      linhaMedicao && linhaMedicao.desc, m.servico || 'Medição');
+    const etapaMedicao = textoAoVivo(linhaMedicao && linhaMedicao.etapa, m.etapa);
 
     entries.push({
       source: 'med', idx: i, manual: false, auto: true,
       data, obra: m.obra || 'Geral',
       tipo: 'Empreiteiro', tipoOrigem: 'Medição',
       categoria: 'empreiteiro',
-      desc: m.servico || 'Medição', forn: equipe, benef: equipe,
-      etapa: m.etapa || '', nf: m.nf || '', pgto: m.pgto || '',
+      desc: descMedicao, forn: equipe, benef: equipe,
+      etapa: etapaMedicao, nf: m.nf || '', pgto: m.pgto || '',
       serviceId: medicaoServiceKey(m),
       obs: m.obs || '',
       real: total, prev: 0, valor: total, hasPrev: false,
@@ -1532,7 +1663,11 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     const valpagoRaw = parseMoney(a.valpago);
     const jaPago = status === 'Pago' ? total : (status === 'Parcial' ? Math.min(valpagoRaw, total) : 0);
     const pendente = status === 'Pago' ? 0 : Math.max(0, total - jaPago);
-    const nome = a.empreiteiro || 'Equipe';
+    const trabalhadorAlmoco = trabalhadorVinculado(
+      contexto.trabalhadores, a.trab || a.cod || a.trabalhador, '');
+    const nome = textoAoVivo(
+      trabalhadorAlmoco && trabalhadorAlmoco.nome,
+      a.empreiteiro || 'Equipe');
 
     entries.push({
       source: 'alm', idx: i, manual: false, auto: true,
@@ -1550,6 +1685,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       valpago: valpagoRaw,
       totalBruto: total,
       qtd: parseMoney(a.qtd),
+      trab: a.trab || a.cod || a.trabalhador || '',
       origem: 'Almoço'
     });
   });
@@ -1720,13 +1856,30 @@ const nomeTrabalhadorCompensacao = (db, cod) => {
   return t ? t.nome : '';
 };
 
+// Contrato de empreiteiro não tem ID: o nome é a chave. Renomear no
+// Orçamento não pode partir o contrato em dois (adiantamento lançado com o
+// nome antigo deixaria de compensar a medição com o nome novo e o aPagar
+// mudaria sem dinheiro mover). Nome atual do orçamento e snapshot da
+// medição são aliases do mesmo contrato; cada lançamento/medição conta
+// uma vez só, casando com qualquer alias.
+const alvosContrato = (empreiteiro) => new Set(
+  (Array.isArray(empreiteiro) ? empreiteiro : [empreiteiro])
+    .map(normalizeText).filter(Boolean));
+
 const lancamentoDoContrato = (db, f, alvo) => {
+  const alvos = alvo instanceof Set ? alvo : alvosContrato(alvo);
   const destino = String(f.destino || '');
   const candidatos = [f.forn];
   if (f.trab) candidatos.push(nomeTrabalhadorCompensacao(db, f.trab));
   if (destino.startsWith('emp:')) candidatos.push(destino.slice(4));
   if (destino.startsWith('trab:')) candidatos.push(nomeTrabalhadorCompensacao(db, destino.slice(5)));
-  return candidatos.some(n => normalizeText(n) === alvo);
+  // Adiantamento vinculado a serviço: o empreiteiro atual da linha também
+  // identifica o contrato, mesmo com forn/destino no nome antigo.
+  if (f.serviceId) {
+    const linha = linhaOrcamentoVinculada((db && db.orcamento) || [], f);
+    if (linha) candidatos.push(linha.empreiteiro, linha.equipe);
+  }
+  return candidatos.some(n => alvos.has(normalizeText(n)));
 };
 
 /** Valor de um adiantamento que o financeiro/board reconhecem como já pago. */
@@ -1741,16 +1894,48 @@ const adiantamentoValorPago = (f) => {
 };
 
 const empreiteiroDaLinhaCompensacao = (db, m) => {
-  const chave = medicaoServiceKey(m);
-  if (!chave) return '';
-  const linha = ((db && db.orcamento) || [])
-    .find(o => o && budgetServiceKey(o) === chave);
+  const linha = linhaOrcamentoVinculada((db && db.orcamento) || [], m);
   return linha ? (linha.empreiteiro || linha.equipe || '') : '';
 };
 
+const aliasesEmpreiteiroMedicao = (db, m) => [
+  empreiteiroDaLinhaCompensacao(db, m), m && m.empreiteiro, m && m.equipe
+].filter((n, i, arr) => n && arr.findIndex(x => normalizeText(x) === normalizeText(n)) === i);
+
 const medicaoDoContrato = (db, m, alvo) => {
-  const candidatos = [m.equipe, m.empreiteiro, empreiteiroDaLinhaCompensacao(db, m)];
-  return candidatos.some(n => normalizeText(n) === alvo);
+  const alvos = alvo instanceof Set ? alvo : alvosContrato(alvo);
+  return aliasesEmpreiteiroMedicao(db, m)
+    .some(n => alvos.has(normalizeText(n)));
+};
+
+/**
+ * Expande um nome de empreiteiro para os aliases do contrato na obra:
+ * quem chama com o nome atual encontra adiantamento do nome antigo (e
+ * vice-versa) pelas medições vinculadas e por adiantamento com serviceId.
+ */
+const aliasesContratoEmpreiteiro = (db, obra, empreiteiro) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const alvos = alvosContrato(empreiteiro);
+  if (!alvos.size) return alvos;
+  const obraCod = obra ? String(obra) : '';
+  (safeDb.medicao || []).forEach(m => {
+    if (!m || (obraCod && String(m.obra || '') !== obraCod)) return;
+    const aliases = aliasesEmpreiteiroMedicao(safeDb, m);
+    if (aliases.some(n => alvos.has(normalizeText(n)))) {
+      aliases.forEach(n => alvos.add(normalizeText(n)));
+    }
+  });
+  (safeDb.financeiro || []).forEach(f => {
+    if (!f || !f.serviceId) return;
+    if (obraCod && f.obra && String(f.obra) !== obraCod) return;
+    const linha = linhaOrcamentoVinculada(safeDb.orcamento || [], f);
+    const nomes = [f.forn, linha && linha.empreiteiro, linha && linha.equipe]
+      .filter(Boolean);
+    if (nomes.some(n => alvos.has(normalizeText(n)))) {
+      nomes.forEach(n => alvos.add(normalizeText(n)));
+    }
+  });
+  return alvos;
 };
 
 /**
@@ -1765,8 +1950,8 @@ const empreiteiroDaMedicao = (db, m) => {
 
 const adiantamentoPendente = (db, obra, empreiteiro) => {
   const safeDb = db && typeof db === 'object' ? db : {};
-  const alvo = normalizeText(empreiteiro);
-  if (!alvo) return 0;
+  const alvo = aliasesContratoEmpreiteiro(safeDb, obra, empreiteiro);
+  if (!alvo.size) return 0;
   const obraCod = obra ? String(obra) : '';
 
   let adiantado = 0;
@@ -1815,14 +2000,14 @@ window.adiantamentoPendente = adiantamentoPendente;
  */
 const saldoReceberEmpreiteiro = (db, obra, empreiteiro) => {
   const safeDb = db && typeof db === 'object' ? db : {};
-  const alvo = normalizeText(empreiteiro);
-  if (!alvo) return 0;
-  const pendente = adiantamentoPendente(safeDb, obra, empreiteiro);
+  const alvo = aliasesContratoEmpreiteiro(safeDb, obra, empreiteiro);
+  if (!alvo.size) return 0;
+  const pendente = adiantamentoPendente(safeDb, obra, [...alvo]);
   if (!(pendente > 0)) return 0;
 
   const obraCod = obra ? String(obra) : '';
   const linhas = (safeDb.orcamento || []).filter(o => o
-    && normalizeText(o.empreiteiro) === alvo
+    && alvo.has(normalizeText(o.empreiteiro))
     && (!obraCod || String(o.obra || '') === obraCod));
   if (!linhas.length) return 0;
 
@@ -1896,9 +2081,9 @@ const dataOrdemAdiantamento = (f) => {
  */
 const poolAdiantamentosContrato = (db, obra, empreiteiro, excludeIdx) => {
   const safeDb = db && typeof db === 'object' ? db : {};
-  const alvo = normalizeText(empreiteiro);
+  const alvo = aliasesContratoEmpreiteiro(safeDb, obra, empreiteiro);
   const obraCod = obra ? String(obra) : '';
-  if (!alvo) return { lista: [], pendente: 0 };
+  if (!alvo.size) return { lista: [], pendente: 0 };
 
   const lista = [];
   (safeDb.financeiro || []).forEach((f, idx) => {
@@ -1996,7 +2181,10 @@ const compensacaoPorAdiantamento = (db) => {
       const existente = item.medicoes.find(x => x.idx === medIdx);
       if (existente) existente.valor = centavosCompensacao(existente.valor + uso);
       else item.medicoes.push({
-        idx: medIdx, servico: m.servico || 'Medição',
+        idx: medIdx,
+        servico: textoAoVivo(
+          (linhaOrcamentoVinculada(safeDb.orcamento, m) || {}).desc,
+          m.servico || 'Medição'),
         semana: m.semana || m.data || '', obra: m.obra || '', valor: uso
       });
     }
@@ -2025,8 +2213,8 @@ const compensacaoPorAdiantamento = (db) => {
   const fifo = [...lista].sort((a, b) =>
     dataOrdemAdiantamento(a.f).localeCompare(dataOrdemAdiantamento(b.f)) || a.idx - b.idx);
   semReferencia.forEach(({ m, falta, medIdx }) => {
-    const alvo = normalizeText(empreiteiroDaMedicao(safeDb, m));
-    if (!alvo) return;
+    const alvo = alvosContrato(aliasesEmpreiteiroMedicao(safeDb, m));
+    if (!alvo.size) return;
     let restante = falta;
     fifo.forEach(item => {
       if (!(restante > 0)) return;
@@ -2081,7 +2269,8 @@ const previewCompensacaoMedicao = (db, medicao, opcoes = {}) => {
   const teto = Math.max(0, centavosCompensacao(total - caixaAntes - (caixaAgoraInformado || 0)));
 
   const pool = empreiteiro
-    ? poolAdiantamentosContrato(safeDb, medicao.obra || '', empreiteiro, excludeIdx)
+    ? poolAdiantamentosContrato(
+      safeDb, medicao.obra || '', aliasesEmpreiteiroMedicao(safeDb, medicao), excludeIdx)
     : { lista: [], pendente: 0 };
   const compensado = centavosCompensacao(Math.min(pool.pendente, teto));
 
@@ -2840,7 +3029,7 @@ const calcDashboardResumo = (db, hoje, role, modulos) => {
  * continua contando como duplicado — sem campo de serviço no lançamento não
  * há como distinguir os dois serviços.
  */
-const manualDuplicaMedicao = (e, medicoes) => {
+const manualDuplicaMedicao = (e, medicoes, orcamento = []) => {
   if (!e || e.source !== 'fin' || e.categoria !== 'empreiteiro') return false;
   if (e.serviceId) {
     return medicoes.some(m => medicaoServiceKey(m) === String(e.serviceId));
@@ -2852,8 +3041,10 @@ const manualDuplicaMedicao = (e, medicoes) => {
   return medicoes.some(m => {
     if (normalizeText(m.etapa || '') !== etapa) return false;
     if (forn && normalizeText(m.equipe || '') === forn) return true;
-    const servico = normalizeText(m.servico || '');
-    return servico.length >= 3 && desc.includes(servico);
+    const linha = linhaOrcamentoVinculada(orcamento, m);
+    const servicos = [m.servico, linha && linha.desc]
+      .map(normalizeText).filter((v, i, arr) => v && arr.indexOf(v) === i);
+    return servicos.some(servico => servico.length >= 3 && desc.includes(servico));
   });
 };
 
@@ -2917,7 +3108,7 @@ const buildObraReport = (db, obraCod, options = {}) => {
     // Medição já representa o custo do empreiteiro daquele serviço. Se o usuário
     // também lançou "Empreiteiro" manualmente para o MESMO serviço, somar os dois
     // duplicaria o custo. O manual fica listado à parte, mas não entra no total.
-    if (manualDuplicaMedicao(e, medicoesCusto)) {
+    if (manualDuplicaMedicao(e, medicoesCusto, db.orcamento || [])) {
       duplicados.push(e);
       return;
     }
@@ -2976,8 +3167,18 @@ const buildObraReport = (db, obraCod, options = {}) => {
       const qreal = parseMoney(m.qreal);
       const qant = parseMoney(m.qant);
       const qacum = parseMoney(m.qacum) || (qant + qreal);
+      const linhaRelatorio = linhaOrcamentoVinculada(db.orcamento || [], m);
       return {
         ...m,
+        servico: textoAoVivo(linhaRelatorio && linhaRelatorio.desc, m.servico),
+        etapa: textoAoVivo(linhaRelatorio && linhaRelatorio.etapa, m.etapa),
+        subEtapa: textoAoVivo(
+          linhaRelatorio && (linhaRelatorio.subEtapa || linhaRelatorio.subetapa),
+          m.subEtapa),
+        frente: textoAoVivo(linhaRelatorio && linhaRelatorio.frente, m.frente),
+        equipe: textoAoVivo(
+          linhaRelatorio && (linhaRelatorio.empreiteiro || linhaRelatorio.equipe),
+          m.equipe),
         semana: m.semana || m.data || '',
         qprev,
         qreal,

@@ -2713,7 +2713,12 @@ async function saveAlmoco(keepOpen = false) {
         continue;
       }
     }
-    const data = { data: dataVal, obra: obraVal, empreiteiro: emp, qtd, vunit, vtotal, obs, pgtoStatus, valpago };
+    const data = {
+      data: dataVal, obra: obraVal,
+      empreiteiro: trabalhador ? (trabalhador.nome || emp) : emp,
+      ...(trabalhador && trabalhador.cod ? { trab: trabalhador.cod } : {}),
+      qtd, vunit, vtotal, obs, pgtoStatus, valpago
+    };
     if (editIdx >= 0 && !modoMassa) {
       DB.almocos[editIdx] = data;
     } else {
