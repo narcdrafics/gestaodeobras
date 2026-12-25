@@ -5,8 +5,8 @@
 // nunca negativo, resto continua pendente, FIFO entre adiantamentos.
 // `valpago` passa a ser o caixa (líquido); `compensado`/`compensadoDe`/
 // `liquido` ficam gravados na medição. Medição antiga sem o campo não é
-// reescrita. Aprovação sozinha não compensa; parcial continua só caixa e a
-// compensação entra na baixa final com o teto reduzido pelo já pago.
+// reescrita. Parcial também compensa (25/12/2026): caixa explícito
+// primeiro, compensação preenche a falta respeitando a fila.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -232,7 +232,7 @@ describe('finApplyPaid — baixa individual/grupo/lote compensa e paga o líquid
   });
 });
 
-describe('saveMedicao — salvar como Pago compensa; parcial não; antiga paga não reescreve', () => {
+describe('saveMedicao — Pago e Parcial compensam; antiga paga não reescreve', () => {
   const codigoSave = appSrc.slice(
     appSrc.indexOf('async function saveMedicao() {'),
     appSrc.indexOf('async function editMedicao(idx) {')
@@ -262,22 +262,29 @@ describe('saveMedicao — salvar como Pago compensa; parcial não; antiga paga n
     ).saveMedicao;
   }
 
-  it('nova medição salva como Pago: compensado 2.000, valpago líquido 2.000', async () => {
+  it('nova medição nasce pendente de aprovação: Pago não compensa antes de aprovada', async () => {
     const db = baseDb();
     db.financeiro = [adiantamento()];
     db.orcamento = [{ obra: 'OB1', etapa: 'Fundação', desc: 'Estrutura', empreiteiro: 'Edmilson', id: 'svc-a', vtotal: 10000 }];
     await carregar(db)();
     expect(db.medicao[0]).toMatchObject({
-      pgtoStatus: 'Pago', vtotal: 4000, compensado: 2000, liquido: 2000, valpago: 2000
+      aprovacao: 'Pendente', pgtoStatus: 'Pago', vtotal: 4000, valpago: 4000
     });
+    expect('compensado' in db.medicao[0]).toBe(false);
+    expect(adiantamentoPendente(db, 'OB1', 'Edmilson')).toBe(2000);
   });
 
-  it('salvar como Parcial não registra compensação (só caixa)', async () => {
+  it('salvar como Parcial registra compensação sobre a falta', async () => {
     const db = baseDb();
     db.financeiro = [adiantamento()];
-    await carregar(db, { 'md-pgto-status': 'Parcial', 'md-valpago': '500' })();
-    expect(db.medicao[0].valpago).toBe(500);
-    expect('compensado' in db.medicao[0]).toBe(false);
+    db.medicao = [medicao()];
+    await carregar(db, {
+      'md-edit-idx': '0', 'md-pgto-status': 'Parcial', 'md-valpago': '500'
+    })();
+    // Caixa 500 primeiro; pool 2.000 compensa parte da falta de 3.500.
+    expect(db.medicao[0]).toMatchObject({
+      pgtoStatus: 'Parcial', valpago: 500, compensado: 2000, liquido: 2000
+    });
   });
 
   it('editar medição antiga já paga sem campo não compensa retroativamente', async () => {

@@ -409,8 +409,10 @@ function efeitosCompra(payload, estado, base, tenantId, aprovacao, agora) {
 // (public/js/utils.module.js): a solicitação pode ter sido preparada antes
 // de outro adiantamento/medição, então a compensação é recalculada aqui,
 // na aplicação, contra o estado atual do tenant. Manter as duas em sincronia:
-// sem teto percentual, compensa o pendente do contrato (obra + empreiteiro)
-// até o valor da medição, FIFO, líquido nunca negativo, resto pendente.
+// parcial também compensa (decisão do Tony, 25/12/2026); caixa explícito
+// primeiro, compensação preenche a falta respeitando pool, fila das
+// medições aprovadas mais antigas e FIFO dos adiantamentos. Aprovação
+// pendente não compensa antes de aprovada.
 
 function textoNormalizadoCompensacao(valor) {
   return String(valor == null ? '' : valor)
@@ -479,6 +481,11 @@ function lancamentoDoContratoServidor(estado, f, alvo) {
   if (f.trab) candidatos.push(nomeTrabalhador(f.trab));
   if (destino.startsWith('emp:')) candidatos.push(destino.slice(4));
   if (destino.startsWith('trab:')) candidatos.push(nomeTrabalhador(destino.slice(5)));
+  if (f.serviceId) {
+    const linha = comoArray(estado.orcamento)
+      .find(o => o && chaveServicoOrcamentoServidor(o) === String(f.serviceId));
+    if (linha) candidatos.push(linha.empreiteiro, linha.equipe);
+  }
   return candidatos.some(n => textoNormalizadoCompensacao(n) === alvo);
 }
 
@@ -507,19 +514,68 @@ function dataOrdemAdiantamentoServidor(f) {
 }
 
 /**
- * Registra a compensação em `item` (medição sendo aplicada como Pago):
- * compensado/compensadoDe (FIFO)/liquido e valpago = líquido em caixa.
- * `indiceExcluir` tira a versão anterior da própria medição da conta.
+ * Reserva da fila no servidor: medições aprovadas em aberto mais antigas
+ * do contrato têm prioridade; medição nova só consome o excedente.
  */
-function aplicarCompensacaoMedicaoServidor(estado, item, indiceExcluir, caixaAntes) {
+function reservaFilaCompensacaoServidor(estado, item, indiceExcluir, poolPendente, alvo) {
+  const obraCod = item.obra ? String(item.obra) : '';
+  const dataAlvo = String(item.semana || item.data || '');
+  const idxAlvo = Number.isInteger(indiceExcluir) && indiceExcluir >= 0
+    ? indiceExcluir : Number.POSITIVE_INFINITY;
+  const antigas = [];
+  comoArray(estado.medicao).forEach((m, i) => {
+    if (!m || i === indiceExcluir) return;
+    if (aprovacaoMedicaoServidor(m) !== 'Aprovada') return;
+    if (statusPagamentoServidor(m.pgtoStatus) === 'Pago') return;
+    if (obraCod && String(m.obra || '') !== obraCod) return;
+    if (!medicaoDoContratoServidor(estado, m, alvo)) return;
+    const total = centavosServidor(numeroCompensacao(m.vtotal));
+    if (!(total > 0)) return;
+    const caixa = (statusPagamentoServidor(m.pgtoStatus) === 'Parcial'
+      || m.compensado != null)
+      ? Math.min(Math.max(0, numeroCompensacao(m.valpago)), total) : 0;
+    const compensado = Math.min(total, Math.max(0, numeroCompensacao(m.compensado)));
+    const falta = Math.max(0, centavosServidor(total - caixa - compensado));
+    if (!(falta > 0)) return;
+    const data = String(m.semana || m.data || '');
+    if (data > dataAlvo || (data === dataAlvo && i > idxAlvo)) return;
+    antigas.push({ data, i, falta });
+  });
+  antigas.sort((a, b) => a.data.localeCompare(b.data) || a.i - b.i);
+  let restante = Math.max(0, centavosServidor(poolPendente));
+  let reservado = 0;
+  antigas.forEach(antiga => {
+    if (!(restante > 0)) return;
+    const uso = centavosServidor(Math.min(restante, antiga.falta));
+    reservado = centavosServidor(reservado + uso);
+    restante = centavosServidor(restante - uso);
+  });
+  return reservado;
+}
+
+/**
+ * Registra a compensação em `item`: compensado/compensadoDe (FIFO),
+ * liquido, valpago = caixa total e status coerente com a falta.
+ * `indiceExcluir` tira a versão anterior da própria medição da conta.
+ * Opções: parcial + caixaTotal (pagamento parcial), caixaAgora (caixa
+ * novo na baixa), aprovadoNaAplicacao (decisão de aprovação aplicando).
+ */
+function aplicarCompensacaoMedicaoServidor(estado, item, indiceExcluir, caixaAntes, opcoes = {}) {
   const total = centavosServidor(numeroCompensacao(item.vtotal));
-  if (!(total > 0) || aprovacaoMedicaoServidor(item) === 'Rejeitada') return null;
+  if (!(total > 0)) return null;
+  if (!opcoes.aprovadoNaAplicacao
+    && aprovacaoMedicaoServidor(item) !== 'Aprovada') return null;
   const empreiteiro = empreiteiroDaLinhaServidor(estado, item)
     || item.empreiteiro || item.equipe || '';
   const alvo = textoNormalizadoCompensacao(empreiteiro);
   const obraCod = item.obra ? String(item.obra) : '';
-  const caixa = centavosServidor(Math.max(0, numeroCompensacao(caixaAntes)));
-  const teto = Math.max(0, centavosServidor(total - caixa));
+  const caixaAnterior = centavosServidor(
+    Math.min(total, Math.max(0, numeroCompensacao(caixaAntes))));
+  const caixaAgora = opcoes.caixaAgora == null
+    ? null : centavosServidor(Math.max(0, numeroCompensacao(opcoes.caixaAgora)));
+  const parcial = opcoes.parcial === true;
+  const caixaTotalInformado = opcoes.caixaTotal == null
+    ? null : centavosServidor(Math.max(0, numeroCompensacao(opcoes.caixaTotal)));
 
   const lista = [];
   if (alvo) {
@@ -577,13 +633,33 @@ function aplicarCompensacaoMedicaoServidor(estado, item, indiceExcluir, caixaAnt
   const restante = lista.reduce((a, x) => a + x.restante, 0);
   const pendente = Math.max(0, Math.min(
     restante, centavosServidor(adiantado - compensadoTotal)));
-  const compensado = centavosServidor(Math.min(pendente, teto));
+  const reservadoFila = alvo
+    ? reservaFilaCompensacaoServidor(estado, item, indiceExcluir, pendente, alvo)
+    : 0;
+  const disponivelFila = Math.max(0, centavosServidor(pendente - reservadoFila));
+
+  let caixaTotal;
+  if (parcial) {
+    caixaTotal = caixaTotalInformado != null
+      ? Math.min(total, caixaTotalInformado)
+      : Math.min(total, centavosServidor(caixaAnterior + (caixaAgora || 0)));
+  } else if (caixaAgora != null) {
+    caixaTotal = Math.min(total, centavosServidor(caixaAnterior + caixaAgora));
+  } else {
+    caixaTotal = null;
+  }
+  const teto = caixaTotal == null
+    ? Math.max(0, centavosServidor(total - caixaAnterior))
+    : Math.max(0, centavosServidor(total - caixaTotal));
+  const compensado = centavosServidor(Math.min(disponivelFila, teto));
+  if (caixaTotal == null) caixaTotal = centavosServidor(total - compensado);
+  const falta = Math.max(0, centavosServidor(total - caixaTotal - compensado));
 
   const compensadoDe = [];
-  let falta = compensado;
+  let faltaRefs = compensado;
   lista.forEach(poolItem => {
-    if (!(falta > 0) || !(poolItem.restante > 0)) return;
-    const uso = centavosServidor(Math.min(poolItem.restante, falta));
+    if (!(faltaRefs > 0) || !(poolItem.restante > 0)) return;
+    const uso = centavosServidor(Math.min(poolItem.restante, faltaRefs));
     if (!(uso > 0)) return;
     compensadoDe.push({
       idx: poolItem.idx,
@@ -593,15 +669,22 @@ function aplicarCompensacaoMedicaoServidor(estado, item, indiceExcluir, caixaAnt
       desc: poolItem.f.desc || '',
       valor: uso
     });
-    falta = centavosServidor(falta - uso);
+    faltaRefs = centavosServidor(faltaRefs - uso);
   });
 
   item.compensado = compensado;
   item.compensadoDe = compensadoDe;
   item.liquido = centavosServidor(total - compensado);
-  item.valpago = centavosServidor(caixa + Math.max(0, item.liquido - caixa));
-  item.pgtoStatus = 'Pago';
-  return { compensado, liquido: item.liquido, valpago: item.valpago };
+  item.valpago = caixaTotal;
+  item.pgtoStatus = falta <= 0.005
+    ? 'Pago'
+    : (caixaTotal > 0 || compensado > 0 ? 'Parcial' : 'Pendente');
+  return {
+    compensado, liquido: item.liquido, valpago: item.valpago,
+    falta, pgtoStatus: item.pgtoStatus, reservadoFila,
+    pendenteAntes: pendente,
+    pendenteDepois: centavosServidor(pendente - compensado)
+  };
 }
 
 /**
@@ -748,20 +831,34 @@ function efeitosMedicao(payload, estado, base, aprovacao, agora) {
   item.qreal = Number(item.qreal) || 0;
   item.vunit = Number(item.vunit) || 0;
   item.vtotal = item.qreal * item.vunit;
-  // Baixa como Pago compensa o adiantamento pendente e paga o líquido,
-  // recalculado contra o estado atual (a prévia do cliente pode estar
-  // velha). Medição antiga já paga sem o campo não é reescrita; sair de
-  // Pago estorna a compensação. O merge com `antes` ressuscitaria os
-  // campos apagados no cliente, por isso o delete explícito aqui.
-  if (item.pgtoStatus === 'Pago'
+  // A decisão desta aprovação aprova a medição: parcial também compensa
+  // e baixa como Pago paga o líquido, recalculado contra o estado atual
+  // (a prévia do cliente pode estar velha). Medição antiga já paga sem o
+  // campo não é reescrita; voltar para Pendente/Atrasado devolve a
+  // compensação. O merge com `antes` ressuscitaria os campos apagados no
+  // cliente, por isso o delete explícito aqui.
+  const caixaAnterior = antes
+    && (antes.pgtoStatus === 'Parcial' || antes.compensado != null)
+    ? antes.valpago : 0;
+  if (item.pgtoStatus === 'Parcial') {
+    const aplicada = aplicarCompensacaoMedicaoServidor(
+      estado, item, criando ? -1 : indice, caixaAnterior,
+      { parcial: true, caixaTotal: item.valpago, aprovadoNaAplicacao: true });
+    if (!aplicada) {
+      delete item.compensado;
+      delete item.compensadoDe;
+      delete item.liquido;
+      item.valpago = Math.min(
+        Math.max(0, numeroCompensacao(item.valpago)), item.vtotal);
+    }
+  } else if (item.pgtoStatus === 'Pago'
     && (criando || !antes || antes.pgtoStatus !== 'Pago' || antes.compensado != null)) {
     const aplicada = aplicarCompensacaoMedicaoServidor(
-      estado, item, criando ? -1 : indice,
-      antes && antes.pgtoStatus === 'Parcial' ? antes.valpago : 0);
-    // Baixa que não pôde compensar (valor zerado, medição rejeitada no
-    // payload): reverte a compensação anterior em vez de o merge com
-    // `antes` deixá-la gravada sem baixa correspondente (branch 5) —
-    // pendente volta e o líquido em caixa é estornado, como no cliente.
+      estado, item, criando ? -1 : indice, caixaAnterior,
+      { aprovadoNaAplicacao: true });
+    // Baixa que não pôde compensar (valor zerado): reverte a compensação
+    // anterior em vez de o merge com `antes` deixá-la gravada sem baixa
+    // correspondente (branch 5) — pendente volta, como no cliente.
     if (!aplicada && antes && antes.compensado != null) {
       delete item.compensado;
       delete item.compensadoDe;
@@ -769,7 +866,7 @@ function efeitosMedicao(payload, estado, base, aprovacao, agora) {
       item.pgtoStatus = 'Pendente';
       item.valpago = 0;
     }
-  } else {
+  } else if (item.pgtoStatus !== 'Pago' || !antes || antes.compensado == null) {
     delete item.compensado;
     delete item.compensadoDe;
     delete item.liquido;
@@ -846,28 +943,54 @@ function efeitosMedicaoCorrecao(payload, estado, base, aprovacao, agora) {
   item.qacum = item.qant + item.qreal;
   item.vtotal = centavosServidor(item.qreal * item.vunit);
 
-  if (item.pgtoStatus === 'Pago' || item.pgtoStatus === 'Quitado') {
-    item.pgtoStatus = 'Pago';
-    const aplicada = aplicarCompensacaoMedicaoServidor(estado, item, indice, 0);
+  // Correção preserva o caixa já entregue e recalcula só a compensação
+  // sobre a falta (parcial também compensa). Se o total corrigido passar
+  // de caixa + pool/fila, volta a Parcial em vez de inventar caixa novo.
+  // Aprovação pendente não ganha compensação nova; compensação legada já
+  // gravada é preservada até o teto da falta, sem refazer o passado.
+  const caixaCorrecao = Math.min(
+    Math.max(0, numeroCompensacao(antes.valpago)), item.vtotal);
+  if (aprovacaoMedicaoServidor(item) === 'Aprovada'
+    && (item.pgtoStatus === 'Pago' || item.pgtoStatus === 'Quitado'
+      || item.pgtoStatus === 'Parcial')) {
+    const aplicada = aplicarCompensacaoMedicaoServidor(
+      estado, item, indice, caixaCorrecao,
+      { parcial: true, caixaTotal: caixaCorrecao });
     if (!aplicada) {
-      // Sem valor a compensar (ex.: vunit zerado): líquido é o total.
       delete item.compensado;
       delete item.compensadoDe;
-      item.liquido = item.vtotal;
-      item.valpago = item.vtotal;
+      delete item.liquido;
+      item.valpago = caixaCorrecao;
+      item.pgtoStatus = caixaCorrecao >= item.vtotal && item.vtotal > 0
+        ? 'Pago' : (caixaCorrecao > 0 ? 'Parcial' : 'Pendente');
     }
-  } else if (item.pgtoStatus === 'Parcial') {
-    delete item.compensado;
-    delete item.compensadoDe;
-    delete item.liquido;
-    item.valpago = Math.min(Math.max(0, numeroCompensacao(antes.valpago)), item.vtotal);
+  } else if (aprovacaoMedicaoServidor(item) === 'Pendente'
+    && antes.compensado != null
+    && (item.pgtoStatus === 'Pago' || item.pgtoStatus === 'Quitado'
+      || item.pgtoStatus === 'Parcial')) {
+    const tetoLegado = Math.max(0, centavosServidor(item.vtotal - caixaCorrecao));
+    item.compensado = Math.min(
+      Math.max(0, numeroCompensacao(antes.compensado)), tetoLegado);
+    let restanteRefs = item.compensado;
+    item.compensadoDe = (Array.isArray(antes.compensadoDe)
+      ? antes.compensadoDe : []).map(ref => {
+        const uso = Math.min(
+          Math.max(0, numeroCompensacao(ref && ref.valor)), restanteRefs);
+        restanteRefs = centavosServidor(restanteRefs - uso);
+        return { ...ref, valor: uso };
+      }).filter(ref => ref.valor > 0);
+    item.liquido = centavosServidor(item.vtotal - item.compensado);
+    item.valpago = caixaCorrecao;
   } else {
     delete item.compensado;
     delete item.compensadoDe;
     delete item.liquido;
-    item.valpago = 0;
+    item.valpago = item.pgtoStatus === 'Parcial' ? caixaCorrecao : 0;
+    if (item.pgtoStatus === 'Pago' || item.pgtoStatus === 'Quitado') {
+      item.pgtoStatus = 'Pago';
+      item.valpago = item.vtotal;
+    }
   }
-
   item.ultimaCorrecao = {
     em: agora,
     solicitadoPor: aprovacao.solicitadoPor || '',

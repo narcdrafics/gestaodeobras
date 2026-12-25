@@ -80,9 +80,12 @@ describe('financeiro — descricao ao vivo da origem vinculada', () => {
     const db = dbEdmilson();
     expect(adiantamentoPendente(db, 'OB1', 'Edmilson Sousa')).toBe(600);
     expect(adiantamentoPendente(db, 'OB1', 'Edmilson')).toBe(600);
+    // excludeIdx: a previa e da propria medicao existente; sem ele a copia
+    // contaria como medicao nova e a original reservaria a falta dela
+    // (420) na fila, sobrando 180 dos 600 (regra parcial-compensa).
     const previa = previewCompensacaoMedicao(db, {
       ...db.medicao[0], pgtoStatus: 'Pendente', valpago: 0
-    });
+    }, { excludeIdx: 0 });
     expect(previa.compensado).toBe(600);
     expect(previa.liquido).toBe(1320);
   });

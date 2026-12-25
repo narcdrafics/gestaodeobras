@@ -4452,9 +4452,11 @@ function finDerivedStatus(entries) {
   if (!entries.length) return 'Pendente';
   if (entries.every(e => e.status === 'Pago')) return 'Pago';
   if (entries.every(e => !(Number(e.pendente) > 0.005))
-    && entries.some(e => e.jaPago > 0 || Number(e.abatidoDiaristaPago) > 0)
+    && entries.some(e => e.jaPago > 0 || Number(e.abatidoDiaristaPago) > 0
+      || Number(e.compensado) > 0)
     && !entries.some(e => Number(e.abatidoDiaristaPendente) > 0.005)) return 'Pago';
-  if (entries.some(e => e.jaPago > 0 || Number(e.abatidoDiaristaPago) > 0)) return 'Parcial';
+  if (entries.some(e => e.jaPago > 0 || Number(e.abatidoDiaristaPago) > 0
+    || (e.source === 'med' && Number(e.compensado) > 0))) return 'Parcial';
   if (entries.some(e => e.status === 'Atrasado')) return 'Atrasado';
   return 'Pendente';
 }
@@ -4463,7 +4465,8 @@ function finStatusMatches(entry, status) {
   if (!status) return true;
   if (status === 'pago') return entry.status === 'Pago' || finMedicaoQuitada(entry) || finPresencaQuitadaDiarista(entry);
   if (status === 'a-pagar') return entry.status !== 'Pago' && entry.pendente > 0;
-  if (status === 'parcial') return ((entry.status === 'Parcial' && Number(entry.jaPago) > 0.005)
+  if (status === 'parcial') return ((entry.status === 'Parcial'
+      && (Number(entry.jaPago) > 0.005 || Number(entry.compensado) > 0.005))
     || Number(entry.abatidoDiaristaPago) > 0.005)
     && !finMedicaoQuitada(entry) && !finPresencaQuitadaDiarista(entry);
   if (status === 'atrasado') return entry.status === 'Atrasado';
@@ -4522,7 +4525,18 @@ function finValueHtml(entry) {
   // líquido (caixa pago/a pagar); o bruto e a parte compensada — gravada
   // na baixa, ou compensável esperada antes dela — vão no detalhe.
   if (entry.source === 'med' && Number(entry.compensavel) > 0) {
-    const rotulo = entry.compensacaoGravada ? 'compensado' : 'compensável';
+    const compensado = Number(entry.compensado) || 0;
+    const esperado = Number(entry.compensacaoEsperada) || 0;
+    const rotulo = compensado > 0 && esperado > 0
+      ? 'compensado/compensável'
+      : entry.compensacaoGravada ? 'compensado' : 'compensável';
+    if (!finMedicaoQuitada(entry)) {
+      const partes = [`${fmt(entry.jaPago)} caixa`];
+      if (compensado > 0) partes.push(`${fmt(compensado)} compensado`);
+      if (esperado > 0) partes.push(`${fmt(esperado)} compensável`);
+      if (Number(entry.pendente) > 0.005) partes.push(`falta ${fmt(entry.pendente)}`);
+      sub = `<span style="color:var(--orange)">${partes.join(' · ')}</span>`;
+    }
     return `<b style="color:${color}">${fmt(entry.liquido)}</b> <small class="fin-liquido">líquido</small>`
       + `<br><small>bruto ${fmt(entry.valor)} − ${rotulo} ${fmt(entry.compensavel)}</small>`
       + `<br><small>${sub}</small>`;
@@ -4536,7 +4550,7 @@ function finValueHtml(entry) {
 // vira compensável depois de pago. Contrato executado por completo (ou
 // obra concluída): a parte não compensada é saldo a receber do
 // empreiteiro — caixa antecipado a recuperar, não custo nem receita;
-// se uma medição nova surgir, ela compensa este saldo na baixa.
+// se uma medição nova surgir, ela compensa este saldo no pagamento parcial ou na baixa.
 function finAdiantamentoSeloHtml(entry) {
   if (entry.pagamentoDiarista) {
     const abatidoPago = Number(entry.abatidoDiaristaPago) || 0;
@@ -4571,14 +4585,14 @@ function finAdiantamentoSeloHtml(entry) {
       : `a compensar ${fmt(entry.adiantamentoACompensar)}`;
     const titulo = saldoReceber > 0
       ? 'Parte do adiantamento já compensada nas medições; o contrato está executado por completo e o resto é saldo a receber do empreiteiro'
-      : 'Parte do adiantamento já compensada nas medições; o resto compensa nas próximas baixas';
+      : 'Parte do adiantamento já compensada nas medições; o resto compensa nos próximos pagamentos parciais ou baixas';
     return `<span class="badge badge-yellow fin-tag fin-selo-compensacao" title="${titulo}">Parcialmente compensado</span>`
       + `<small class="fin-compensacao-detalhe">compensado ${fmt(entry.adiantamentoCompensado)} · ${resto}</small>`;
   }
   if (saldoReceber > 0) {
-    return `<span class="badge badge-red fin-tag fin-selo-compensacao" title="Contrato executado por completo com adiantamento ainda não compensado: saldo a receber do empreiteiro. Se uma medição nova surgir, ela compensa este saldo na baixa">Saldo a receber ${fmt(saldoReceber)}</span>`;
+    return `<span class="badge badge-red fin-tag fin-selo-compensacao" title="Contrato executado por completo com adiantamento ainda não compensado: saldo a receber do empreiteiro. Se uma medição nova surgir, ela compensa este saldo no pagamento parcial ou na baixa">Saldo a receber ${fmt(saldoReceber)}</span>`;
   }
-  return `<span class="badge badge-orange fin-tag fin-selo-compensacao" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas">A compensar ${fmt(entry.adiantamentoACompensar)}</span>`;
+  return `<span class="badge badge-orange fin-tag fin-selo-compensacao" title="Adiantamento pago ainda não compensado; compensa no pagamento parcial ou na baixa das próximas medições aprovadas">A compensar ${fmt(entry.adiantamentoACompensar)}</span>`;
 }
 
 function renderFinKpis(summary) {
@@ -4884,7 +4898,7 @@ function finPersonHeaderHtml(unit, unitIndex) {
   // abatido e somar os dois duplicaria o reservado.
   const reservado = unit.entries.reduce((a, e) => a
     + (e.source === 'pre' ? (Number(e.abatidoDiaristaPendente) || 0) : 0)
-    + (e.source === 'med' && !e.compensacaoGravada ? (Number(e.compensavel) || 0) : 0), 0);
+    + (e.source === 'med' ? (Number(e.compensacaoEsperada) || 0) : 0), 0);
   const pago = Math.max(0, (unit.total - unit.aPagar) - reservado);
   const compensado = Math.max(0, unit.adiantado - unit.aCompensar - unit.saldoReceber);
   const valor = unit.category === 'adiantamento'
@@ -5390,7 +5404,7 @@ function finApplyPaid(entry) {
     if (typeof window.aplicarCompensacaoMedicao === 'function'
       && window.aplicarCompensacaoMedicao(DB, m, {
         excludeIdx: entry.idx,
-        caixaAntes: m.pgtoStatus === 'Parcial' ? parseMoney(m.valpago) : 0
+        caixaAntes: (m.pgtoStatus === 'Parcial' || m.compensado != null) ? parseMoney(m.valpago) : 0
       })) {
       return true;
     }
@@ -5578,9 +5592,9 @@ function renderOrcamento() {
         const contratoHtml = resumo ? `<small class="orc-contrato">Contratado ${fmt(resumo.contratado)} · Medido ${fmt(resumo.medidoAcumulado)}</small>`
           + `<small class="orc-contrato">Saldo a executar ${fmt(resumo.saldoExecutar)}</small>`
           + (resumo.saldoReceber > 0
-            ? `<small class="orc-saldo-receber" title="Contrato executado por completo (ou obra concluída) com adiantamento ainda não compensado: caixa antecipado a recuperar do empreiteiro, não é custo nem receita. Se uma medição nova surgir, ela compensa este saldo na baixa">Saldo a receber do empreiteiro: ${fmt(resumo.saldoReceber)}</small>`
+            ? `<small class="orc-saldo-receber" title="Contrato executado por completo (ou obra concluída) com adiantamento ainda não compensado: caixa antecipado a recuperar do empreiteiro, não é custo nem receita. Se uma medição nova surgir, ela compensa este saldo no pagamento parcial ou na baixa">Saldo a receber do empreiteiro: ${fmt(resumo.saldoReceber)}</small>`
             : resumo.adiantamentoPendente > 0
-              ? `<small class="orc-compensar" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas">Adiantamento pendente ${fmt(resumo.adiantamentoPendente)}</small>`
+              ? `<small class="orc-compensar" title="Adiantamento pago ainda não compensado; compensa no pagamento parcial ou na baixa das próximas medições aprovadas">Adiantamento pendente ${fmt(resumo.adiantamentoPendente)}</small>`
               : '') : '';
         return `<tr class="orc-service" data-orc-group="${gk}" data-orc-search="${orcEsc(busca)}">
           <td data-label="Etapa / Subetapa">${obra ? orcEsc(g.subEtapa || '—') : `${orcEsc(obName(o.obra))}<br><span class="med-muted">${orcEsc(g.subEtapa || '—')}</span>`}</td>
@@ -6372,19 +6386,23 @@ function medicaoCompensacaoPorIdx() {
 function medicaoQuebraCompensacao(lista, compMap) {
   let bruto = 0;
   let compensavel = 0;
-  let gravada = false;
-  let esperada = false;
+  let compensado = 0;
+  let esperado = 0;
   (lista || []).forEach(m => {
     bruto += parseMoney(m.vtotal);
     const entrada = compMap.get(m._idx);
     if (entrada && Number(entrada.compensavel) > 0) {
       compensavel += Number(entrada.compensavel);
-      if (entrada.compensacaoGravada) gravada = true; else esperada = true;
+      compensado += Number(entrada.compensado) || 0;
+      esperado += Number(entrada.compensacaoEsperada) || 0;
     }
   });
-  const rotulo = gravada && esperada ? 'Compensado/compensável'
-    : gravada ? 'Compensado' : 'Compensável';
-  return { bruto, compensavel, liquido: bruto - compensavel, rotulo };
+  const rotulo = compensado > 0 && esperado > 0 ? 'Compensado/compensável'
+    : compensado > 0 ? 'Compensado' : 'Compensável';
+  return {
+    bruto, compensavel, compensado, esperado,
+    liquido: bruto - compensavel, rotulo
+  };
 }
 
 // Rótulo de pagamento da medição alinhado ao Financeiro: falta zero com
@@ -6392,6 +6410,7 @@ function medicaoQuebraCompensacao(lista, compMap) {
 function medicaoPgtoExibicao(m, entrada) {
   if (entrada && typeof finMedicaoQuitada === 'function' && finMedicaoQuitada(entrada)
     && Number(entrada.compensavel) > 0) return 'Quitado';
+  if (entrada && entrada.status) return entrada.status;
   return (m && m.pgtoStatus) || 'Pendente';
 }
 
@@ -6401,19 +6420,19 @@ function medicaoQuebraHtml(quebra) {
 }
 
 // Alerta de adiantamento pendente do contrato (obra + empreiteiro): o valor
-// que a baixa das próximas medições aprovadas vai compensar. Contrato
+// que o pagamento parcial ou a baixa das próximas medições aprovadas vai compensar. Contrato
 // executado por completo (ou obra concluída): o alerta vira saldo a
-// receber do empreiteiro, que uma medição nova ainda compensa na baixa.
+// receber do empreiteiro, que uma medição nova ainda compensa no pagamento parcial ou na baixa.
 function medicaoPendenteAlertaHtml(obra, empreiteiro) {
   const saldoReceber = window.saldoReceberEmpreiteiro
     ? window.saldoReceberEmpreiteiro(DB, obra, empreiteiro) : 0;
   if (saldoReceber > 0) {
-    return `<span class="badge badge-red med-pendente-alerta" title="Contrato executado por completo (ou obra concluída) com adiantamento ainda não compensado: caixa antecipado a recuperar do empreiteiro. Se uma medição nova surgir, ela compensa este saldo na baixa">Saldo a receber do empreiteiro: ${fmt(saldoReceber)}</span>`;
+    return `<span class="badge badge-red med-pendente-alerta" title="Contrato executado por completo (ou obra concluída) com adiantamento ainda não compensado: caixa antecipado a recuperar do empreiteiro. Se uma medição nova surgir, ela compensa este saldo no pagamento parcial ou na baixa">Saldo a receber do empreiteiro: ${fmt(saldoReceber)}</span>`;
   }
   const pendente = window.adiantamentoPendente
     ? window.adiantamentoPendente(DB, obra, empreiteiro) : 0;
   if (!(pendente > 0)) return '';
-  return `<span class="badge badge-orange med-pendente-alerta" title="Adiantamento pago ainda não compensado; compensa na baixa das próximas medições aprovadas deste contrato">Adiantamento pendente ${fmt(pendente)}</span>`;
+  return `<span class="badge badge-orange med-pendente-alerta" title="Adiantamento pago ainda não compensado; compensa no pagamento parcial ou na baixa das próximas medições aprovadas deste contrato">Adiantamento pendente ${fmt(pendente)}</span>`;
 }
 
 // Correção de medição (regra do Tony, 22/12/2026): encarregado/engenheiro
@@ -6554,7 +6573,7 @@ function renderMedicao() {
           && window.medicaoServiceKey(m) === s.key
           && (window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada') !== 'Rejeitada');
       const quebraPgto = medicaoQuebraCompensacao(listaQuebraPgto, compMap);
-      const pgtoTxt = pago > 0 && aPagar > 0 ? 'Parcial'
+      const pgtoTxt = (pago > 0 || quebraPgto.compensado > 0) && aPagar > 0 ? 'Parcial'
         : aPagar <= 0 && medicoes.length && (pago > 0 || quebraPgto.compensavel > 0)
           ? (quebraPgto.compensavel > 0 ? 'Quitado' : 'Pago')
           : 'Pendente';
@@ -6887,10 +6906,13 @@ async function setMedicaoAprovacao(idx, status) {
   const compensadoRejeicao = status === 'Rejeitada' ? Math.max(0, parseMoney(m.compensado)) : 0;
   const caixaRejeicao = compensadoRejeicao > 0 && (m.pgtoStatus === 'Pago' || m.pgtoStatus === 'Quitado')
     ? Math.max(0, parseMoney(m.valpago)) : 0;
+  const caixaParcialRejeicao = compensadoRejeicao > 0 && m.pgtoStatus === 'Parcial'
+    ? Math.max(0, parseMoney(m.valpago)) : 0;
   const mensagemRejeicao = compensadoRejeicao > 0
     ? `Rejeitar esta medição? Ela deixa de contar como custo e como avanço físico, `
       + `os ${fmt(compensadoRejeicao)} de adiantamento já compensados voltam a ficar pendentes`
-      + `${caixaRejeicao > 0 ? ` e o líquido pago em caixa (${fmt(caixaRejeicao)}) é estornado` : ''}.`
+      + `${caixaRejeicao > 0 ? ` e o líquido pago em caixa (${fmt(caixaRejeicao)}) é estornado` : ''}`
+      + `${caixaParcialRejeicao > 0 ? `; o caixa parcial já entregue (${fmt(caixaParcialRejeicao)}) permanece registrado` : ''}.`
     : 'Rejeitar esta medição? Ela deixa de contar como custo e como avanço físico.';
   if (status === 'Rejeitada' && !await confirmarAcao({ titulo: 'Rejeitar medição', mensagem: mensagemRejeicao, rotuloConfirmar: 'Rejeitar', destrutivo: true })) return;
   let user = {};
@@ -6901,6 +6923,23 @@ async function setMedicaoAprovacao(idx, status) {
   m.aprovacao = status;
   m.aprovadoPor = user.name || m.aprovadoPor || '';
   m.aprovadoEm = getTodayBR();
+  // Aprovação pendente não compensava: se já havia pagamento parcial em
+  // caixa, aprovar é o ato que registra a compensação (fila respeitada).
+  // Medição antiga paga pelo bruto sem campo não é reescrita.
+  if (status === 'Aprovada' && typeof window.aplicarCompensacaoMedicao === 'function') {
+    if (m.pgtoStatus === 'Parcial') {
+      window.aplicarCompensacaoMedicao(DB, m, {
+        excludeIdx: idx, parcial: true, caixaTotal: parseMoney(m.valpago),
+        caixaAntes: parseMoney(m.valpago)
+      });
+    } else if ((m.pgtoStatus === 'Pago' || m.pgtoStatus === 'Quitado')
+      && (m.compensado != null
+        || (parseMoney(m.valpago) > 0 && parseMoney(m.valpago) < parseMoney(m.vtotal)))) {
+      window.aplicarCompensacaoMedicao(DB, m, {
+        excludeIdx: idx, caixaAntes: parseMoney(m.valpago), caixaAgora: 0
+      });
+    }
+  }
   window.carimbarAlteracao?.(m);
   await persistDB();
   renderMedicao();
@@ -9965,11 +10004,43 @@ window.calcParcial = function (prefix) {
   }
 
   let faltante = total - valPago;
+  let compensadoPrevia = 0;
+  if (prefix === 'md' && typeof DB !== 'undefined' && DB
+    && typeof window.previewCompensacaoMedicao === 'function') {
+    const editIdx = parseEditIdx(document.getElementById('md-edit-idx')?.value);
+    const anterior = editIdx >= 0 ? (DB.medicao || [])[editIdx] : null;
+    const linha = typeof medicaoLinhaOrcamento === 'function'
+      ? medicaoLinhaOrcamento(document.getElementById('md-orc-key')?.value || '')
+      : null;
+    const previa = window.previewCompensacaoMedicao(DB, {
+      ...(anterior || {}),
+      semana: document.getElementById('md-semana')?.value || (anterior && anterior.semana) || '',
+      obra: document.getElementById('md-obra')?.value || (anterior && anterior.obra) || '',
+      serviceId: document.getElementById('md-orc-key')?.value || (anterior && anterior.serviceId) || '',
+      servico: document.getElementById('md-servico')?.value || (anterior && anterior.servico) || '',
+      equipe: linha ? (linha.empreiteiro || linha.equipe || '') : ((anterior && anterior.equipe) || ''),
+      aprovacao: anterior ? anterior.aprovacao : 'Pendente',
+      vtotal: total
+    }, {
+      excludeIdx: editIdx, parcial: true, caixaTotal: valPago,
+      caixaAntes: anterior && anterior.pgtoStatus === 'Parcial'
+        ? parseMoney(anterior.valpago) : 0
+    });
+    if (previa) {
+      compensadoPrevia = previa.compensado;
+      faltante = previa.falta;
+    }
+  }
   const msg = document.getElementById(prefix + '-parcial-msg');
   if (msg) {
-    if (faltante > 0) msg.textContent = `Aviso: Falta Pagar R$ ${formatMoneyBR(faltante)}`;
-    else if (faltante < 0) msg.textContent = `Aviso: Cuidado, excede o total (R$ ${formatMoneyBR(Math.abs(faltante))})`;
-    else msg.textContent = 'Aviso: Totalmente quitado.';
+    if (faltante > 0) {
+      msg.textContent = compensadoPrevia > 0
+        ? `Aviso: Caixa R$ ${formatMoneyBR(valPago)} + compensado R$ ${formatMoneyBR(compensadoPrevia)} · Falta Pagar R$ ${formatMoneyBR(faltante)}`
+        : `Aviso: Falta Pagar R$ ${formatMoneyBR(faltante)}`;
+    } else if (faltante < 0) msg.textContent = `Aviso: Cuidado, excede o total (R$ ${formatMoneyBR(Math.abs(faltante))})`;
+    else msg.textContent = compensadoPrevia > 0
+      ? `Aviso: Totalmente quitado (caixa R$ ${formatMoneyBR(valPago)} + compensado R$ ${formatMoneyBR(compensadoPrevia)}).`
+      : 'Aviso: Totalmente quitado.';
   }
 };
 
@@ -11043,34 +11114,52 @@ async function saveMedicao() {
   // O usuário decidiu o vínculo neste formulário (trocou o serviço ou deixou avulso): sai da lista de revisão.
   if (!data.serviceId || data.serviceId !== anterior.serviceId) delete data.serviceIdReview;
 
-  // Compensação de adiantamento: salvar como Pago é a baixa, então registra
-  // compensado/compensadoDe/liquido e valpago vira o líquido (caixa).
+  // Compensação de adiantamento (decisão do Tony, 25/12/2026): parcial
+  // também compensa. O Vl. Pago digitado é caixa; a compensação preenche
+  // a falta respeitando pool e fila das medições aprovadas mais antigas.
+  // Salvar como Pago é a baixa final e paga em caixa a falta restante.
   // Medição antiga já paga sem o campo NÃO é reescrita ao editar (migração
-  // suave, compensação só daqui pra frente); já compensada, recalcula
-  // excluindo a si mesma. Sair de Pago estorna a compensação (o pendente
-  // volta) para a próxima baixa compensar de novo, sem consumir duas vezes.
-  // No desvio para aprovação o servidor recalcula na aplicação (efeitosMedicao),
-  // então o valor daqui é só a prévia do que foi solicitado.
-  if (statusPgto === 'Pago'
+  // suave); já compensada, recalcula excluindo a si mesma. Voltar para
+  // Pendente/Atrasado devolve o compensado ao pool. Aprovação pendente
+  // não compensa antes de aprovada: caixa/status ficam como lançados e a
+  // aprovação registra a compensação do parcial depois.
+  // No desvio para aprovação o servidor recalcula na aplicação
+  // (efeitosMedicao), então o valor daqui é só a prévia do solicitado.
+  const caixaAnterior = (anterior.pgtoStatus === 'Parcial'
+    || anterior.compensado != null) ? parseMoney(anterior.valpago) : 0;
+  if (statusPgto === 'Parcial'
+    && typeof window.aplicarCompensacaoMedicao === 'function') {
+    const aplicada = window.aplicarCompensacaoMedicao(DB, data, {
+      excludeIdx: editIdx, parcial: true,
+      caixaTotal: valPago, caixaAntes: caixaAnterior
+    });
+    if (!aplicada) {
+      delete data.compensado;
+      delete data.compensadoDe;
+      delete data.liquido;
+    }
+  } else if (statusPgto === 'Pago'
     && (anterior.pgtoStatus !== 'Pago' || anterior.compensado != null)
     && typeof window.aplicarCompensacaoMedicao === 'function') {
     const aplicada = window.aplicarCompensacaoMedicao(DB, data, {
-      excludeIdx: editIdx,
-      caixaAntes: anterior.pgtoStatus === 'Parcial' ? parseMoney(anterior.valpago) : 0
+      excludeIdx: editIdx, caixaAntes: caixaAnterior
     });
-    // Baixa que não pôde compensar (valor zerado na edição, medição
-    // rejeitada): a compensação anterior é revertida em vez de ficar
-    // gravada maior que o novo valor ou descontando sem baixa (branch 5).
+    // Baixa que não pôde compensar (valor zerado na edição, aprovação
+    // pendente/rejeitada): a compensação anterior é revertida em vez de
+    // ficar gravada maior que o novo valor ou sem aprovação (branch 5).
     if (!aplicada && anterior.compensado != null
       && typeof window.reverterCompensacaoMedicao === 'function') {
       window.reverterCompensacaoMedicao(data);
+      if (data.vtotal > 0) {
+        data.pgtoStatus = statusPgto;
+        data.valpago = valPago;
+      }
     }
   } else if (statusPgto !== 'Pago' || anterior.compensado == null) {
     delete data.compensado;
     delete data.compensadoDe;
     delete data.liquido;
   }
-
   window.carimbarAlteracao?.(data);
   // Correção de medição existente por encarregado/engenheiro: submete para
   // o admin decidir (quantidade, data, foto, etapa/serviço), com motivo e
@@ -11439,12 +11528,11 @@ async function deleteItem(table, idx) {
     const m = DB.medicao[idx] || {};
     const compensado = Math.max(0, parseMoney(m.compensado));
     if (compensado > 0 && (window.medicaoAprovacao ? window.medicaoAprovacao(m) : 'Aprovada') !== 'Rejeitada') {
-      const caixa = (m.pgtoStatus === 'Pago' || m.pgtoStatus === 'Quitado')
-        ? Math.max(0, parseMoney(m.valpago)) : 0;
+      const caixa = Math.max(0, parseMoney(m.valpago));
       if (!await confirmarAcao({
         titulo: 'Excluir medição compensada',
         mensagem: `Excluir a medição "${m.servico || 'Medição'}"? Ela já compensou ${fmt(compensado)} de adiantamento: `
-          + `esse valor volta a ficar pendente para as próximas medições${caixa > 0 ? ` e o líquido pago em caixa (${fmt(caixa)}) sai do financeiro` : ''}.`,
+          + `esse valor volta a ficar pendente para as próximas medições${caixa > 0 ? ` e o caixa pago (${fmt(caixa)}) sai do financeiro` : ''}.`,
         rotuloConfirmar: 'Excluir', destrutivo: true
       })) return;
       confirmouMedicaoCompensada = true;
