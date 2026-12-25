@@ -134,11 +134,11 @@ describe('correção de medição — aplicação', () => {
     expect(m.qant).toBe(0);
     expect(m.qacum).toBe(80);
     expect(m.vtotal).toBe(2400);
-    // Adiantamento de 2100, nada compensado em outras medições:
-    // compensa até o valor da medição, líquido nunca negativo.
-    expect(m.compensado).toBe(2100);
-    expect(m.liquido).toBe(300);
-    expect(m.valpago).toBe(300);
+    // Caixa já entregue (1.500) entra primeiro; a compensação recalcula
+    // só sobre a falta de 900 do total corrigido, sem inventar caixa novo.
+    expect(m.compensado).toBe(900);
+    expect(m.liquido).toBe(1500);
+    expect(m.valpago).toBe(1500);
     expect(m.pgtoStatus).toBe('Pago');
     expect(m.ultimaCorrecao).toMatchObject({
       solicitadoPor: 'uid-enc', decididoPor: 'uid-admin',
@@ -159,9 +159,10 @@ describe('correção de medição — aplicação', () => {
     expect((await aplicarAprovacaoPorId(db, 't1', 'AP1', AGORA)).aplicado).toBe(true);
     const m = db.ler('tenants/t1/medicao/0');
     expect(m.vtotal).toBe(300);
-    expect(m.compensado).toBe(300);
-    expect(m.liquido).toBe(0);
-    expect(m.valpago).toBe(0);
+    // Caixa já entregue cobre o total corrigido: compensação volta ao pool.
+    expect(m.compensado).toBe(0);
+    expect(m.liquido).toBe(300);
+    expect(m.valpago).toBe(300);
   });
 
   it('recusa mantém a medição original intacta', async () => {

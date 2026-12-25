@@ -414,11 +414,12 @@ describe('cliente — editar medição compensada (saveMedicao)', () => {
     db.financeiro = [adiantamento()];
     db.orcamento = [{ obra: 'OB1', etapa: 'Fundação', desc: 'Estrutura', empreiteiro: 'Edmilson', id: 'svc-a', vtotal: 10000 }];
     db.medicao = [medicaoCompensada()];
-    await carregar(db, { 'md-qreal': '6' })(); // 3.000: compensa 2.000, líquido 1.000
+    await carregar(db, { 'md-qreal': '6' })();
+    // Caixa já entregue (2.000) manda; compensação recalcula só a falta.
     expect(db.medicao[0]).toMatchObject({
-      vtotal: 3000, pgtoStatus: 'Pago', compensado: 2000, liquido: 1000, valpago: 1000
+      vtotal: 3000, pgtoStatus: 'Pago', compensado: 1000, liquido: 2000, valpago: 2000
     });
-    expect(adiantamentoPendente(db, 'OB1', 'Edmilson')).toBe(0);
+    expect(adiantamentoPendente(db, 'OB1', 'Edmilson')).toBe(1000);
   });
 
   it('editar zerando o valor reverte a compensação em vez de deixá-la gravada', async () => {
@@ -497,7 +498,7 @@ describe('servidor — guardas de adiantamento compensado', () => {
       item: { ...medicaoCompensada(), qreal: 6, vunit: 500, pgtoStatus: 'Pago', valpago: 3000 }
     });
     expect(menor.updates['tenants/t1/medicao'][0]).toMatchObject({
-      vtotal: 3000, compensado: 2000, liquido: 1000, valpago: 1000
+      vtotal: 3000, compensado: 1000, liquido: 2000, valpago: 2000
     });
 
     const estorno = aplicar(estadoBase(), 'medicao_fechamento', {

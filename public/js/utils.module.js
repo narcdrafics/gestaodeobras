@@ -1340,17 +1340,18 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     ? (value) => (value || 'Geral') === options.obra
     : () => true;
 
-  // Compensável esperado de cada medição ainda não baixada, sem gravar nada:
-  // o pendente do contrato (adiantamentos pagos - compensações já
-  // registradas) é alocado FIFO entre as medições em aberto do mesmo
-  // contrato (data, depois índice), como as baixas sequenciais fariam —
+  // Compensável esperado de cada medição aprovada ainda em aberto, sem
+  // gravar nada: o pendente do contrato (adiantamentos pagos -
+  // compensações já registradas) é alocado FIFO entre as medições em
+  // aberto do mesmo contrato (data, depois índice), como a gravação faz —
   // sem alocação, duas medições de 1.500 com pendente de 2.000 mostrariam
   // aPagar 0 + 0 em vez de 0 + 1.000. Calculado sobre os arrays inteiros
   // (antes dos filtros de período/obra): adiantamento de outro mês compensa
-  // a medição deste mês. Medição com `compensado` já gravado não recebe
-  // alocação nova (o pool já descontou esse valor). Só adiantamento JÁ PAGO
-  // compensa: adiantamento pendente continua obrigação própria no aPagar e
-  // não reduz a medição até ser pago.
+  // a medição deste mês. Parcial já compensada pode receber alocação
+  // adicional sobre a falta restante; o mapa guarda só o adicional
+  // esperado, separado do `compensado` já gravado. Só adiantamento JÁ PAGO
+  // compensa, e só medição APROVADA entra na fila: aprovação pendente não
+  // reserva nem compensa antes de aprovada.
   const compensavelPorMedicao = new Map();
   const contexto = {
     financeiro: fin || [], medicao: med || [],
@@ -1361,8 +1362,7 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
 
     const porContrato = new Map();
     (med || []).forEach((m, i) => {
-      if (!m || medicaoAprovacao(m) === 'Rejeitada') return;
-      if (m.compensado != null) return;
+      if (!m || medicaoAprovacao(m) !== 'Aprovada') return;
       if (normalizePgtoStatus(m.pgtoStatus) === 'Pago') return;
       if (!(parseMoney(m.vtotal) > 0)) return;
       const empreiteiro = empreiteiroDaMedicao(contexto, m);
@@ -1380,10 +1380,14 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
           .localeCompare(String(b.m.semana || b.m.data || '')) || a.i - b.i)
         .forEach(({ m, i }) => {
           const bruto = parseMoney(m.vtotal);
-          const caixaAntes = normalizePgtoStatus(m.pgtoStatus) === 'Parcial'
+          const caixaAntes = (normalizePgtoStatus(m.pgtoStatus) === 'Parcial'
+            || m.compensado != null)
             ? Math.min(Math.max(0, parseMoney(m.valpago)), bruto) : 0;
+          const compensadoGravado = Math.min(
+            bruto, Math.max(0, parseMoney(m.compensado)));
           const compensavel = Math.round(
-            Math.min(restante, Math.max(0, bruto - caixaAntes)) * 100) / 100;
+            Math.min(restante,
+              Math.max(0, bruto - caixaAntes - compensadoGravado)) * 100) / 100;
           compensavelPorMedicao.set(i, compensavel);
           restante = Math.round((restante - compensavel) * 100) / 100;
         });
@@ -1613,14 +1617,20 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
     // zerado/ausente: migração suave, sem reescrever dado.
     const temCompensacao = m.compensado != null;
     const compensado = Math.min(total, Math.max(0, parseMoney(m.compensado)));
-    const compensavel = temCompensacao
-      ? compensado
-      : Math.min(total, compensavelPorMedicao.get(i) || 0);
+    const compensacaoEsperada = Math.min(
+      Math.max(0, total - compensado), compensavelPorMedicao.get(i) || 0);
+    const compensavel = Math.round((compensado + compensacaoEsperada) * 100) / 100;
     const liquido = Math.round((total - compensavel) * 100) / 100;
     const jaPago = status === 'Pago'
       ? (temCompensacao ? Math.min(Math.max(0, valpagoRaw), liquido) : total)
-      : (status === 'Parcial' ? Math.min(Math.max(0, valpagoRaw), liquido) : 0);
+      : ((status === 'Parcial' || temCompensacao)
+        ? Math.min(Math.max(0, valpagoRaw), liquido) : 0);
     const pendente = status === 'Pago' ? 0 : Math.max(0, Math.round((liquido - jaPago) * 100) / 100);
+    // Parcial também compensa: compensação gravada com falta restante é
+    // pagamento parcial mesmo sem caixa novo; falta zerada é exibida como
+    // Quitado pelo Financeiro/Medições a partir de jaPago + compensavel.
+    const statusExibido = status !== 'Pago' && pendente > 0
+      && (jaPago > 0 || compensado > 0) ? 'Parcial' : status;
     const linhaMedicao = linhaOrcamentoVinculada(contexto.orcamento, m);
     const equipe = textoAoVivo(
       linhaMedicao && (linhaMedicao.empreiteiro || linhaMedicao.equipe),
@@ -1641,13 +1651,13 @@ function buildFinanceEntries(fin, pres, med, alm, options = {}) {
       real: total, prev: 0, valor: total, hasPrev: false,
       valorRealizado: total, valorPrevisto: 0,
       custo: total, custoRealizado: total,
-      status, jaPago, pendente,
+      status: statusExibido, jaPago, pendente,
       aprovacao: medicaoAprovacao(m),
       aprovacaoExibicao: medicaoAprovacaoExibicao({
         aprovacao: medicaoAprovacao(m), qprev: m.qprev,
         qacum: parseMoney(m.qacum) || (parseMoney(m.qant) + parseMoney(m.qreal)), unid: m.unid
       }),
-      compensado, compensavel, liquido,
+      compensado, compensavel, compensacaoEsperada, liquido,
       compensacaoGravada: temCompensacao,
       valpago: valpagoRaw,
       totalBruto: total,
@@ -2239,22 +2249,79 @@ const compensacaoPorAdiantamento = (db) => {
 window.compensacaoPorAdiantamento = compensacaoPorAdiantamento;
 
 /**
- * Prévia da compensação na baixa de uma medição, sem mutar nada.
- * Regra (decisão do Tony): sem teto percentual; compensa o pendente do
- * contrato por inteiro até o valor da medição, líquido nunca negativo e
- * o resto continua pendente, FIFO entre vários adiantamentos.
+ * Reserva da fila de compensação: medições aprovadas em aberto mais
+ * antigas do mesmo contrato têm prioridade sobre o pool. A exibição já
+ * alocava o compensável FIFO por data/índice; a gravação agora respeita
+ * a mesma fila — baixa ou parcial de medição nova só consome o excedente
+ * depois de reservar a falta das antigas. Medição com aprovação pendente
+ * não entra na fila nem reserva. `poolPendente` já desconta as
+ * compensações gravadas; aqui reserva-se só a falta ainda não coberta
+ * por caixa + compensado de cada medição antiga.
+ */
+const reservaFilaCompensacao = (db, medicao, excludeIdx, poolPendente, alvo) => {
+  const safeDb = db && typeof db === 'object' ? db : {};
+  const obraCod = medicao && medicao.obra ? String(medicao.obra) : '';
+  const dataAlvo = String((medicao && (medicao.semana || medicao.data)) || '');
+  const idxAlvo = Number.isInteger(excludeIdx) && excludeIdx >= 0
+    ? excludeIdx : Number.POSITIVE_INFINITY;
+  const antigas = [];
+  (safeDb.medicao || []).forEach((m, i) => {
+    if (!m || i === excludeIdx) return;
+    if (medicaoAprovacao(m) !== 'Aprovada') return;
+    if (normalizePgtoStatus(m.pgtoStatus) === 'Pago') return;
+    if (obraCod && String(m.obra || '') !== obraCod) return;
+    if (!medicaoDoContrato(safeDb, m, alvo)) return;
+    const total = centavosCompensacao(parseMoney(m.vtotal));
+    if (!(total > 0)) return;
+    const caixa = (normalizePgtoStatus(m.pgtoStatus) === 'Parcial'
+      || m.compensado != null)
+      ? Math.min(Math.max(0, parseMoney(m.valpago)), total) : 0;
+    const compensado = Math.min(total, Math.max(0, parseMoney(m.compensado)));
+    const falta = Math.max(0, centavosCompensacao(total - caixa - compensado));
+    if (!(falta > 0)) return;
+    const data = String(m.semana || m.data || '');
+    if (data > dataAlvo || (data === dataAlvo && i > idxAlvo)) return;
+    antigas.push({ data, i, falta });
+  });
+  antigas.sort((a, b) => a.data.localeCompare(b.data) || a.i - b.i);
+  let restante = Math.max(0, centavosCompensacao(poolPendente));
+  let reservado = 0;
+  antigas.forEach(item => {
+    if (!(restante > 0)) return;
+    const uso = centavosCompensacao(Math.min(restante, item.falta));
+    reservado = centavosCompensacao(reservado + uso);
+    restante = centavosCompensacao(restante - uso);
+  });
+  return reservado;
+};
+
+/**
+ * Prévia da compensação de uma medição, sem mutar nada.
+ * Regra (decisão do Tony, 25/12/2026): parcial também compensa. Sem teto
+ * percentual; o caixa explícito entra primeiro e a compensação preenche
+ * a falta restante, limitada ao pool pendente do contrato depois da
+ * reserva da fila das medições aprovadas mais antigas. Falta nunca
+ * negativa; pool que sobra continua pendente; FIFO entre adiantamentos.
+ * Caixa acima do bruto é limitado ao bruto na gravação (excedente não
+ * vira compensação nem adiantamento automático).
  *
- * `opcoes.caixaAntes` é o caixa já pago em parcial anterior (o teto da
- * compensação cai para não quitar a medição duas vezes);
- * `opcoes.caixaAgora`, quando informado (Pix confirmado), é o caixa pago
- * nesta baixa; sem ele, a baixa paga todo o líquido restante.
- * `opcoes.excludeIdx` exclui a própria medição das compensações anteriores
- * (detectado por identidade quando ela já está em db.medicao).
- * Retorna null para medição sem valor ou rejeitada.
+ * Modos:
+ * - baixa final (padrão): sem `caixaAgora`, paga em caixa toda a falta
+ *   depois da compensação; com `caixaAgora` (Pix confirmado), só esse
+ *   caixa entra e falta restante mantém Parcial.
+ * - parcial (`opcoes.parcial`): `caixaTotal` é o caixa total gravado
+ *   (edição do Vl. Pago), ou `caixaAntes + caixaAgora`; a compensação
+ *   preenche a falta e o status vira Pago só se falta zerar.
+ * `opcoes.caixaAntes` é o caixa já pago antes desta gravação.
+ * `opcoes.excludeIdx` exclui a própria medição das compensações
+ * anteriores (detectado por identidade quando ela já está em db.medicao).
+ * Aprovação pendente/rejeitada não compensa: retorna null, salvo
+ * `opcoes.aprovadoNaAplicacao` (a própria decisão de aprovação aplicando).
  */
 const previewCompensacaoMedicao = (db, medicao, opcoes = {}) => {
   const safeDb = db && typeof db === 'object' ? db : {};
-  if (!medicao || medicaoAprovacao(medicao) === 'Rejeitada') return null;
+  if (!medicao) return null;
+  if (!opcoes.aprovadoNaAplicacao && medicaoAprovacao(medicao) !== 'Aprovada') return null;
   const total = centavosCompensacao(parseMoney(medicao.vtotal));
   if (!(total > 0)) return null;
 
@@ -2262,23 +2329,63 @@ const previewCompensacaoMedicao = (db, medicao, opcoes = {}) => {
     ? opcoes.excludeIdx
     : (safeDb.medicao || []).indexOf(medicao);
   const empreiteiro = empreiteiroDaMedicao(safeDb, medicao);
-  const caixaAntes = centavosCompensacao(Math.max(0, parseMoney(opcoes.caixaAntes)));
+  const caixaAntes = centavosCompensacao(
+    Math.min(total, Math.max(0, parseMoney(opcoes.caixaAntes))));
   const caixaAgoraInformado = opcoes.caixaAgora == null
     ? null
     : centavosCompensacao(Math.max(0, parseMoney(opcoes.caixaAgora)));
-  const teto = Math.max(0, centavosCompensacao(total - caixaAntes - (caixaAgoraInformado || 0)));
+  const parcial = opcoes.parcial === true;
+  const caixaTotalInformado = opcoes.caixaTotal == null
+    ? null
+    : centavosCompensacao(Math.max(0, parseMoney(opcoes.caixaTotal)));
 
+  const alvo = aliasesEmpreiteiroMedicao(safeDb, medicao);
   const pool = empreiteiro
-    ? poolAdiantamentosContrato(
-      safeDb, medicao.obra || '', aliasesEmpreiteiroMedicao(safeDb, medicao), excludeIdx)
+    ? poolAdiantamentosContrato(safeDb, medicao.obra || '', alvo, excludeIdx)
     : { lista: [], pendente: 0 };
-  const compensado = centavosCompensacao(Math.min(pool.pendente, teto));
+  const reservadoFila = empreiteiro
+    ? reservaFilaCompensacao(safeDb, medicao, excludeIdx, pool.pendente, alvo)
+    : 0;
+  const disponivelFila = Math.max(
+    0, centavosCompensacao(pool.pendente - reservadoFila));
+
+  // Caixa primeiro: na baixa final sem caixa informado, o caixa fecha a
+  // falta depois da compensação; nos demais modos o caixa total é o
+  // informado e a compensação só preenche o que faltar.
+  let caixaTotal;
+  let aPagarAgora;
+  if (parcial) {
+    caixaTotal = caixaTotalInformado != null
+      ? Math.min(total, caixaTotalInformado)
+      : Math.min(total, centavosCompensacao(caixaAntes + (caixaAgoraInformado || 0)));
+    aPagarAgora = Math.max(0, centavosCompensacao(caixaTotal - caixaAntes));
+  } else if (caixaAgoraInformado != null) {
+    caixaTotal = Math.min(
+      total, centavosCompensacao(caixaAntes + caixaAgoraInformado));
+    aPagarAgora = Math.max(0, centavosCompensacao(caixaTotal - caixaAntes));
+  } else {
+    caixaTotal = null; // definido depois da compensação
+    aPagarAgora = null;
+  }
+  const teto = caixaTotal == null
+    ? Math.max(0, centavosCompensacao(total - caixaAntes))
+    : Math.max(0, centavosCompensacao(total - caixaTotal));
+  const compensado = centavosCompensacao(Math.min(disponivelFila, teto));
+  if (caixaTotal == null) {
+    caixaTotal = centavosCompensacao(total - compensado);
+    aPagarAgora = Math.max(0, centavosCompensacao(caixaTotal - caixaAntes));
+  }
+  const falta = Math.max(
+    0, centavosCompensacao(total - caixaTotal - compensado));
+  const pgtoStatus = falta <= 0.005
+    ? 'Pago'
+    : (caixaTotal > 0 || compensado > 0 ? 'Parcial' : 'Pendente');
 
   const compensadoDe = [];
-  let falta = compensado;
+  let faltaRefs = compensado;
   pool.lista.forEach(item => {
-    if (!(falta > 0) || !(item.restante > 0)) return;
-    const uso = centavosCompensacao(Math.min(item.restante, falta));
+    if (!(faltaRefs > 0) || !(item.restante > 0)) return;
+    const uso = centavosCompensacao(Math.min(item.restante, faltaRefs));
     if (!(uso > 0)) return;
     compensadoDe.push({
       idx: item.idx,
@@ -2288,34 +2395,37 @@ const previewCompensacaoMedicao = (db, medicao, opcoes = {}) => {
       desc: item.f.desc || '',
       valor: uso
     });
-    falta = centavosCompensacao(falta - uso);
+    faltaRefs = centavosCompensacao(faltaRefs - uso);
   });
 
   const liquido = centavosCompensacao(total - compensado);
-  const aPagarAgora = caixaAgoraInformado == null
-    ? Math.max(0, centavosCompensacao(liquido - caixaAntes))
-    : caixaAgoraInformado;
   return {
     empreiteiro,
     total,
     compensado,
     compensadoDe,
     liquido,
+    caixaAntes,
+    caixaTotal,
+    valpago: caixaTotal,
     aPagarAgora,
-    valpago: centavosCompensacao(caixaAntes + aPagarAgora),
+    falta,
+    pgtoStatus,
+    parcial,
+    reservadoFila,
+    disponivelFila,
     pendenteAntes: pool.pendente,
     pendenteDepois: centavosCompensacao(pool.pendente - compensado)
   };
 };
 
 /**
- * Registra a compensação na medição e a baixa como Pago pagando o líquido:
- * grava `compensado`, `compensadoDe` (FIFO, ids/índices e valores),
- * `liquido` (= valor - compensado) e `valpago` = caixa total pago.
+ * Registra a compensação na medição: grava `compensado`, `compensadoDe`
+ * (FIFO, ids/índices e valores), `liquido` (= valor - compensado),
+ * `valpago` = caixa total pago e o status coerente com a falta (Pago só
+ * com falta zero; Parcial com caixa/compensado e falta; Pendente sem
+ * nenhum dos dois). Vale para baixa final e pagamento parcial.
  * Líquido zero é válido: medição quitada só com compensação, sem caixa.
- * A compensação acontece no ato da baixa (transição para Pago); aprovação
- * sozinha não move pendente nem caixa. Pagamento parcial continua só caixa
- * e a compensação entra na baixa final, com o teto reduzido pelo já pago.
  */
 const aplicarCompensacaoMedicao = (db, medicao, opcoes = {}) => {
   const resultado = previewCompensacaoMedicao(db, medicao, opcoes);
@@ -2323,8 +2433,8 @@ const aplicarCompensacaoMedicao = (db, medicao, opcoes = {}) => {
   medicao.compensado = resultado.compensado;
   medicao.compensadoDe = resultado.compensadoDe;
   medicao.liquido = resultado.liquido;
-  medicao.valpago = resultado.valpago;
-  medicao.pgtoStatus = 'Pago';
+  medicao.valpago = resultado.caixaTotal;
+  medicao.pgtoStatus = resultado.pgtoStatus;
   return resultado;
 };
 
